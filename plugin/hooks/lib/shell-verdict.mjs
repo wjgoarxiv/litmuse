@@ -1173,6 +1173,10 @@ function commitVerdict(st, ctx, rest) {
     }
     return { level: 'X', reason: `\`git commit ${a}\` is outside the charter (plain -m, -F, -a, -q only)` };
   }
+  // A repo outside the workspace counts only under a writable Scope root, however the command reached it (-C or cd).
+  if (repo && !within(st.root, repo) && !charteredRepo(st, ctx, realOr(repo))) {
+    return { level: 'X', reason: `the charter repo ${repo} is outside the workspace and no writable Scope root covers it` };
+  }
   const branch = repo && headBranch(repo);
   const hit = ctx.charter.find((c) => repo && realOr(c.repo) === realOr(repo) && c.branch === branch);
   if (!hit) return { level: 'X', reason: `the charter grants commits on ${ctx.charter.map((c) => `${c.branch} in ${c.repo}`).join(', ')}; this is ${branch ?? 'no branch'} in ${repo ?? 'no repo'}` };

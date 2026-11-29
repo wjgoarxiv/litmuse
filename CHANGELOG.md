@@ -6,6 +6,7 @@
 - A plan with a `## Done when` check and no `goal: native` line now asks `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work as before; `yes goal` also sets Muse's goal for that check.
 - A start-work run is found from a sub folder or a nested checkout of its project, so the guard, the inbox and the closing line follow it there. A linked worktree is still a project of its own.
 - A run charter can name a repository outside the project when a writable `Scope roots:` line covers it: `git -C <repo> add <files>` and `git -C <repo> commit` on the chartered branch then run. A `-F` message file must sit in that repository, the project or the temp folder.
+- A commit reached by `cd <repo> && git commit` follows the same rule as `git -C <repo> commit`: an outside repository that only a read-only Scope root covers parks.
 - During a run, plain reads run: a `gh api` GET, `gh pr list`, `gh pr view`, `gh run view`, `ps`, `muse plugins validate` and `git -C <dir>` reads in a granted folder. A git read outside every grant is refused with a hint to add a `Scope roots:` line. `npm run scan:*` runs as a check, and `npm run sync:*` parks as a local step.
 - Those `gh` reads stay on github.com: `--hostname`, a `-R`/`--repo` value of the form `HOST/OWNER/REPO` and a URL on another host park as outward steps.
 - A held step keeps a run open only when one of its commands goes outward (a push, a publish, a network tool), so a held search for the word `check:version` lets the run close.

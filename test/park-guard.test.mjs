@@ -201,6 +201,11 @@ test('B4 outside the charter\'s terms the outside repo still parks: other branch
   expectAll(readOnly.ctx, [`git -C ${readOnly.repo} add a.txt`, `git -C ${readOnly.repo} commit -m x`], 'X');
 });
 
+test('R2 after cd, a commit in a charter repo that only a read-only Scope root covers parks like the -C form', () => {
+  const readOnly = chartered('b', { writable: false });
+  expectAll(readOnly.ctx, [`cd ${readOnly.repo} && git commit -m x`, `cd ${readOnly.repo} && git commit -a -m x`], 'X');
+});
+
 test('B4 a -F message file must lie in the repo, the project or the temp folder; a secret is refused; anything else parks and is named', () => {
   const { repo, ctx } = chartered();
   assert.equal(verdict(ctx, `git -C ${repo} commit -F ${repo}/.env`), 'refuse');
