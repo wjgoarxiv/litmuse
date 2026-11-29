@@ -219,6 +219,11 @@ export function activeRoute(payload) {
   return state && state.route ? state : null;
 }
 
+/** Where appendLedger writes this session's ledger (for messages that point the user at it). */
+export function ledgerPath(payload) {
+  return join(workspaceOf(payload), '.litmuse', 'ledger', `${safeId(payload.session_id) ?? 'session'}.jsonl`);
+}
+
 export function appendLedger(payload, entry) {
   const id = safeId(payload.session_id);
   if (!id) return;

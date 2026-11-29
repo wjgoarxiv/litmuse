@@ -95,6 +95,27 @@ test('start-work: a fully ticked plan with no Done-when check closes itself once
   assert.equal(stop(ws, 'w6').code, 0);
 });
 
+test('B9 start-work: the closing line is one sentence; it names up to three set-aside steps, above three the count and the ledger', () => {
+  for (const [count, sid] of [[2, 'w9a'], [5, 'w9b']]) {
+    const ws = workspace();
+    plan(ws, PLAN('approved', '- [ ] 1. Build\n'));
+    prompt(ws, sid, 'lit start plans/cache.md');
+    for (let i = 0; i < count; i += 1) hook('pre-tool-use', { tool_name: 'bash', tool_input: { command: `cat $Q${i}` }, session_id: sid, cwd: ws }, ws);
+    plan(ws, PLAN('approved', '- [x] 1. Build\n'));
+    const r = stop(ws, sid);
+    const line = r.stderr.trim().split('\n').at(-1);
+    assert.match(line, /^plans\/cache\.md is complete: every row is ticked/);
+    assert.equal((line.match(/\. /g) ?? []).length, 0, 'one sentence');
+    assert.ok(line.endsWith('.'));
+    if (count === 2) assert.match(line, /, and 2 set-aside steps were not run \(`cat \$Q0`; `cat \$Q1`\)\.$/);
+    else {
+      assert.match(line, /, and 5 set-aside steps were not run \(listed in \.litmuse\/ledger\/w9b\.jsonl\)\.$/);
+      assert.doesNotMatch(line, /cat \$Q/);
+      assert.match(readFileSync(join(ws, '.litmuse', 'ledger', 'w9b.jsonl'), 'utf8'), /cat \$Q4/);
+    }
+  }
+});
+
 test('start-work: a ledger note does not end an autopilot run; the run drives on to its inbox', () => {
   const ws = workspace();
   startWork(ws, 'w7');

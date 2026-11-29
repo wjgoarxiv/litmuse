@@ -6,7 +6,7 @@ import { LIT_PLAN_READ_ONLY_TOOLS, FILE_TOOLS, SHELL_TOOLS, READ_ONLY_AGENTS, sh
 import { LIT_TAG, objectiveOf, readGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { PLUGIN_ROOT } from './lib/common.mjs';
-import { GOAL_SELF_END, guardShell, guardWrite, park, runOwner } from './lib/autopilot.mjs';
+import { GOAL_SELF_END, guardShell, guardWrite, onPurpose, park, runOwner } from './lib/autopilot.mjs';
 import { classifyCommand, protectedBelow, protectedReason } from './lib/shell-verdict.mjs';
 
 const PROSE_FILE = /\.(md|mdx|markdown|txt)$/i;
@@ -144,34 +144,35 @@ function readPathReason(tool, input, cwd) {
 function startWorkGuard(payload, state, tool, input, cwd) {
   const owner = runOwner(payload, state);
   if (!owner) return;
+  const stop = (message) => block(onPurpose(message));
   if (tool === 'bash_input') {
-    block(park(owner.payload, owner.state, { command: `bash_input: ${String(input.input ?? input.text ?? input.chars ?? '')}`, cwd, tier: 'X', held: 'input to a running shell cannot be checked', reason: 'input to a running shell' }));
+    stop(park(owner.payload, owner.state, { command: `bash_input: ${String(input.input ?? input.text ?? input.chars ?? '')}`, cwd, tier: 'X', held: 'input to a running shell cannot be checked', reason: 'input to a running shell' }));
   } else if (SHELL_TOOLS.has(tool)) {
     let command = input.command ?? input.cmd ?? input.script;
     if (Array.isArray(command)) command = command.join(' ');
     const dir = [input.workdir, input.cwd, input.working_directory].find((d) => typeof d === 'string' && d);
     const verdict = guardShell(owner.payload, owner.state, typeof command === 'string' ? command : JSON.stringify(command ?? null), dir);
-    if (verdict) block(verdict.message);
+    if (verdict) stop(verdict.message);
   } else if (FILE_TOOLS.has(tool)) {
     for (const t of targetPaths(tool, input)) {
       const verdict = guardWrite(owner.payload, owner.state, resolve(cwd, t));
-      if (verdict) block(verdict.message);
+      if (verdict) stop(verdict.message);
     }
   } else if (READ_PATH_TOOLS.has(tool)) {
     const reason = readPathReason(tool, input, cwd);
-    if (reason) block(`LitMuse start-work refused this read and did not store it: ${reason}. Leave it out and continue with the next row.`);
+    if (reason) stop(`LitMuse start-work refused this read and did not store it: ${reason}. Leave it out and continue with the next row.`);
   } else if (tool === 'subagent_spawn' && !READ_ONLY_AGENTS.has(input.subagent_type)) {
     // BLOCKED host fact: Muse is not known to name the child session in SubagentStart, so a working child could act
     // outside the run guard. Only read-only litmuse/* agents start during a run.
-    block(park(owner.payload, owner.state, { command: `subagent_spawn: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: 'a working child agent runs outside the run guard', reason: `a ${input.subagent_type ?? 'general-purpose'} child agent` }));
+    stop(park(owner.payload, owner.state, { command: `subagent_spawn: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: 'a working child agent runs outside the run guard', reason: `a ${input.subagent_type ?? 'general-purpose'} child agent` }));
   } else if (!RUN_KNOWN_TOOLS.has(tool) && tool !== 'create_goal') {
     // Any other tool (cron, MCP servers, tools a later Muse adds) may run code or reach outside where the guard cannot
     // look, so it is held for the user's own decision and never replayed.
-    block(park(owner.payload, owner.state, { command: `${tool}: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: `the ${tool} tool may run code the run guard cannot check`, reason: `the ${tool} tool` }));
+    stop(park(owner.payload, owner.state, { command: `${tool}: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: `the ${tool} tool may run code the run guard cannot check`, reason: `the ${tool} tool` }));
   } else if (tool === 'create_goal') {
-    if (!owner.state.run.goalNative && !owner.state.run.goalByConsent) block('LitMuse start-work: this plan has no `goal: native` line and the user did not answer `yes goal`, so the start-work hooks drive the run and no native goal is armed. Carry on with the next row.');
+    if (!owner.state.run.goalNative && !owner.state.run.goalByConsent) stop('LitMuse start-work: this plan has no `goal: native` line and the user did not answer `yes goal`, so the start-work hooks drive the run and no native goal is armed. Carry on with the next row.');
     if (!objectiveOf(input).replace(LIT_TAG, '').trimEnd().endsWith(GOAL_SELF_END.slice(2))) {
-      block(`LitMuse start-work: a native goal always ends itself. End the objective with "${GOAL_SELF_END}", then create it again.`);
+      stop(`LitMuse start-work: a native goal always ends itself. End the objective with "${GOAL_SELF_END}", then create it again.`);
     }
   }
 }
@@ -232,13 +233,13 @@ function runActive(payload) {
 run((payload) => {
   const unread = !Object.keys(payload).length && unreadPayload();
   if (unread) {
-    if (runActive(unread)) block('LitMuse start-work could not read this call (too large or malformed), so it is refused during the run and nothing was stored. Make the call smaller and continue with the next row.');
+    if (runActive(unread)) block(onPurpose('LitMuse start-work could not read this call (too large or malformed), so it is refused during the run and nothing was stored. Make the call smaller and continue with the next row.'));
     return;
   }
   try {
     guardCall(payload);
   } catch (err) {
-    if (runActive(payload)) block(`LitMuse start-work could not check this call (${String(err?.message ?? err).slice(0, 200)}), so it is refused during the run. Continue with the next row.`);
+    if (runActive(payload)) block(onPurpose(`LitMuse start-work could not check this call (${String(err?.message ?? err).slice(0, 200)}), so it is refused during the run. Continue with the next row.`));
   }
 });
 

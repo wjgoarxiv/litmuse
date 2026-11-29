@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appendDenied, appendLedger, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
+import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
 import { readStage, stageFile } from './stage.mjs';
 import { GOAL_SELF_END } from './goal.mjs';
 import { classifyCommand, classifyWrite, heldIsOutward, within } from './shell-verdict.mjs';
@@ -37,6 +37,10 @@ export function capText(text) {
   while (n > 0 && jsonBytes(text.slice(0, n) + note) > CONTEXT_BYTES) n = Math.floor(n * 0.9);
   return text.slice(0, n) + note;
 }
+// Every start-work refusal and park opens with this line, so the model and the user read it as the guard's choice,
+// not a broken tool. The deny stays exit 2 with stderr: no other Muse deny output is known yet (a host probe is owed).
+export const ON_PURPOSE = "Not a crash: LitMuse's start-work guard stopped this call on purpose.";
+export const onPurpose = (text) => (String(text).startsWith(ON_PURPOSE) ? String(text) : `${ON_PURPOSE} ${text}`);
 const clip = (text, n = 200) => (text.length <= n ? text : `${text.slice(0, n)}… (${text.length - n} more characters)`);
 const GROUP_RUNNER = join(dirname(fileURLToPath(import.meta.url)), 'run-group.mjs');
 
@@ -271,7 +275,17 @@ export const codeSpan = (text) => {
   const fence = '`'.repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   return fence.length > 1 || text.startsWith(' ') || text.endsWith(' ') ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
 };
-const stepLine = (s) => `[${s.tier}] in ${visible(s.cwd)}: ${codeSpan(visible(s.command))}${s.lane ? ` (lane ${s.lane})` : ''}`;
+// The folder a step runs in, as the user reads it: nothing for the project root, a relative path inside it, the
+// absolute path anywhere else.
+export function whereText(cwd, root) {
+  if (!cwd || cwd === root) return '';
+  const rel = root ? relative(root, cwd).split(sep).join('/') : '';
+  return visible(rel && rel !== '..' && !rel.startsWith('../') && !isAbsolute(rel) ? rel : cwd);
+}
+const stepLine = (s, root) => {
+  const where = whereText(s.cwd, root);
+  return `[${s.tier}] ${codeSpan(visible(s.command))}${where ? ` (in ${where})` : ''}${s.lane ? ` (lane ${s.lane})` : ''}`;
+};
 const newestFirst = (a, b) => Number(String(b.id).slice(1)) - Number(String(a.id).slice(1));
 
 // Bytes kept back for the message's own frame and the hook's activation line.
@@ -300,7 +314,7 @@ function fitResults(results, budget) {
 export const snapshotDigest = (steps) => hash(JSON.stringify(steps)).slice(0, 12);
 
 /** Draws the inbox and records its snapshot: the only steps the next approval may run. */
-export function drawInbox(run, rows, lanes = []) {
+export function drawInbox(run, rows, lanes = [], root = null) {
   const live = run.parked.filter((s) => !s.held);
   const heldSteps = run.parked.filter((s) => s.held);
   run.seq += 1;
@@ -311,9 +325,17 @@ export function drawInbox(run, rows, lanes = []) {
   if (impossible.length) out.push('Impossible rows:', ...impossible.map((r) => `- ${r.id}. ${r.title} (IMPOSSIBLE: ${r.impossible})`));
   if (run.paths.length) out.push('Path boundaries:', ...run.paths.map((b) => `- write ${visible(clip(b.root, 300))}`));
   if (lanes.length) out.push('Lanes running 30+ minutes:', ...lanes.map((l) => `- ${l.id} (${l.type}); close it with subagent_cancel or let it finish`));
+  // Held steps are counted on one line, grouped by reason; their full text stays in the run record.
   const held = [];
-  if (heldSteps.length) held.push('Held, never replayed (run them yourself if you want them):', ...heldSteps.slice(0, INBOX_COMMANDS).map((s) => `- in ${visible(s.cwd)}: ${codeSpan(visible(clip(s.command, 300)))} (${s.held})${s.lane ? ` (lane ${s.lane})` : ''}`));
-  if (heldSteps.length > INBOX_COMMANDS) held.push(`(${heldSteps.length - INBOX_COMMANDS} more held steps, not shown here)`);
+  if (heldSteps.length) {
+    const reasons = new Map();
+    for (const s of heldSteps) {
+      const r = clip(visible(String(s.held)), 160);
+      reasons.set(r, (reasons.get(r) ?? 0) + 1);
+    }
+    const n = heldSteps.length;
+    held.push(`${n} held step${n === 1 ? '' : 's'} never run from here (${[...reasons].map(([r, c]) => `${r} x${c}`).join('; ')}); run one yourself if you want it.`);
+  }
   // The newest 8 steps of each tier, X before B, numbered; only the steps shown (and that fit the byte budget) enter
   // the snapshot the next answer replays. Within a tier they are listed and replayed in the order they were parked,
   // so a step that depends on an earlier one (mkdir, then touch) still runs after it.
@@ -326,7 +348,7 @@ export function drawInbox(run, rows, lanes = []) {
     const picked = [...ofTier].sort(newestFirst).slice(0, INBOX_COMMANDS).sort((a, b) => newestFirst(b, a));
     let taken = 0;
     for (const s of picked) {
-      const cost = jsonBytes(`${shown.length + 1}. ${stepLine(s)}\n`);
+      const cost = jsonBytes(`${shown.length + 1}. ${stepLine(s, root)}\n`);
       if (used + cost > INBOX_BYTES) break;
       used += cost;
       shown.push(s);
@@ -336,7 +358,8 @@ export function drawInbox(run, rows, lanes = []) {
   }
   const steps = shown.map((s) => ({ id: s.id, command: s.command, cwd: s.cwd, tier: s.tier }));
   run.snapshot = { id: `l${run.seq}`, steps, digest: snapshotDigest(steps) };
-  if (shown.length) out.push(`Parked steps (list ${run.snapshot.id}, digest ${run.snapshot.digest}):`, ...shown.map((s, i) => `${i + 1}. ${stepLine(s)}`));
+  // The list id and digest stay in the record (replay checks them); the user reads only the numbered steps.
+  if (shown.length) out.push('Parked steps (the folder is shown only when it is not the project root):', ...shown.map((s, i) => `${i + 1}. ${stepLine(s, root)}`));
   out.push(...more);
   for (const [key, n] of Object.entries(run.full ?? {})) {
     out.push(`The ${key === 'held' ? 'held' : `[${key}]`} list was full: ${n} more step${n === 1 ? ' was' : 's were'} not stored.`);
@@ -345,10 +368,10 @@ export function drawInbox(run, rows, lanes = []) {
   const answers = [];
   if (shown.some((s) => s.tier === 'B') || run.paths.length) answers.push('`lit approve` runs the [B] steps listed and grants the paths');
   if (shown.some((s) => s.tier === 'X')) answers.push('`lit approve x` (typed exactly, nothing else) runs the [X] steps listed');
-  if (run.parked.length || run.paths.length) answers.push('`lit deny` drops every parked step');
+  if (run.parked.length || run.paths.length) answers.push('`lit deny` drops every parked step, held ones too');
   if (waiting.length || impossible.length) answers.push('`lit skip-row [N]` skips blocked or impossible rows');
   answers.push('`lit pause` stops driving the run');
-  out.push(`Answers: ${answers.join('; ')}.`);
+  out.push('Answer with one of:', ...answers.map((a) => `  ${a}`));
   return out.join('\n');
 }
 
@@ -418,7 +441,7 @@ export function driveStop(payload, state) {
   const inbox = (lead = '') => {
     if (budget.relayed) { save(); return null; }
     budget.relayed = true;
-    const text = drawInbox(run, plan.rows, lanes.stuck);
+    const text = drawInbox(run, plan.rows, lanes.stuck, realOr(cwd));
     save();
     return { block: relay(lead ? `${lead}\n${text}` : text) };
   };
@@ -449,15 +472,22 @@ export function driveStop(payload, state) {
     }
     run.status = 'done';
     run.doneAt = Date.now();
-    const aside = [...run.parked.map((s) => `${codeSpan(visible(s.command))} in ${visible(s.cwd)}`), ...run.paths.map((b) => `write ${visible(b.root)}`)];
+    const aside = [
+      ...run.parked.map((s) => { const where = whereText(s.cwd, root); return `${codeSpan(visible(s.command))}${where ? ` in ${where}` : ''}`; }),
+      ...run.paths.map((b) => `write ${visible(b.root)}`),
+    ];
     run.parked = [];
     run.paths = [];
     run.snapshot = null;
     save();
     appendLedger(payload, { kind: 'event', event: 'run.completed', plan: run.plan, setAside: aside });
-    const asideLine = aside.length ? ` ${aside.length} set-aside step${aside.length === 1 ? ' was' : 's were'} not run: ${aside.join('; ')}.` : '';
+    // One sentence: up to three set-aside steps by name; above three, the count and where the ledger keeps them.
+    const n = aside.length;
+    const ledger = realOr(ledgerPath(payload));
+    const named = n > 3 ? `listed in ${whereText(ledger, root) || visible(ledger)}` : aside.join('; ');
+    const asideLine = n ? `, and ${n} set-aside step${n === 1 ? ' was' : 's were'} not run (${named})` : '';
     const checkLine = result.check ? ` and \`${result.check}\` passed` : '';
-    return { block: relay(`${run.plan} is complete: every row is ticked${checkLine}.${asideLine}`) };
+    return { block: relay(`${run.plan} is complete: every row is ticked${checkLine}${asideLine}.`) };
   }
   // A BLOCKED row whose parked steps all ran after the user's answer is no longer blocked: the model clears it.
   const cleared = open.filter((r) => r.blocked && (run.cleared ?? []).includes(r.id) && !run.parked.some((x) => x.row === r.id));
@@ -608,7 +638,7 @@ export function answerPrompt(payload, state) {
   const rows = p ? parsePlan(p.text).rows : [];
   const lanes = runningLanes(payload).stuck;
   const out = [];
-  const list = () => (run.parked.length || run.paths.length || rows.some((r) => !r.done && (r.blocked || r.impossible)) ? drawInbox(run, rows, lanes) : 'Nothing is parked now.');
+  const list = () => (run.parked.length || run.paths.length || rows.some((r) => !r.done && (r.blocked || r.impossible)) ? drawInbox(run, rows, lanes, realOr(cwd)) : 'Nothing is parked now.');
   if (hit.word === 'approve' || hit.word === 'approve-x') {
     const tier = hit.word === 'approve' ? 'B' : 'X';
     const has = (run.snapshot?.steps ?? []).some((s) => s.tier === tier);

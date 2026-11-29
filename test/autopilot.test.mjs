@@ -143,7 +143,7 @@ test('S-A1-08 local parked steps are set aside, not run, and named on the comple
   assert.equal(bash(ws, 'a8', 'time touch later.txt').code, 2, 'a held step with no outward text');
   setRows(ws, TICKED);
   const r = stop(ws, 'a8');
-  assert.match(r.stderr, /2 set-aside steps were not run: `touch .*later\.txt` in /);
+  assert.match(r.stderr, /, and 2 set-aside steps were not run \(`touch .*later\.txt`; `time touch later\.txt`\)\.\n/);
   assert.equal(existsSync(join(shared, 'later.txt')), false);
   assert.match(readFileSync(join(ws, '.litmuse', 'ledger', 'a8.jsonl'), 'utf8'), /run\.completed/);
 });
@@ -153,7 +153,7 @@ test('S-A1-09 a parked push keeps a finished run in wrap-up and the inbox names 
   start(ws, 'a9');
   assert.equal(bash(ws, 'a9', 'git push origin feat/qa').code, 2);
   const r = stop(ws, 'a9');
-  assert.match(r.stderr, /\[X\] in .*: `git push origin feat\/qa`/);
+  assert.match(r.stderr, /^1\. \[X\] `git push origin feat\/qa`$/m);
   assert.match(r.stderr, /`lit approve x` \(typed exactly/);
   assert.equal(state(ws, 'a9').run.status, 'active');
 });
@@ -378,6 +378,51 @@ test('B6 the inbox numbers the newest 8 steps per tier, in parked order, and lit
   assert.match(ctx, /ran 0 of 8 listed \[X\] steps/);
 });
 
+// --- B8 / B9 the refusal reads as on purpose; the inbox is short -------------------------------------------
+
+const ON_PURPOSE = "Not a crash: LitMuse's start-work guard stopped this call on purpose.";
+
+test('B8 every start-work park and refusal opens with the on-purpose line and keeps the next step', () => {
+  const ws = workspace();
+  const out = outside();
+  start(ws, 'h1');
+  const replies = [
+    bash(ws, 'h1', 'git push origin main'),
+    bash(ws, 'h1', 'git push origin main'),
+    bash(ws, 'h1', 'cat $X'),
+    bash(ws, 'h1', `cat ${process.env.HOME}/.ssh/id_rsa`),
+    tool(ws, 'h1', 'write_file', { path: join(out, 'w.md'), content: 'x' }),
+    tool(ws, 'h1', 'cron_create', { schedule: '* * * * *', prompt: 'x' }),
+    tool(ws, 'h1', 'create_goal', { objective: 'x' }),
+  ];
+  for (const r of replies) {
+    assert.equal(r.code, 2);
+    assert.ok(r.stderr.startsWith(`${ON_PURPOSE} `), r.stderr);
+    assert.match(r.stderr, /[Cc]ontinue|[Cc]arry on/, 'the next step stays');
+  }
+});
+
+test('B9 the inbox hides the project folder, the list id and digest, puts one answer per line and folds held steps', () => {
+  const { ws, shared } = workspace({ rows: '- [ ] 1. Build\n- [x] 2. Docs\n', shared: true });
+  start(ws, 'h2');
+  mkdirSync(join(ws, 'sub'));
+  bash(ws, 'h2', 'git push origin main');
+  hook('pre-tool-use', { tool_name: 'bash', tool_input: { command: 'git push origin sub', workdir: 'sub' }, session_id: 'h2', cwd: ws }, ws);
+  bash(ws, 'h2', `touch ${shared}/b.txt`);
+  for (let i = 0; i < 3; i += 1) bash(ws, 'h2', `cat $X${i}`);
+  const inbox = wrapUp(ws, 'h2').stderr;
+  const snap = state(ws, 'h2').run.snapshot;
+  assert.match(inbox, /^1\. \[X\] `git push origin main`$/m, 'no folder when it is the project root');
+  assert.match(inbox, /^2\. \[X\] `git push origin sub` \(in sub\)$/m, 'a sub folder is shown relative');
+  assert.match(inbox, /^3\. \[B\] `touch .*b\.txt`$/m);
+  assert.ok(!inbox.includes(snap.digest) && !inbox.includes(`list ${snap.id}`), 'the id and digest stay in the record');
+  assert.ok(snap.digest && snap.id);
+  assert.match(inbox, /^3 held steps never run from here \(.*x3\)/m);
+  assert.doesNotMatch(inbox, /cat \$X0/, 'held commands are counted, not printed');
+  assert.match(inbox, /\nAnswer with one of:\n {2}`lit approve` [^\n`]*\n {2}`lit approve x` [^\n]*\n {2}`lit deny` [^\n]*\n {2}`lit skip-row \[N\]` [^\n]*\n {2}`lit pause` [^\n]*/);
+  assert.equal(inbox.split('\n').filter((l) => (l.match(/`lit (?:approve|deny|skip-row|pause)/g) ?? []).length > 1).length, 0, 'no line holds two answers');
+});
+
 test('S-A2-04 tier B through the hook: new paths in a read-only Scope root; the workspace itself runs', () => {
   const { ws, shared } = workspace({ shared: true });
   start(ws, 'b4');
@@ -391,7 +436,7 @@ test('S-A2-06 a held step survives lit approve, lit approve x and a second lit a
   const ws = workspace();
   start(ws, 'b6');
   bash(ws, 'b6', 'time pushd .. && touch s4b-time.txt');
-  assert.match(wrapUp(ws, 'b6').stderr, /Held, never replayed/);
+  assert.match(wrapUp(ws, 'b6').stderr, /^1 held step never run from here \(/m);
   for (const word of ['lit approve', 'lit approve x', 'lit approve']) prompt(ws, 'b6', word);
   assert.equal(existsSync(join(ws, '..', 's4b-time.txt')), false);
   assert.equal(state(ws, 'b6').run.parked.length, 1);
@@ -463,9 +508,9 @@ test('S-A3-01 / S-A3-02 the inbox shows 8 steps whole, the rest counted, the ans
   assert.match(inbox.stderr, /^WAITING-ON-USER: /m);
   assert.ok(inbox.stderr.includes("`` git commit -m 'has `ticks`' ``"), 'a longer code span around backticks');
   assert.match(inbox.stderr, /Waiting rows:\n- 1\. Build/);
-  assert.equal((inbox.stderr.match(/^\d+\. \[X\] in /gm) ?? []).length, 8);
+  assert.equal((inbox.stderr.match(/^\d+\. \[X\] `/gm) ?? []).length, 8);
   assert.match(inbox.stderr, /\(2 more \[X\] steps parked, not in this list\)/);
-  assert.match(inbox.stderr, /Answers: .*`lit approve x`.*`lit deny`.*`lit skip-row \[N\]`.*`lit pause`/);
+  assert.match(inbox.stderr, /Answer with one of:\n {2}`lit approve x`.*\n {2}`lit deny`.*\n {2}`lit skip-row \[N\]`.*\n {2}`lit pause`/);
   assert.equal(stop(ws, 'c1').code, 0, 'the same state is silent after its inbox');
 });
 
@@ -882,7 +927,7 @@ test('C-4 a run state edited outside the hooks drops its parked steps; lit appro
   assert.deepEqual(state(ws, 'k1').run.parked, []);
 });
 
-test('C-4 the inbox shows the snapshot digest and replay refuses a snapshot that no longer hashes to it', () => {
+test('C-4 the snapshot digest stays in the record, out of the inbox text, and replay refuses a snapshot that no longer hashes to it', () => {
   const out = outside();
   const ws = workspace();
   start(ws, 'k2');
@@ -890,7 +935,8 @@ test('C-4 the inbox shows the snapshot digest and replay refuses a snapshot that
   const inbox = wrapUp(ws, 'k2').stderr;
   const file = sessionPath(ws, 'k2', ENV);
   const st = JSON.parse(readFileSync(file, 'utf8'));
-  assert.match(inbox, new RegExp(`list ${st.run.snapshot.id}, digest ${st.run.snapshot.digest}`));
+  assert.match(st.run.snapshot.digest, /^[0-9a-f]{12}$/);
+  assert.ok(!inbox.includes(st.run.snapshot.digest), 'B9: the digest is not shown');
   st.run.parked.push({ ...st.run.parked[0], id: 'zz', command: `touch ${out}/two.txt` });
   st.run.snapshot.steps.push({ id: 'zz', command: `touch ${out}/two.txt`, cwd: st.run.parked[0].cwd, tier: 'X' });
   const key = readFileSync(join(STATE_HOME, 'litmuse', 'seal.key'));
@@ -973,7 +1019,7 @@ test('R5-H after a chatty replay the redrawn list survives the byte cap: every s
   const snap = state(ws, 'r5').run.snapshot;
   assert.equal(snap.steps.length, 3);
   for (const s of snap.steps) assert.ok(r.ctx.includes(s.command), `missing from the emitted list: ${s.command}`);
-  assert.match(r.ctx, new RegExp(`digest ${snap.digest}`));
+  assert.match(r.ctx, /Parked steps \(the folder is shown only when it is not the project root\):/);
 });
 
 test('R6-L long granted paths never cut an armed list: the reply fits, or the list is disarmed and named', () => {
