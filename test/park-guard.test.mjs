@@ -256,8 +256,27 @@ test('N-MU4 a held step is outward by its verbs, never by a word in its text', (
     'npm run deploy', 'git fetch $X', 'sh -c "ls"', 'echo $(git push)', 'echo "unbalanced', 'ssh host ls']) {
     assert.equal(heldIsOutward(text, at), true, text);
   }
-  for (const text of ['rg -n "check:version" x', 'grep -n "git push" README.md', "echo 'npm publish'", 'time touch later.txt', 'git tag',
+  for (const text of ['rg -n "check:version" x', 'grep -n "git push" README.md', "echo 'npm publish'", 'git tag',
     'git tag -l', 'rm -rf build', 'git remote -v $X', 'cat docs/release-notes.md', 'node --test $X']) {
+    assert.equal(heldIsOutward(text, at), false, text);
+  }
+});
+
+test('R3 a held step behind a wrapper, a subshell, a group, `!` or bash_input is outward, and so is find -delete', () => {
+  const { ws } = project();
+  const at = { cwd: ws, root: ws };
+  for (const text of ['nohup git push origin main', '(git push origin main)', '{ git push origin main; }', '! git push origin main',
+    'bash_input: git push origin main', 'time touch later.txt', 'timeout 5 npm publish', 'nice -n 5 git push', 'stdbuf -o0 git push', 'doas npm publish',
+    'if true; then git push; fi', 'for f in a b; do git push; done', 'find . -name x -delete', 'find . -exec git push \\;']) {
+    assert.equal(heldIsOutward(text, at), true, text);
+  }
+  for (const text of ['(ls src)', '{ cat a.txt; }', 'bash_input: ls', 'find . -name "*.md"']) assert.equal(heldIsOutward(text, at), false, text);
+});
+
+test('R3 on purpose: a held unknown tool (cron, an MCP server) no longer keeps a finished run open, although an MCP tool can publish', () => {
+  const { ws } = project();
+  const at = { cwd: ws, root: ws };
+  for (const text of ['cron_create: {"schedule":"0 * * * *"}', 'mcp__npm__publish: {"name":"x"}', 'subagent_spawn: {"subagent_type":"general-purpose"}']) {
     assert.equal(heldIsOutward(text, at), false, text);
   }
 });

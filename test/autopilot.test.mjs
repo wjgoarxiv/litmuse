@@ -140,10 +140,10 @@ test('S-A1-08 local parked steps are set aside, not run, and named on the comple
   const { ws, shared } = workspace({ rows: '- [ ] 1. Build\n- [x] 2. Docs\n', shared: true });
   start(ws, 'a8');
   assert.equal(bash(ws, 'a8', `touch ${shared}/later.txt`).code, 2);
-  assert.equal(bash(ws, 'a8', 'time touch later.txt').code, 2, 'a held step with no outward text');
+  assert.equal(bash(ws, 'a8', 'cat later*.txt').code, 2, 'a held step with no outward verb (a glob with no match)');
   setRows(ws, TICKED);
   const r = stop(ws, 'a8');
-  assert.match(r.stderr, /, and 2 set-aside steps were not run \(`touch .*later\.txt`; `time touch later\.txt`\)\.\n/);
+  assert.match(r.stderr, /, and 2 set-aside steps were not run \(`touch .*later\.txt`; `cat later\*\.txt`\)\.\n/);
   assert.equal(existsSync(join(shared, 'later.txt')), false);
   assert.match(readFileSync(join(ws, '.litmuse', 'ledger', 'a8.jsonl'), 'utf8'), /run\.completed/);
 });

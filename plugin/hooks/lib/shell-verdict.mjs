@@ -286,15 +286,23 @@ function splitHeld(text) {
   return segments;
 }
 
+// A subshell `(`, a group `{` and `!` before the verb are read past; a wrapper or shell keyword (OPAQUE: time, nohup,
+// timeout, if, for, ...) runs another verb the coarse reading cannot follow, so its segment is outward.
+const lead = (w) => (w.quoted ? w.text : w.text.replace(/^[({!]+/u, ''));
 function segmentOutward(words, { cwd, root }) {
   let k = 0;
-  while (k < words.length && !words[k].quoted && (ASSIGNMENT.test(words[k].text) || PREFIXES.has(words[k].text)
-    || (k > 0 && words[k - 1].text === 'env' && words[k].text.startsWith('-')))) k += 1;
-  const rest = words.slice(k).map((w) => w.text);
-  if (!rest.length) return false;
+  while (k < words.length && !words[k].quoted) {
+    const t = lead(words[k]);
+    if (!(t === '' || ASSIGNMENT.test(t) || PREFIXES.has(t) || (k > 0 && words[k - 1].text === 'env' && t.startsWith('-')))) break;
+    k += 1;
+  }
+  if (k >= words.length) return false;
+  const rest = [lead(words[k]), ...words.slice(k + 1).map((w) => w.text)];
   const verb = basename(rest[0]);
   const args = rest.slice(1);
   const sub = args.find((a) => !a.startsWith('-'));
+  if (OPAQUE.has(verb)) return true;
+  if (verb === 'find') return args.some((a) => /^-(?:delete|exec|execdir|ok|okdir)$/.test(a));
   if (NETWORK.has(verb) || verb === 'make' || HANDS_ON.has(verb)) return true;
   if (SHELLS.has(verb) && args.some((a) => /^-[a-z]*c$/.test(a))) return true;
   if (verb === 'release' || verb === 'deploy') return true;
@@ -319,8 +327,10 @@ function segmentOutward(words, { cwd, root }) {
 }
 
 /** Whether a held step keeps a finished run open, read from its verbs (see above). `at` is `{ cwd, root }`. */
+// A held step from a tool other than the shell is stored as `<tool>: <input>`. Input to a running shell is read as the
+// shell text it is; any other tool (cron, an MCP server, a child agent) reads as no outward verb, on purpose.
 export function heldIsOutward(text, at) {
-  const segments = splitHeld(String(text ?? ''));
+  const segments = splitHeld(String(text ?? '').replace(/^bash_input: /u, ''));
   if (!segments) return true;
   return segments.some((words) => segmentOutward(words, at));
 }
