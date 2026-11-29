@@ -10,7 +10,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, sandbox, setMuseState, collect } from './helpers.mjs';
-import { detectRoute, motionIntent, SKILL_ROUTES } from '../plugin/hooks/lib/routes.mjs';
+import { detectRoute, motionIntent, ROUTE_INTENTS, SKILL_ROUTES } from '../plugin/hooks/lib/routes.mjs';
+import { matchedSkills } from '../plugin/hooks/lib/skill-plan.mjs';
 import { DIGEST_EXTRAS, EXTRAS_BY_HOOK } from '../plugin/hooks/lib/digest.mjs';
 import { readManifest, PLUGIN_DIR } from '../lib/bundle.mjs';
 import { expectedSkillIds, doctor } from '../lib/doctor.mjs';
@@ -165,22 +166,24 @@ test('the stubbed ids stay enrolled: manifest, route table, doctor listing and t
   }
 });
 
-test('lit routes still reach the stubs: decks, schematics, films and interfaces', () => {
+test('lit prompts still reach the stubs: decks, schematics, films and interfaces join lit-loop as companions', () => {
+  const joins = (p) => { const hit = detectRoute(p); return hit?.route === 'lit-loop' ? matchedSkills(hit.task, ROUTE_INTENTS) : [hit?.route]; };
   for (const p of ['lit 신규 서비스 투자 피칭 덱 10장, 네오 브루탈리즘 스타일로', 'lit a 10-slide launch deck in a neo-brutalist style']) {
-    assert.equal(detectRoute(p)?.route, 'lit-pptx', p);
+    assert.ok(joins(p).includes('lit-pptx'), p);
   }
-  assert.notEqual(detectRoute('lit 사진 10장 보정 스타일로')?.route, 'lit-pptx');
-  assert.equal(detectRoute('lit draw a P&ID of the column overhead')?.route, 'lit-schematic');
-  assert.equal(detectRoute('lit draw an isometric cutaway of the autoclave')?.route, 'lit-schematic');
-  assert.equal(detectRoute('lit schematic of the codebase')?.route, 'lit-loop');
-  for (const p of ['lit 이 시 구절로 키네틱 타이포 영상 만들어줘', 'lit make a seamless cover loop for this repository', 'lit motion a README hero banner', 'lit-typographic-motion 봄 축제 오프닝']) {
-    assert.equal(detectRoute(p)?.route, 'lit-typographic-motion', p);
+  assert.ok(!joins('lit 사진 10장 보정 스타일로').includes('lit-pptx'));
+  assert.ok(joins('lit draw a P&ID of the column overhead').includes('lit-schematic'));
+  assert.ok(joins('lit draw an isometric cutaway of the autoclave').includes('lit-schematic'));
+  assert.deepEqual(joins('lit schematic of the codebase'), []);
+  for (const p of ['lit 이 시 구절로 키네틱 타이포 영상 만들어줘', 'lit make a seamless cover loop for this repository', 'lit motion a README hero banner']) {
+    assert.ok(joins(p).includes('lit-typographic-motion'), p);
   }
+  assert.equal(detectRoute('lit-typographic-motion 봄 축제 오프닝')?.route, 'lit-typographic-motion', 'a skill id still names its skill');
   for (const p of ['lit 이 영상 잘라서 자막 넣어줘', 'lit embed a background video in the landing page', 'lit 신입 교육용 슬라이드 덱 만들어줘']) {
-    assert.notEqual(detectRoute(p)?.route, 'lit-typographic-motion', p);
+    assert.ok(!joins(p).includes('lit-typographic-motion'), p);
   }
   assert.equal(motionIntent('a quick explainer video about tide pools, please make it'), true);
-  assert.equal(detectRoute('lit build a pricing page with three plans')?.route, 'frontend-ui-ux');
+  assert.ok(joins('lit build a pricing page with three plans').includes('frontend-ui-ux'));
   for (const id of ['lit-docx', 'lit-diagram-drawer', 'lit-scientific-visualization']) assert.equal(detectRoute(`${id} a quick request`)?.route, id);
 });
 

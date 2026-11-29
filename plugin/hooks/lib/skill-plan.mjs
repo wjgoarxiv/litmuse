@@ -1,14 +1,17 @@
-// The skill plan of a `lit <task>` prompt. The route cascade in routes.mjs still picks ONE primary skill, first match
-// wins; this module lists the other content skills the same task matched, in the cascade's order, without repeats and
-// at most three in all, and adds lit-crucible when the task is a large or risky design ask. The model confirms or drops
-// each companion and states the final plan before it works. `lit +viz +ui <task>` names the plan outright.
+// The skill plan of a `lit <task>` prompt. The route cascade in routes.mjs picks ONE primary skill (lit-loop unless a
+// workflow word or a skill id leads); this module lists every content skill the same task matched, in the cascade's
+// order, without repeats, and adds lit-crucible when the task is a large or risky design ask. Each planned companion
+// is required: the model loads it or writes `SKIP <skill>: <reason>`, and the Stop hook checks that once. Companions
+// are cut only above COMPANION_CAP or when the block would pass PLAN_BYTES, and each cut is named.
+// `lit +viz +ui <task>` names the plan outright.
 //
 // A moved skill (one of the nine whose bodies live in wjgoarxiv-skills) is offered by its own id only when its Muse
 // edition is installed as a user skill; otherwise the plan names it once with its install line. A read-only primary
 // never gains a companion that can write. Pure apart from `installedCopy`, which checks Muse's user skills folder.
 import { MOVED, movedSkill, installedCopy, installLine } from './moved.mjs';
 
-export const PLAN_CAP = 3;
+export const COMPANION_CAP = 8;
+export const PLAN_BYTES = 3000;
 
 // `lit +<alias>` words: short names a user can type without looking anything up.
 export const SKILL_ALIASES = Object.freeze({
@@ -83,7 +86,7 @@ export function parseSkillHatch(prompt) {
     if (!id) unknown.push(name);
     else if (!skills.includes(id)) skills.push(id);
   }
-  return { skills: skills.slice(0, PLAN_CAP), extra: skills.slice(PLAN_CAP), unknown, rest: `${match[1]}${prompt.slice(match[0].length)}` };
+  return { skills: skills.slice(0, COMPANION_CAP + 1), extra: skills.slice(COMPANION_CAP + 1), unknown, rest: `${match[1]}${prompt.slice(match[0].length)}` };
 }
 
 // Companion-only detectors. Neither ever becomes the primary: a chart or diagram word alone must not pull loop work away.
@@ -145,15 +148,32 @@ export function buildSkillPlan({ primary, companions = [], forced = null, task =
     }
     return true;
   });
-  const cap = forced ? PLAN_CAP : PLAN_CAP - 1;
-  for (const id of picked.slice(cap)) dropped.push({ id, why: 'over the cap' });
-  picked = picked.slice(0, cap);
+  for (const id of picked.slice(COMPANION_CAP)) dropped.push({ id, why: `over ${COMPANION_CAP} companions` });
+  picked = picked.slice(0, COMPANION_CAP);
   if (!picked.length && !forced) return null;
   const entries = [primary, ...picked].map((id) => {
     const moved = movedSkill(id);
     return { id, moved, installed: moved ? installedCopy(moved, env) : true };
   });
-  return { entries, dropped, forced: Boolean(forced), unknown: forced?.unknown ?? [], readOnly };
+  const plan = { entries, dropped, forced: Boolean(forced), unknown: forced?.unknown ?? [], readOnly };
+  // The block stays within PLAN_BYTES: the catalog goes first (skillPlanContext), then the last companions, by name.
+  while (plan.entries.length > 1 && Buffer.byteLength(skillPlanContext(plan, env)) > PLAN_BYTES) {
+    plan.dropped.push({ id: plan.entries.pop().id, why: `the plan block would pass ${PLAN_BYTES} bytes` });
+  }
+  return plan;
+}
+
+/**
+ * What the Stop hook checks: every companion, with the read_skill ids that count as loading it. A moved skill whose
+ * user copy is installed counts only by that copy's id; the stub `plugin:litmuse:<id>` alone does not.
+ */
+export function planRecord(plan) {
+  if (!plan) return null;
+  const skills = plan.entries.slice(1).map(({ id, moved, installed }) => ({
+    id,
+    accept: moved && installed ? [moved.installs] : [`plugin:litmuse:${id}`, `litmuse:${id}`, id],
+  }));
+  return skills.length ? { skills } : null;
 }
 
 function entryLabel(entry, named, first) {
@@ -189,11 +209,15 @@ export function skillPlanContext(plan, env = process.env) {
     lines.push('The user named this plan with `lit +…`: keep it exactly, add nothing and drop nothing.');
     if (plan.unknown.length) lines.push(`Ignored unknown plan names: ${plan.unknown.map((name) => `+${name}`).join(' ')}.`);
   } else {
-    lines.push('The companions after the primary are candidates the hook matched, not orders: confirm or drop each one for this request, and add at most one skill from the catalog below when the work clearly needs it.');
+    lines.push('Add at most one skill from the catalog below when the work clearly needs it.');
   }
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
-  lines.push('State the final plan on the line right after the LIT line, in the same `Skill plan: 1 … → 2 …` form. The primary loads now; load each companion with read_skill when its part of the work starts, never all up front: a LitMuse skill as `plugin:litmuse:<id>`, an installed extension by its bare id. A skill marked not installed is not loaded: give its install line once and carry on without it.');
+  lines.push('Every skill in this plan is required for this request: load each companion with read_skill when its part of the work starts, never all up front (a LitMuse skill as `plugin:litmuse:<id>`, an installed extension by its bare id), or write `SKIP <skill>: <reason>` on its own line in your reply when it does not fit. A skill marked not installed: give its install line once and write `SKIP <skill>: not installed`. At turn end LitMuse checks once that each companion was loaded or skipped.');
+  lines.push('State the final plan on the line right after the LIT line, in the same `Skill plan: 1 … → 2 …` form. The primary loads now.');
+  const close = '</litmuse-skill-plan>';
+  const body = `<litmuse-skill-plan>\n${lines.join('\n')}`;
   const catalog = plan.forced ? [] : catalogLines(plan, env);
-  if (catalog.length) lines.push(`Catalog (installed here): ${catalog.join('; ')}.`);
-  return `<litmuse-skill-plan>\n${lines.join('\n')}\n</litmuse-skill-plan>`;
+  const withCatalog = catalog.length ? `${body}\nCatalog (installed here): ${catalog.join('; ')}.\n${close}` : null;
+  if (withCatalog && Buffer.byteLength(withCatalog) <= PLAN_BYTES) return withCatalog;
+  return `${body}${catalog.length ? `\nCatalog left out to keep this block under ${PLAN_BYTES} bytes.` : ''}\n${close}`;
 }

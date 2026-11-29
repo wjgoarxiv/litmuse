@@ -130,7 +130,7 @@ function schematicIntent(task) {
 // verb, or a slide count beside a slide noun ("덱 10장", "a 10-slide deck") with no verb at all.
 // Code documentation and photo retouching ("사진 10장 보정") stay where they were.
 const SLIDE_NOUN = /\b(?:slides?|slide\s?deck|deck|presentation|pptx?|powerpoint|keynote)\b|발표|슬라이드|피피티|파워포인트|(?<![가-힣])덱(?![가-힣])|(?<![가-힣])덱을|(?<![가-힣])덱으로/i;
-const MAKE_DECK = /\b(?:make|making|made|create|creating|write|writing|draft|drafting|prepare|preparing|build|building|generate|generating|produce|producing)\b|만들|만드|작성|써\s?줘|써\s?주|써서|써봐|쓰고|정리해|정리하|준비|초안|뽑아|짜\s?줘|구성해/i;
+const MAKE_DECK = /\b(?:make|making|made|create|creating|write|writing|draft|drafting|prepare|preparing|build|building|generate|generating|produce|producing)\b|만들|만드|작성|써\s?줘|써\s?주|써서|써봐|쓰고|정리해|정리하|준비|초안|뽑아|짜\s?줘|구성해|표현해|표현하/i;
 const SLIDE_COUNT = /\d+\s?장|\b\d+[\s-]?slides?\b/i;
 const NOT_A_DECK = /readme|changelog|contributing|api\s?(?:문서|docs?\b|reference)|docstrings?|jsdoc|주석|\bdocs\/|\b(?:bug|test|coverage|error|crash|lint|issue|incident)\s+reports?\b|사진\s?\d+\s?장\s?보정|보정해|보정하/i;
 function deckIntent(task) {
@@ -223,10 +223,8 @@ function detectLeading(prompt) {
     const task = route ? rest.slice(word.length).replace(SEPARATORS, '') : rest;
     // `lit recap` / `lit status` open the recap view of lit-adhd; `lit adhd recap [session]` is the same view.
     const recap = (route === 'lit-adhd' && (word === 'recap' || word === 'status')) || (route === 'lit-adhd' && firstWord(task) === 'recap');
-    if (!route && !bare && !resume && schematicIntent(rest)) return { route: 'lit-schematic', keyword: null, bare, resume, restart, task };
-    if (!route && !bare && !resume && deckIntent(rest)) return { route: 'lit-pptx', keyword: null, bare, resume, restart, task };
-    if (!route && !bare && !resume && motionIntent(rest)) return { route: 'lit-typographic-motion', keyword: null, bare, resume, restart, task };
-    if (!route && !bare && !resume && uiBuildIntent(rest)) return { route: 'frontend-ui-ux', keyword: null, bare, resume, restart, task };
+    // A deck, film, interface or schematic task with no workflow word runs lit-loop; the skill plan adds the
+    // deliverable skills as companions (ROUTE_INTENTS below), so they join the loop instead of replacing it.
     const moved = route === 'lit-adhd' && (word === 'recap' || word === 'status') ? { movedFrom: 'lit-recap' } : {};
     return { route: route ?? 'lit-loop', keyword: route ? word : null, bare, resume, restart, task, ...(recap ? { recap: true } : {}), ...moved };
   }

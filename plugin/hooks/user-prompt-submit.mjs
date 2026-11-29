@@ -6,7 +6,7 @@ import { movedActivation } from './lib/moved.mjs';
 import { applyStackEvent, readStack, writeStack, resolveProjectStateRoot, READ_ONLY_DISCIPLINES } from './lib/workflow-stack.mjs';
 import { isGoPrompt, takeNextStep } from './lib/next-step.mjs';
 import { ROUTE_INTENTS } from './lib/routes.mjs';
-import { buildSkillPlan, matchedSkills, parseSkillHatch, skillPlanContext, skillPlanIds } from './lib/skill-plan.mjs';
+import { buildSkillPlan, matchedSkills, parseSkillHatch, planRecord, skillPlanContext, skillPlanIds } from './lib/skill-plan.mjs';
 import { GOAL_STATUS, buildLoopConsent, conditionHash, consentAnswer, consentIsLive, detectCheck, dropGoalRecord, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { answerPrompt, startNote, startRun } from './lib/autopilot.mjs';
 import { hasSlash, stripRelayed, suggestionNote } from './lib/suggest.mjs';
@@ -530,7 +530,9 @@ run((input) => {
   // (a review, a debug) does not drop the parked queue.
   const run = hit.route === 'start-work' && runPlan ? runFor(payload, previous, runPlan, { approved: Boolean(named) }) : null;
   const keepRun = run ? { run } : previous?.run && !previous.corrupt ? { run: previous.run } : {};
-  writeSession(payload, { route: hit.route, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested, ...keepRun });
+  // The plan's companions ride in the session record until the Stop hook has checked them once (stop.mjs).
+  const planned = planRecord(skillPlan);
+  writeSession(payload, { route: hit.route, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested, ...keepRun, ...(planned ? { skillPlan: planned } : {}) });
   stackStart(payload, hit.route, runPlan ? { plan: runPlan } : undefined, hit.restart);
   recordRoute(payload, { route: hit.route, keyword: hit.keyword ?? null, kind: 'ignite', plan: runPlan, activatedAt: Date.now(), skills: skillPlanIds(skillPlan) });
   const loopGoal = loopGoalNote(hit, payload);

@@ -95,6 +95,65 @@ test('start-work: a fully ticked plan with no Done-when check closes itself once
   assert.equal(stop(ws, 'w6').code, 0);
 });
 
+// --- A3 / B5 each planned skill is loaded or skipped, checked once at Stop ----------------------------------
+
+const DECK_VIZ = '이 데이터를 예쁜 그래프와 피피티로 표현하고 싶어 lit';
+const noCopies = () => ({ ...ENV, HOME: mkdtempSync(join(tmpdir(), 'litmuse-stop-home-')), XDG_CONFIG_HOME: mkdtempSync(join(tmpdir(), 'litmuse-stop-cfg-')) });
+const at = (ws, sid, name, payload, env) => hook(name, { session_id: sid, cwd: ws, ...payload }, ws, env);
+const readSkill = (ws, sid, id, env) => at(ws, sid, 'post-tool-use', { hook_event_name: 'PostToolUse', tool_name: 'read_skill', tool_input: { id } }, env);
+
+test('A3 Stop blocks once naming each planned companion neither loaded nor skipped, then passes', () => {
+  const ws = workspace();
+  const env = noCopies();
+  at(ws, 'k1', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'k1-t1' }, env);
+  const r = at(ws, 'k1', 'stop', { turn_id: 'k1-t1' }, env);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /lit-pptx/);
+  assert.match(r.stderr, /lit-scientific-visualization/);
+  assert.doesNotMatch(r.stderr, /lit-loop[,.;]/, 'the primary loads at activation and is not checked');
+  assert.match(r.stderr, /SKIP <skill>: <reason>/);
+  assert.equal(at(ws, 'k1', 'stop', { turn_id: 'k1-t1' }, env).code, 0, 'once, never a loop');
+});
+
+test('A3 a loaded or skipped companion passes; SKIP lines come from the reply text', () => {
+  const ws = workspace();
+  const env = noCopies();
+  at(ws, 'k2', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'k2-t1' }, env);
+  readSkill(ws, 'k2', 'plugin:litmuse:lit-pptx', env);
+  const r = at(ws, 'k2', 'stop', { turn_id: 'k2-t1', last_assistant_message: 'Done.\nSKIP lit-scientific-visualization: the user asked for a deck only' }, env);
+  assert.equal(r.code, 0, r.stderr);
+});
+
+test('A3 a turn that ends on a question passes and the plan carries to the answer', () => {
+  const ws = workspace();
+  const env = noCopies();
+  at(ws, 'k3', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'k3-t1' }, env);
+  assert.equal(at(ws, 'k3', 'stop', { turn_id: 'k3-t1', last_assistant_message: 'Which sheet holds the data?' }, env).code, 0);
+  at(ws, 'k3', 'user-prompt-submit', { prompt: 'the second sheet', turn_id: 'k3-t2' }, env);
+  const r = at(ws, 'k3', 'stop', { turn_id: 'k3-t2', last_assistant_message: 'Here is the deck.' }, env);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /lit-pptx/);
+});
+
+test('B5 an installed copy counts only when that copy was loaded, not the stub', () => {
+  const ws = workspace();
+  const env = noCopies();
+  mkdirSync(join(env.XDG_CONFIG_HOME, 'muse', 'skills', 'lit-pptx'), { recursive: true });
+  writeFileSync(join(env.XDG_CONFIG_HOME, 'muse', 'skills', 'lit-pptx', 'SKILL.md'), '---\nname: lit-pptx\n---\n');
+  at(ws, 'k4', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'k4-t1' }, env);
+  readSkill(ws, 'k4', 'plugin:litmuse:lit-pptx', env);
+  readSkill(ws, 'k4', 'plugin:litmuse:lit-scientific-visualization', env);
+  const r = at(ws, 'k4', 'stop', { turn_id: 'k4-t1' }, env);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /lit-pptx/);
+  assert.doesNotMatch(r.stderr, /lit-scientific-visualization/, 'a stub load counts for a skill with no copy');
+  const ws2 = workspace();
+  at(ws2, 'k5', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'k5-t1' }, env);
+  readSkill(ws2, 'k5', 'lit-pptx', env);
+  readSkill(ws2, 'k5', 'plugin:litmuse:lit-scientific-visualization', env);
+  assert.equal(at(ws2, 'k5', 'stop', { turn_id: 'k5-t1' }, env).code, 0);
+});
+
 test('B9 start-work: the closing line is one sentence; it names up to three set-aside steps, above three the count and the ledger', () => {
   for (const [count, sid] of [[2, 'w9a'], [5, 'w9b']]) {
     const ws = workspace();

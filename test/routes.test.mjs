@@ -6,7 +6,8 @@ import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectRoute, SKILL_ROUTES, KEYWORD_ROUTES } from '../plugin/hooks/lib/routes.mjs';
+import { detectRoute, ROUTE_INTENTS, SKILL_ROUTES, KEYWORD_ROUTES } from '../plugin/hooks/lib/routes.mjs';
+import { matchedSkills } from '../plugin/hooks/lib/skill-plan.mjs';
 
 test('bare lit at the start routes to lit-loop', () => {
   assert.equal(detectRoute('lit add a --shout flag with a test')?.route, 'lit-loop');
@@ -134,20 +135,42 @@ test('a leading lit keeps its route words; the trailing form never overrides the
   assert.equal(detectRoute('lit plan a cache lit')?.trailing, undefined);
 });
 
-test('an English build or redesign request routes to the frontend skill', () => {
+test('an English build or redesign request runs lit-loop with the frontend skill as a companion', () => {
   for (const prompt of [
     'lit build a landing page for my product',
     'lit create a dashboard for sales',
     'lit redesign the settings screen',
     'lit make a marketing site',
   ]) {
-    assert.equal(detectRoute(prompt)?.route, 'frontend-ui-ux', prompt);
+    const hit = detectRoute(prompt);
+    assert.equal(hit?.route, 'lit-loop', prompt);
+    assert.ok(matchedSkills(hit.task, ROUTE_INTENTS).includes('frontend-ui-ux'), prompt);
   }
   // An explicit keyword still wins over the build intent.
   assert.equal(detectRoute('lit review this checkout page for accessibility')?.route, 'review-work');
   // No interface noun, no UI route: a video stays a film, a bug stays a loop.
   assert.equal(detectRoute('lit fix the login bug')?.route, 'lit-loop');
-  assert.equal(detectRoute('lit 연구 성과 발표를 영상으로 만들어줘')?.route, 'lit-typographic-motion');
+  const film = detectRoute('lit 연구 성과 발표를 영상으로 만들어줘');
+  assert.equal(film?.route, 'lit-loop');
+  assert.deepEqual(matchedSkills(film.task, ROUTE_INTENTS), ['lit-typographic-motion']);
+});
+
+// --- A3 a deliverable joins lit-loop; workflow words keep their lead -----------------------------------------
+
+test('A3 a deck, film, interface or schematic request runs lit-loop; the deliverable joins it in the skill plan', () => {
+  for (const [prompt, skill] of [
+    ['lit a 10-slide launch deck in a neo-brutalist style', 'lit-pptx'],
+    ['lit 이 시 구절로 키네틱 타이포 영상 만들어줘', 'lit-typographic-motion'],
+    ['lit build a landing page for my product', 'frontend-ui-ux'],
+    ['lit draw a P&ID of the column overhead', 'lit-schematic'],
+  ]) {
+    const hit = detectRoute(prompt);
+    assert.equal(hit?.route, 'lit-loop', prompt);
+    assert.ok(matchedSkills(hit.task, ROUTE_INTENTS).includes(skill), `${prompt} -> ${skill}`);
+  }
+  assert.equal(detectRoute('lit plan a landing page for my product')?.route, 'lit-plan', 'a workflow word keeps its lead');
+  assert.equal(detectRoute('lit review this checkout page for accessibility')?.route, 'review-work');
+  assert.equal(detectRoute('lit-pptx a 10-slide launch deck')?.route, 'lit-pptx', 'a skill id still names its skill');
 });
 
 // --- B2 text relayed from a teammate, another session or the host routes nothing ----------------------------

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { run, block, activeRoute, writeSession, workspaceOf, PLUGIN_ROOT } from './lib/common.mjs';
+import { run, block, activeRoute, readSession, writeSession, workspaceOf, PLUGIN_ROOT } from './lib/common.mjs';
 import { GOAL_STATUS, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { continuationHold } from './lib/continuation.mjs';
@@ -58,6 +58,30 @@ function ownedGoalReady(payload) {
   return `LitMuse goal check [lit:${owner.id}]: every row of ${owner.plan} is ticked. Run \`${owner.check}\` once. When it exits 0, call update_goal with status complete and show: ${GOAL_STATUS.met(owner.id)}. When it fails, say which test failed and keep the goal open.`;
 }
 
+// The reply the turn ends on, when the Stop payload carries it. Which field Muse fills is a host probe still owed, so
+// every known name is read; with none, the one block below is the whole check.
+function replyText(payload) {
+  return ['last_assistant_message', 'assistant_message', 'response', 'reply'].map((k) => payload[k]).find((v) => typeof v === 'string' && v.trim()) ?? '';
+}
+
+// A planned companion counts when one of its accepted read_skill ids was loaded or the reply has `SKIP <skill>: …`.
+// Runs after the litgoal and lit-plan holds, never in a start-work run, blocks at most once per plan, and lets a turn
+// that ends on a question pass (the plan carries to the answer).
+function skillPlanHold(payload) {
+  const state = readSession(payload);
+  const plan = state?.skillPlan;
+  if (!plan || !Array.isArray(plan.skills) || plan.heldAt || state.corrupt || state.run?.status === 'active') return;
+  const reply = replyText(payload);
+  if (/[?？]\s*$/u.test(reply)) return;
+  const skipped = new Set([...reply.matchAll(/^\s*SKIP\s+(?:plugin:)?(?:litmuse:)?([A-Za-z0-9_-]+)\s*:/gmu)].map((m) => m[1]));
+  const loaded = new Set(Array.isArray(state.skillsLoaded) ? state.skillsLoaded : []);
+  const missing = plan.skills.filter((s) => !skipped.has(s.id) && !(s.accept ?? []).some((id) => loaded.has(id)));
+  if (!missing.length) return;
+  writeSession(payload, { ...state, skillPlan: { ...plan, heldAt: payload.turn_id ?? 'turn' } });
+  const names = missing.map((s) => `\`${s.id}\` (read_skill \`${s.accept[0]}\`)`).join(', ');
+  block(`LitMuse skill plan: ${missing.length === 1 ? 'this planned skill was' : 'these planned skills were'} neither loaded nor skipped: ${names}. Load each with read_skill and do its part, or write \`SKIP <skill>: <reason>\` on its own line in your reply, then end the turn. This check runs once.`);
+}
+
 const safely = (read) => {
   try {
     return read();
@@ -71,11 +95,12 @@ run((payload) => {
   markLiveness(payload, 'idle');
   const goalHold = safely(() => ownedGoalReady(payload));
   if (goalHold) block(goalHold);
+  const skillCheck = () => safely(() => skillPlanHold(payload));
   const state = activeRoute(payload);
-  if (!state) return;
+  if (!state) return skillCheck();
   const turn = payload.turn_id ?? state.turnId ?? 'turn';
   if (state.route !== 'lit-plan') {
-    continuationHold(payload, state);
+    if (!continuationHold(payload, state)) skillCheck();
     return;
   }
   const saved = planWrittenSince(workspaceOf(payload), state.activatedAt ?? 0);
@@ -87,9 +112,9 @@ run((payload) => {
       block(ask);
     }
     putNextStep(payload, saved);
-    return;
+    return skillCheck();
   }
-  if (state.stopHeldFor === turn) return;
+  if (state.stopHeldFor === turn) return skillCheck();
   writeSession(payload, { ...state, stopHeldFor: turn });
   block('LitMuse lit-plan gate: this planning turn has no plan file yet. Write the plan to plans/<slug>.md (task rows as "- [ ] N. <title>"), then end the turn and point the user to /start-work.');
 });

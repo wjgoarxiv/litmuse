@@ -78,7 +78,7 @@ test('the hijack words route to lit-hijack ahead of plan, review, research and s
 test('hijack keeps its precedence over drawing and film intents', () => {
   assert.equal(detectRoute('lit hijack the P&ID drawing technique from this post into my skill')?.route, 'lit-hijack');
   assert.equal(detectRoute('lit hijack this cutaway motion video technique into my skill')?.route, 'lit-hijack');
-  assert.equal(detectRoute('lit draw a P&ID of the hijack test rig')?.route, 'lit-schematic');
+  assert.equal(detectRoute('lit draw a P&ID of the hijack test rig')?.route, 'lit-loop', 'A3: the schematic joins lit-loop as a companion');
 });
 
 test('the neighbouring routes stay where they were', () => {
