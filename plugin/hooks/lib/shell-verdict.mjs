@@ -862,12 +862,28 @@ export function protectedBelow(abs, env) {
 
 // `gh pr list`, `gh pr view`, `gh run view` (not in the browser) and `gh api` as a GET: they read, they do not
 // change anything. `gh api graphql` posts, and -f, -F, --field, --raw-field and --input send a body.
-const GH_API_VALUE = /^(?:-H|--header|-q|--jq|-t|--template|--hostname|--cache|-p|--preview)$/;
+// They read github.com only: `--hostname`, a `HOST/OWNER/REPO` repo and a URL on another host are not plain reads.
+const GH_API_VALUE = /^(?:-H|--header|-q|--jq|-t|--template|--cache|-p|--preview)$/;
 const GH_API_SWITCH = /^(?:--paginate|--slurp|-i|--include|--silent|--verbose)$/;
+const offGithub = (a) => {
+  const url = /^[a-z][\w+.-]*:\/\/([^/?#]*)/i.exec(a);
+  return Boolean(url) && !/^(?:[^@]*@)?(?:api\.)?github\.com(?::\d+)?$/i.test(url[1]);
+};
+function ghRepoOk(args) {
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    let repo = null;
+    if (a === '-R' || a === '--repo') { repo = args[i + 1] ?? ''; i += 1; }
+    else if (/^(?:--repo=|-R)./.test(a)) repo = a.replace(/^(?:--repo=|-R)/, '');
+    if (repo !== null && repo.split('/').length > 2) return false;
+  }
+  return true;
+}
 function ghReads(args) {
   const [area, action] = args;
+  if (args.some(offGithub) || args.some((a) => /^--hostname(?:=|$)/.test(a))) return false;
   if ((area === 'pr' && (action === 'list' || action === 'view')) || (area === 'run' && action === 'view')) {
-    return !args.some((a) => /^(?:-w|--web)$/.test(a));
+    return !args.some((a) => /^(?:-w|--web)$/.test(a)) && ghRepoOk(args);
   }
   if (area !== 'api') return false;
   let endpoint = null;
@@ -879,7 +895,7 @@ function ghReads(args) {
     const attached = /^(?:-X|--method=)(.+)$/.exec(a);
     if (attached) { method = attached[1]; continue; }
     if (GH_API_VALUE.test(a)) { i += 1; continue; }
-    if (/^(?:--jq|--template|--header|--hostname|--cache)=/.test(a) || GH_API_SWITCH.test(a)) continue;
+    if (/^(?:--jq|--template|--header|--cache)=/.test(a) || GH_API_SWITCH.test(a)) continue;
     if (a.startsWith('-')) return false;
     if (endpoint === null) endpoint = a;
   }
