@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { digestMismatch } from './digest.mjs';
+import { resolveProjectStateRoot } from './workflow-stack.mjs';
 
 export const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STDIN_LIMIT = 256 * 1024;
@@ -153,8 +154,23 @@ export function appendDenied(payload, entry) {
   appendFileSync(deniedFile(file), `${JSON.stringify({ ts: Date.now(), commands: entry.commands, paths: entry.paths })}\n`);
 }
 
+// The folder whose session record this payload uses. A record (or its journal) at the payload's exact folder wins, so
+// an unrelated nested project keeps its own; otherwise the outermost project root owns it, so a run started there is
+// found, guarded and closed when the host reports a sub folder or a nested checkout as the cwd. A linked worktree is
+// its own root (resolveProjectStateRoot stops at its `.git` file).
+export function projectOf(payload) {
+  const cwd = workspaceOf(payload);
+  const exact = sessionPath(cwd, payload.session_id);
+  if (!exact || existsSync(exact) || existsSync(exact.replace(/\.json$/, '.journal'))) return cwd;
+  try {
+    return resolveProjectStateRoot(cwd);
+  } catch {
+    return cwd;
+  }
+}
+
 export function sessionFile(payload) {
-  return sessionPath(workspaceOf(payload), payload.session_id);
+  return sessionPath(projectOf(payload), payload.session_id);
 }
 
 function lastJournalRoute(file) {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appendDenied, appendLedger, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
+import { appendDenied, appendLedger, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
 import { readStage, stageFile } from './stage.mjs';
 import { GOAL_SELF_END } from './goal.mjs';
 import { classifyCommand, classifyWrite, OUTWARD_TEXT, within } from './shell-verdict.mjs';
@@ -119,7 +119,7 @@ const realOr = (p) => { try { return realpathSync(p); } catch { return resolve(p
 export function startRun(payload, previous, file, { approved = false, consentHash, goalByConsent = false } = {}) {
   const keep = previous?.run && previous.run.status === 'active' ? previous.run : null;
   if (keep && keep.plan === file) return goalByConsent ? { ...keep, goalByConsent: true } : keep;
-  const p = file ? readPlan(workspaceOf(payload), file) : null;
+  const p = file ? readPlan(projectOf(payload), file) : null;
   const plan = p ? parsePlan(p.text) : null;
   return {
     id: hash(`${payload.session_id}:${Date.now()}:${file}`),
@@ -162,14 +162,14 @@ export function startNote(run, short = false) {
 
 /** The guard's view of the run: charter and Scope roots count only while the plan's lines still match the consent. */
 export function guardContext(payload, run) {
-  const cwd = workspaceOf(payload);
-  const root = realOr(cwd);
-  const p = run.plan ? readPlan(cwd, run.plan) : null;
+  const project = projectOf(payload);
+  const root = realOr(project);
+  const p = run.plan ? readPlan(project, run.plan) : null;
   const plan = p ? parsePlan(p.text) : null;
   const intact = Boolean(plan) && (run.consentHash === null || plan.consentHash === run.consentHash);
   const scope = intact ? run.scope.filter((s) => isAbsolute(s.path)).map((s) => ({ path: realOr(s.path), write: s.actions.includes('write') })) : [];
   return {
-    cwd: root,
+    cwd: realOr(workspaceOf(payload)),
     root,
     roots: [...scope, ...run.grants.map((g) => ({ path: g, write: true }))],
     grants: run.grants,
@@ -182,7 +182,7 @@ export function guardContext(payload, run) {
 }
 
 function nextOpenRow(payload, run) {
-  const p = run.plan ? readPlan(workspaceOf(payload), run.plan) : null;
+  const p = run.plan ? readPlan(projectOf(payload), run.plan) : null;
   const row = p ? parsePlan(p.text).rows.find((r) => !r.done) : null;
   return row?.id ?? null;
 }
@@ -369,7 +369,7 @@ const relay = (text) => `LitMuse start-work: Muse shows no hook text to the user
 export function driveStop(payload, state) {
   const run = state.run;
   if (!run || run.status !== 'active' || run.paused) return null;
-  const cwd = workspaceOf(payload);
+  const cwd = projectOf(payload);
   const p = run.plan ? readPlan(cwd, run.plan) : null;
   if (!p) return null;
   const plan = parsePlan(p.text);
@@ -568,7 +568,7 @@ export function answerPrompt(payload, state) {
     appendLedger(payload, { kind: 'event', event: 'run.tampered' });
     return capText(`LitMuse start-work: the user typed \`${clip(String(payload.prompt).trim(), 80)}\`, but the run's saved state was changed outside the hooks, so its parked steps, path boundaries and grants were dropped and nothing ran. Tell the user this briefly; steps that still need their word will park again.`);
   }
-  const cwd = workspaceOf(payload);
+  const cwd = projectOf(payload);
   const p = run.plan ? readPlan(cwd, run.plan) : null;
   const rows = p ? parsePlan(p.text).rows : [];
   const lanes = runningLanes(payload).stuck;

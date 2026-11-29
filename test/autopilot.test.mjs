@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
 import { stageFile } from '../plugin/hooks/lib/stage.mjs';
+import { resolveProjectStateRoot } from '../plugin/hooks/lib/workflow-stack.mjs';
 
 // Feature A (autopilot) through the real hook scripts: UserPromptSubmit starts the run and reads the typed approval
 // words, PreToolUse parks steps, Stop drives the run. Test names carry the port contract's S-* ids.
@@ -211,6 +212,65 @@ test('S-A2-01 the shell tool\'s own working folder is the step\'s folder', () =>
   start(ws, 'b1b');
   hook('pre-tool-use', { tool_name: 'exec_command', tool_input: { cmd: 'git push', workdir: 'src' }, session_id: 'b1b', cwd: ws }, ws);
   assert.equal(state(ws, 'b1b').run.parked[0].cwd, join(ws, 'src'));
+});
+
+// B1 / N-MU5: the hook payload's cwd may be a sub folder or a nested checkout of the project the run started in.
+const at = (dir, sid, command) => hook('pre-tool-use', { tool_name: 'bash', tool_input: { command }, session_id: sid, cwd: dir }, dir);
+
+test('B1 a run started at the project root is guarded and closed from a plain sub folder', () => {
+  const ws = workspace({ rows: TICKED, head: 'main' });
+  start(ws, 'r1');
+  const sub = join(ws, 'src');
+  const r = at(sub, 'r1', 'git push origin HEAD');
+  assert.equal(r.code, 2, r.stderr);
+  assert.match(r.stderr, /parked this step/);
+  assert.deepEqual(state(ws, 'r1').run.parked.map((s) => [s.command, s.cwd]), [['git push origin HEAD', sub]]);
+  assert.equal(existsSync(sessionPath(sub, 'r1', ENV)), false, 'no second record at the sub folder');
+  assert.equal(resolveProjectStateRoot(sub), ws, 'goal state names the same project');
+  const clean = workspace({ rows: TICKED, head: 'main' });
+  start(clean, 'r1b');
+  assert.match(stop(join(clean, 'src'), 'r1b').stderr, /plans\/p\.md is complete: every row is ticked and `node check\.mjs` passed\./);
+  assert.equal(state(clean, 'r1b').run.status, 'done');
+});
+
+test('B1 a nested repo inside the project resolves to the outer project and its run', () => {
+  const ws = workspace({ rows: TICKED, head: 'main' });
+  start(ws, 'r2');
+  const inner = join(ws, 'inner');
+  mkdirSync(join(inner, '.git'), { recursive: true });
+  const r = at(inner, 'r2', 'git push origin HEAD');
+  assert.equal(r.code, 2, r.stderr);
+  assert.equal(state(ws, 'r2').run.parked.length, 1);
+  assert.equal(resolveProjectStateRoot(inner), ws);
+  assert.equal(existsSync(sessionPath(inner, 'r2', ENV)), false);
+  const clean = workspace({ rows: TICKED, head: 'main' });
+  start(clean, 'r2b');
+  mkdirSync(join(clean, 'inner', '.git'), { recursive: true });
+  assert.match(stop(join(clean, 'inner'), 'r2b').stderr, /plans\/p\.md is complete: every row is ticked and `node check\.mjs` passed\./);
+  assert.equal(state(clean, 'r2b').run.status, 'done');
+});
+
+test('B1 a linked worktree is its own project root and never picks up the outer project\'s run', () => {
+  const ws = workspace({ rows: TICKED, head: 'main' });
+  start(ws, 'r3');
+  const wt = join(ws, '.worktrees', 'w');
+  mkdirSync(wt, { recursive: true });
+  writeFileSync(join(wt, '.git'), `gitdir: ${join(ws, '.git', 'worktrees', 'w')}\n`);
+  assert.equal(resolveProjectStateRoot(wt), wt);
+  assert.equal(at(wt, 'r3', 'git push origin HEAD').code, 0, 'the outer run does not guard the linked worktree');
+  assert.equal(state(ws, 'r3').run.parked.length, 0);
+  assert.equal(state(ws, 'r3').run.status, 'active');
+});
+
+test('B1 a session record at the exact folder still wins over the project root', () => {
+  const ws = workspace({ rows: TICKED, head: 'main' });
+  start(ws, 'r4');
+  const inner = join(ws, 'inner');
+  mkdirSync(join(inner, '.git'), { recursive: true });
+  mkdirSync(dirname(sessionPath(inner, 'r4', ENV)), { recursive: true });
+  writeFileSync(sessionPath(inner, 'r4', ENV), JSON.stringify({ route: null }));
+  assert.equal(at(inner, 'r4', 'git push origin HEAD').code, 0, 'the nested folder keeps its own record');
+  assert.equal(state(ws, 'r4').run.parked.length, 0);
 });
 
 test('S-A2-02 the same refused step a third time is reported as already parked and stored once', () => {
