@@ -14,6 +14,7 @@
 - The parked list keeps held steps apart from the steps an answer can run and drops a step once the same command ran in an allowed form. The inbox numbers the newest eight steps of each tier, outward ones first.
 - Every start-work refusal opens with "Not a crash: LitMuse's start-work guard stopped this call on purpose." The inbox shows a folder only when it differs from the project root, counts held steps on one line and puts each answer on its own line. The closing line is one sentence; more than three set-aside steps are counted and left in the session's ledger.
 - Text Muse relays from an agent, a notification or another session is read as data. Only the words you typed pick a route, answer an approval or draw a suggestion.
+- A tag in your own words stays part of the request: `lit add a <Notification /> badge` keeps its text. Relayed blocks match in the lower case Muse writes, and only an agent or session message that never closes is cut to the end of the prompt.
 - A suggestion for a skill that moved to the extension shelf names the read_skill id of your installed copy when you have one.
 - A plain `lit <task>` runs lit-loop with every skill that fits the task in its skill plan (up to eight companions). The Stop hook holds the turn once until each planned skill was loaded or named on a `SKIP <skill>: <reason>` line.
 - The context gauge on the card moves at every percent: the cell being filled fades in, and round ends draw eighth blocks.

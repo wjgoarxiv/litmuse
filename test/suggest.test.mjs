@@ -94,6 +94,17 @@ test('B2 relayed teammate and session text is not the request: one helper strips
   assert.equal(stripRelayed('a <teammate-message id="1">review the diff</teammate-message> b').includes('review'), false);
   assert.equal(stripRelayed('<cross-session-message from="s">x</cross-session-message>').trim(), '');
   assert.equal(stripRelayed('<teammate-message>unclosed review the diff').trim(), '', 'an open block runs to the end');
+});
+
+test('R5 a tag in the user\'s own words is kept: case matters, and only agent and session blocks run to the end unclosed', async () => {
+  const { stripRelayed } = await import('../plugin/hooks/lib/suggest.mjs');
+  const own = 'lit add a <Notification /> badge to the header and wire the bell';
+  assert.equal(stripRelayed(own), own);
+  assert.equal(stripRelayed('lit render <notification> in the list'), 'lit render <notification> in the list');
+  assert.equal(stripRelayed('lit fix <system-reminder> parsing'), 'lit fix <system-reminder> parsing');
+  assert.equal(stripRelayed('lit x <notification>relayed</notification> y').includes('relayed'), false, 'a closed block is still stripped');
+  assert.equal(stripRelayed('<TEAMMATE-MESSAGE>x</TEAMMATE-MESSAGE> lit go'), '<TEAMMATE-MESSAGE>x</TEAMMATE-MESSAGE> lit go', 'the host writes lower case');
+  assert.equal(stripRelayed('a <cross-session-message from="s">open to the end').trim(), 'a');
   assert.deepEqual(firedRules('<cross-session-message from="s">review the diff please</cross-session-message>'), []);
   assert.deepEqual(firedRules('<teammate-message>review this pull request</teammate-message>'), []);
   assert.equal(submit('<teammate-message from="lane">review this pull request for bugs</teammate-message>'), '', 'no suggestion and no catalog line');

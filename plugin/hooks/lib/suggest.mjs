@@ -77,13 +77,16 @@ export const CATALOG_SKILLS = ['lit-loop', 'lit-plan', 'start-work', 'deep-inter
 
 // Blocks the host or another agent relays into the prompt: host notifications, a teammate's message, a message from
 // another session. Each block runs to the LAST closing tag of its kind (a fake closing tag inside the relayed text
-// cannot end it early), and a block that never closes runs to the end of the prompt.
-const RELAYED_TAGS = ['system-reminder', 'task-notification', 'notification', 'system-notification', 'cross-session-message', 'teammate-message'];
-const RELAYED = new RegExp(`<(${RELAYED_TAGS.join('|')})(?:\\s[^>]*)?>(?:[\\s\\S]*<\\/\\1\\s*>|[\\s\\S]*$)`, 'gi');
+// cannot end it early). Tags match in the lower case the host writes. Only an agent or session block that never closes
+// runs to the end of the prompt; a host tag needs its closing tag, so `<Notification />` in the user's own words stays.
+const HOST_TAGS = ['system-reminder', 'task-notification', 'notification', 'system-notification'];
+const AGENT_TAGS = ['cross-session-message', 'teammate-message'];
+const CLOSED = new RegExp(`<(${[...HOST_TAGS, ...AGENT_TAGS].join('|')})(?:\\s[^>]*)?>[\\s\\S]*<\\/\\1\\s*>`, 'g');
+const OPEN_TO_END = new RegExp(`<(?:${AGENT_TAGS.join('|')})(?:\\s[^>]*)?>[\\s\\S]*$`, 'g');
 
 /** The prompt without relayed text; the prompt hook applies it before every route, word and consent check. */
 export function stripRelayed(prompt) {
-  return String(prompt ?? '').replace(RELAYED, ' ');
+  return String(prompt ?? '').replace(CLOSED, ' ').replace(OPEN_TO_END, ' ');
 }
 
 /** The user's own request: relayed blocks, code fences and inline code are stripped first. */
