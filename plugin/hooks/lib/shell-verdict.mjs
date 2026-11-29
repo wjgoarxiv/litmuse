@@ -287,17 +287,21 @@ function splitHeld(text) {
 }
 
 // A subshell `(`, a group `{` and `!` before the verb are read past; a wrapper or shell keyword (OPAQUE: time, nohup,
-// timeout, if, for, ...) runs another verb the coarse reading cannot follow, so its segment is outward.
+// timeout, if, for, ...) runs another verb the coarse reading cannot follow, so its segment is outward. A closing `)` or
+// `}` is read off every word, and a flag right after `sudo`, `env` or `command` (`sudo -u root`, `env -u HOME`) may take
+// a value the coarse reading cannot place, so that segment is outward too.
 const lead = (w) => (w.quoted ? w.text : w.text.replace(/^[({!]+/u, ''));
+const tail = (w) => (w.quoted ? w.text : w.text.replace(/[)}]+$/u, ''));
 function segmentOutward(words, { cwd, root }) {
   let k = 0;
   while (k < words.length && !words[k].quoted) {
-    const t = lead(words[k]);
-    if (!(t === '' || ASSIGNMENT.test(t) || PREFIXES.has(t) || (k > 0 && words[k - 1].text === 'env' && t.startsWith('-')))) break;
+    const t = tail({ text: lead(words[k]) });
+    if (k > 0 && t.startsWith('-') && PREFIXES.has(tail({ text: lead(words[k - 1]) }))) return true;
+    if (!(t === '' || ASSIGNMENT.test(t) || PREFIXES.has(t))) break;
     k += 1;
   }
   if (k >= words.length) return false;
-  const rest = [lead(words[k]), ...words.slice(k + 1).map((w) => w.text)];
+  const rest = [tail({ text: lead(words[k]), quoted: words[k].quoted }), ...words.slice(k + 1).map(tail)];
   const verb = basename(rest[0]);
   const args = rest.slice(1);
   const sub = args.find((a) => !a.startsWith('-'));
@@ -1184,7 +1188,7 @@ function commitVerdict(st, ctx, rest) {
     return { level: 'X', reason: `\`git commit ${a}\` is outside the charter (plain -m, -F, -a, -q only)` };
   }
   // A repo outside the workspace counts only under a writable Scope root, however the command reached it (-C or cd).
-  if (repo && !within(st.root, repo) && !charteredRepo(st, ctx, realOr(repo))) {
+  if (repo && !within(st.root, realOr(repo)) && !charteredRepo(st, ctx, realOr(repo))) {
     return { level: 'X', reason: `the charter repo ${repo} is outside the workspace and no writable Scope root covers it` };
   }
   const branch = repo && headBranch(repo);

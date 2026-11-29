@@ -128,7 +128,8 @@ so an edit after the start grants nothing.
 - **Stop decision.** Each stop reads the plan once. `done`: every row is ticked, the `## Done when` check (allowlisted,
   no shell, 90 s cap; a timeout is kept for the turn) exits 0, no lane runs and nothing outward is parked (an X step,
   or a held step whose verbs go outward: push, publish, tag, a network tool, an outside delete, and any verb behind a
-  wrapper or shell keyword such as `nohup`, `timeout` or `if`, inside `( )` or `{ }`, typed into a running shell, or
+  wrapper or shell keyword such as `nohup`, `timeout` or `if`, after a flag of `sudo`, `env` or `command`, inside
+  `( )` or `{ }`, typed into a running shell, or
   `find -delete`/`-exec`; a held step from another tool, such as cron or an MCP server, does not count); the run
   closes with one sentence that also names up to three steps it set aside, or counts them and points to the session's
   ledger when there are more. `continue`: it names the next open row. `wrap-up`: at

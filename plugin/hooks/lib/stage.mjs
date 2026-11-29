@@ -158,7 +158,7 @@ export const openTasks = (rec, now = Date.now()) => (Array.isArray(rec?.tasks) ?
 // word (also when it reads the value from a redirect), and every `NAME=value` assignment (the name stays). Also
 // `user:password` after `-u`/`--user`, a query parameter whose name holds a secret word, mysql's attached `-p<value>`,
 // and a token-shaped word anywhere (known prefixes, or a 32+ character base64 or hex run that is not a commit id).
-// Control characters become spaces first, so the plain card prints none.
+// Control characters become spaces and bidi marks are dropped first, so the card prints the row as typed.
 const SECRET_SRC = 'token|key|secret|password|passwd|pwd|auth(?!or)|bearer|credential';
 const SECRET_WORD = new RegExp(SECRET_SRC, 'i');
 const VALUE = String.raw`("[^"]*"|'[^']*'|\S+)`;
@@ -168,14 +168,14 @@ const PREFIXED = new RegExp(String.raw`${EDGE}(?:(?:ghp|gho|ghu|ghs|ghr|npm)_[A-
 const LONG_RUN = new RegExp(String.raw`${EDGE}([A-Za-z0-9+]{32,}={0,2})(?=$|[\s'")&|;])`, 'g');
 const longSecret = (run) => /[A-Za-z]/.test(run) && /\d/.test(run) && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(run);
 export function maskCommand(command) {
-  return String(command ?? '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()
+  return String(command ?? '').replace(/\p{Cc}/gu, ' ').replace(/[‎‏‪-‮⁦-⁩]/gu, '').replace(/\s+/g, ' ').trim()
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1…@')
     .replace(new RegExp(String.raw`([?&][^=&\s"'#?]*(?:${SECRET_SRC})[^=&\s"'#?]*=)[^&\s"'#]+`, 'gi'), '$1…')
     .replace(new RegExp(String.raw`(^|\s)(-H|--header)(=|\s+)${VALUE}`, 'g'), (all, lead, flag, sep, value) => (SECRET_WORD.test(value) ? `${lead}${flag}${sep}…` : all))
     .replace(new RegExp(String.raw`(^|\s)-H(?=[^\s=])${VALUE}`, 'g'), (all, lead, value) => (SECRET_WORD.test(value) ? `${lead}-H…` : all))
     .replace(new RegExp(String.raw`(^|\s)(-u|--user)(=|\s+)${VALUE}`, 'g'), (all, lead, flag, sep, value) => (value.includes(':') ? `${lead}${flag}${sep}…` : all))
     .replace(new RegExp(String.raw`(^|\s)-u(?=[^\s=])${VALUE}`, 'g'), (all, lead, value) => (value.includes(':') ? `${lead}-u…` : all))
-    .replace(/^((?:\S*\/)?(?:mysql|mysqldump|mysqladmin|mariadb)\b.*?\s)-p(?=\S)\S+/, '$1-p…')
+    .replace(/((?:^|\s)(?:\S*\/)?(?:mysql|mysqldump|mysqladmin|mariadb)\s(?:[^;&|]*?\s)?)-p(?=\S)\S+/g, '$1-p…')
     .replace(new RegExp(String.raw`(^|\s)(${FLAG})(\s+)(<<<|<<|<)(\s*)${VALUE}`, 'gi'), '$1$2$3$4$5…')
     .replace(new RegExp(String.raw`(^|\s)(${FLAG})(=|\s+)(?!-|<)${VALUE}`, 'gi'), '$1$2$3…')
     .replace(new RegExp(String.raw`(^|\s)([A-Za-z_][A-Za-z0-9_]*)=${VALUE}`, 'g'), '$1$2=…')

@@ -272,6 +272,14 @@ test('R6c a stored command keeps no control character', async () => {
   assert.match(stored, /^echo a/);
 });
 
+test('R8 mysql -p is masked after cd or sudo, and bidi format characters are dropped', async () => {
+  const { maskCommand } = await import('../plugin/hooks/lib/stage.mjs');
+  assert.equal(maskCommand('cd db && mysql -ps3cret'), 'cd db && mysql -p…');
+  assert.equal(maskCommand('sudo mysql -ps3cret db'), 'sudo mysql -p… db');
+  assert.equal(maskCommand('cp -pr a b && ls'), 'cp -pr a b && ls');
+  assert.doesNotMatch(maskCommand('echo ‮abc⁦x‏'), /[‎‏‪-‮⁦-⁩]/u);
+});
+
 test('R6d a waiting mark and a task from a sub folder land on the project the card reads', async () => {
   const { recordWaiting, recordTaskStart, workspaceHash } = await import('../plugin/hooks/lib/stage.mjs');
   const e = env(); const ws = workspace();

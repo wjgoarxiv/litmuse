@@ -206,6 +206,12 @@ test('R2 after cd, a commit in a charter repo that only a read-only Scope root c
   expectAll(readOnly.ctx, [`cd ${readOnly.repo} && git commit -m x`, `cd ${readOnly.repo} && git commit -a -m x`], 'X');
 });
 
+test('R8 a link inside the project does not carry a commit into a read-only outside charter repo', () => {
+  const readOnly = chartered('b', { writable: false });
+  symlinkSync(readOnly.repo, join(readOnly.ctx.root, 'vendor'));
+  expectAll(readOnly.ctx, ['cd vendor && git commit -a -m x', 'cd vendor && git commit -m x', 'git -C vendor commit -m x'], 'X');
+});
+
 test('B4 a -F message file must lie in the repo, the project or the temp folder; a secret is refused; anything else parks and is named', () => {
   const { repo, ctx } = chartered();
   assert.equal(verdict(ctx, `git -C ${repo} commit -F ${repo}/.env`), 'refuse');
@@ -271,6 +277,15 @@ test('R3 a held step behind a wrapper, a subshell, a group, `!` or bash_input is
     assert.equal(heldIsOutward(text, at), true, text);
   }
   for (const text of ['(ls src)', '{ cat a.txt; }', 'bash_input: ls', 'find . -name "*.md"']) assert.equal(heldIsOutward(text, at), false, text);
+});
+
+test('R8 a held verb closed by `)` or `}`, or behind a prefix that takes a flag, is outward', () => {
+  const { ws } = project();
+  const at = { cwd: ws, root: ws };
+  for (const text of ['(git push)', '(npm publish)', '{ git push; }', 'sudo -u root npm publish', 'command -p git push', 'env -u HOME git push']) {
+    assert.equal(heldIsOutward(text, at), true, text);
+  }
+  for (const text of ['(ls)', 'sudo ls', 'env A=1 ls']) assert.equal(heldIsOutward(text, at), false, text);
 });
 
 test('R3 on purpose: a held unknown tool (cron, an MCP server) no longer keeps a finished run open, although an MCP tool can publish', () => {
