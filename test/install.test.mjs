@@ -289,3 +289,90 @@ test('after an update the installer asks once for the 11 reset agent approvals',
   assert.equal(second.length, 11);
   assert.ok(second.every((id) => id.includes(':agent_definition:')));
 });
+
+// --- B12 update asks the registry and names what it found ---------------------------------------------------
+
+// A loopback registry that answers with `version` and counts how often it was asked. The CLI runs as an async child
+// so this process can answer it; the sandbox's update-check opt-out is removed so the CLI really asks.
+async function withRegistry(version, body) {
+  const { createServer } = await import('node:http');
+  let asked = 0;
+  const server = createServer((req, res) => {
+    asked += 1;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ name: '@litfamily/litmuse', version }));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    return await body(`http://127.0.0.1:${server.address().port}/@litfamily%2flitmuse/latest`, () => asked);
+  } finally {
+    server.close();
+  }
+}
+async function cli(args, env) {
+  const { spawn } = await import('node:child_process');
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [BIN, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.on('close', (code) => done({ code, stdout }));
+  });
+}
+const updateEnv = (url) => {
+  const { env } = sandbox();
+  delete env.LITMUSE_NO_UPDATE_CHECK;
+  return { ...env, LITMUSE_REGISTRY_URL: url };
+};
+const OWN = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+
+test('B12 update with a newer version on the registry names it, prints the @latest line and installs nothing', async () => {
+  await withRegistry('9.9.9', async (url, asked) => {
+    const env = updateEnv(url);
+    const r = await cli(['update'], env);
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /9\.9\.9/);
+    assert.ok(r.stdout.includes(OWN), 'it names the version this command carries');
+    assert.ok(r.stdout.includes('npx @litfamily/litmuse@latest update'));
+    assert.doesNotMatch(r.stdout, /no files written|installed and enabled/i);
+    assert.deepEqual(mutating(museCalls(env)), []);
+    await cli(['update'], env);
+    assert.equal(asked(), 2, 'the registry is asked live each time, never from a cached answer');
+  });
+});
+
+test('B12 update on the newest version says what the registry has and goes on; --offline says it did not check', async () => {
+  await withRegistry(OWN, async (url, asked) => {
+    const env = updateEnv(url);
+    const r = await cli(['update'], env);
+    assert.equal(r.code, 0);
+    assert.ok(r.stdout.includes(`npm has ${OWN}`));
+    assert.match(r.stdout, /no files written/i, 'without a TTY it previews as before');
+    const off = await cli(['update', '--offline'], env);
+    assert.equal(off.code, 0);
+    assert.match(off.stdout, /did not check the registry/);
+    assert.equal(asked(), 1, '--offline never asks');
+  });
+});
+
+test('B12 the registry seam takes only a loopback URL, and a test run never reaches the real registry', async () => {
+  const { checkUpdate } = await import('../lib/update-check.mjs');
+  const { env } = sandbox();
+  delete env.LITMUSE_NO_UPDATE_CHECK;
+  const far = await checkUpdate({ ...env, LITMUSE_REGISTRY_URL: 'https://registry.example.com/x', NODE_TEST_CONTEXT: 'child' });
+  assert.equal(far.skipped, true);
+  assert.equal((await checkUpdate({ ...env, NODE_TEST_CONTEXT: 'child' })).skipped, true);
+});
+
+test('B12 doctor names both versions and the @latest update line when the command and the installed plugin differ', async () => {
+  const { doctor } = await import('../lib/doctor.mjs');
+  const { env } = sandbox();
+  const source = join(env.HOME, 'other-litmuse');
+  mkdirSync(join(source, '.muse-plugin'), { recursive: true });
+  writeFileSync(join(source, '.muse-plugin', 'plugin.json'), JSON.stringify({ name: 'litmuse', version: '9.9.9' }));
+  setMuseState(env, { installed: true, source });
+  const lines = [];
+  await doctor({ env, flags: { offline: true, skipRuntimes: true }, print: (l) => lines.push(l) });
+  const row = lines.find((l) => /plugin/.test(l) && l.includes('9.9.9')) ?? '';
+  assert.ok(row.includes(OWN), row);
+  assert.ok(lines.join('\n').includes('npx @litfamily/litmuse@latest update'), lines.join('\n'));
+});

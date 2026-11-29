@@ -9,7 +9,8 @@ import { models } from '../lib/models.mjs';
 import { packageVersion, PACKAGE_ROOT, stageState } from '../lib/bundle.mjs';
 import { paths } from '../lib/paths.mjs';
 import { installedPlugin, museVersion } from '../lib/muse.mjs';
-import { checkUpdate } from '../lib/update-check.mjs';
+import { LATEST_UPDATE, checkUpdate } from '../lib/update-check.mjs';
+import { newerThan } from '../plugin/hooks/lib/common.mjs';
 import { agentFileState, configCommand, readAgentFileSetting } from '../lib/agent-file.mjs';
 import { buildCard } from '../lib/stage-card.mjs';
 import { cardText, watchCard } from '../lib/card-view.mjs';
@@ -95,6 +96,25 @@ async function main() {
     case 'update': {
       const cards = cardsFor({ env, flags });
       if (!cards) print(interactive || flags.json ? markFor({ env }) : `${markFor({ env })}${AGENT_LINE}\n`);
+      // `update` asks the registry first, live: a newer release is fetched by npx, never by reinstalling this one.
+      if (command === 'update') {
+        const own = packageVersion();
+        const note = flags.json ? () => {} : print;
+        if (flags.offline) note(`update: did not check the registry (--offline); updating with the LitMuse ${own} this command carries.`);
+        else {
+          const u = await checkUpdate(env);
+          if (u.latest && newerThan(u.latest, own)) {
+            if (flags.json) print(JSON.stringify({ ok: false, latest: u.latest, running: own, next: LATEST_UPDATE }, null, 2));
+            else {
+              print(`update: npm has LitMuse ${u.latest}; this command is ${own}, so it installs nothing. Get the new one with:`);
+              print(`  ${LATEST_UPDATE}`);
+            }
+            return 1;
+          }
+          if (u.latest) note(`update: npm has ${u.latest}; this command carries ${own}.`);
+          else note(`update: did not check the registry (${u.error ?? (u.skipped ? 'checks are off' : 'no published version')}); updating with the LitMuse ${own} this command carries.`);
+        }
+      }
       return install({ env, flags, interactive, ask: cards?.ask ?? ask, print, cards });
     }
     case 'uninstall':
