@@ -3,7 +3,8 @@ import { resolve, relative, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { run, activeRoute, appendLedger, emitContext, readSession, toolName, toolInput, workspaceOf, writeSession, PLUGIN_ROOT } from './lib/common.mjs';
 import { extractAddedComments } from './lib/added-comments.mjs';
-import { markLiveness } from './lib/stage.mjs';
+import { markLiveness, recordTaskEnd } from './lib/stage.mjs';
+import { SHELL_TOOLS } from './lib/policy.mjs';
 import { GOAL_STATUS, LIT_TAG, objectiveOf, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 
@@ -97,6 +98,7 @@ function recordSkill(payload) {
 
 run((payload) => {
   markLiveness(payload, 'alive');
+  if (SHELL_TOOLS.has(toolName(payload))) recordTaskEnd(payload);
   try { recordGoal(payload); } catch { /* the goal records are best effort; the tool result stands */ }
   try { recordSkill(payload); } catch { /* best effort; the Stop check then asks once */ }
   postWrite(payload).catch(() => {});

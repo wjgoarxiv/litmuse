@@ -514,6 +514,18 @@ test('S-A3-01 / S-A3-02 the inbox shows 8 steps whole, the rest counted, the ans
   assert.equal(stop(ws, 'c1').code, 0, 'the same state is silent after its inbox');
 });
 
+test('B10 the wrap-up list marks the run as waiting on the card; the next typed prompt clears it', async () => {
+  const { buildCard, renderCard } = await import('../lib/stage-card.mjs');
+  const ws = workspace();
+  start(ws, 'c1w');
+  bash(ws, 'c1w', 'git push origin main');
+  wrapUp(ws, 'c1w');
+  assert.ok(JSON.parse(readFileSync(stageFile(ws, 'c1w', ENV), 'utf8')).waiting, 'the stage record says waiting');
+  assert.match(renderCard(buildCard({ cwd: ws, session: 'c1w', env: ENV })), /YOUR TURN[\s\S]*waiting on you/);
+  hook('user-prompt-submit', { prompt: 'lit pause', session_id: 'c1w', turn_id: 'tw', cwd: ws }, ws);
+  assert.equal(JSON.parse(readFileSync(stageFile(ws, 'c1w', ENV), 'utf8')).waiting, undefined);
+});
+
 test('S-A3-01 a command with backticks and a newline is shown in a longer code span with escapes', async () => {
   const { codeSpan, visible } = await import('../plugin/hooks/lib/autopilot.mjs');
   assert.equal(codeSpan(visible('echo `x`\nrm y')), '`` echo `x`\\nrm y ``');

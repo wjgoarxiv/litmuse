@@ -1,7 +1,7 @@
 import { run, emitContext, readSession, writeSession, safeId, sessionPath, workspaceOf, PLUGIN_ROOT } from './lib/common.mjs';
 import { detectRoute } from './lib/routes.mjs';
 import { liveRoute, resumablePlan } from './lib/reentry.mjs';
-import { readLiveness, readStage, recordRoute, stageFile, stageRoot, workspaceHash } from './lib/stage.mjs';
+import { readLiveness, readStage, recordRoute, recordWaiting, stageFile, stageRoot, workspaceHash } from './lib/stage.mjs';
 import { movedActivation } from './lib/moved.mjs';
 import { applyStackEvent, readStack, writeStack, resolveProjectStateRoot, READ_ONLY_DISCIPLINES } from './lib/workflow-stack.mjs';
 import { isGoPrompt, takeNextStep } from './lib/next-step.mjs';
@@ -391,6 +391,8 @@ run((input) => {
   const own = stripRelayed(raw);
   if (raw.trim() && !own.trim()) return;
   const payload = own === raw ? input : { ...input, prompt: own };
+  // The user typed: a run that was waiting on its wrap-up answer is no longer waiting on the card.
+  recordWaiting(payload, false);
   try {
     if (goalAnswer(payload)) return;
   } catch { /* an unwritable goal record leaves the prompt as ordinary text */ }

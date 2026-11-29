@@ -8,6 +8,7 @@ import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { PLUGIN_ROOT } from './lib/common.mjs';
 import { GOAL_SELF_END, guardShell, guardWrite, onPurpose, park, runOwner } from './lib/autopilot.mjs';
 import { classifyCommand, protectedBelow, protectedReason } from './lib/shell-verdict.mjs';
+import { recordTaskStart } from './lib/stage.mjs';
 
 const PROSE_FILE = /\.(md|mdx|markdown|txt)$/i;
 const EN_PLEDGE = /\b(never|do not|don't|does not|doesn't|cannot|can't|will not|won't|must not|should not|shouldn't)\b/i;
@@ -240,6 +241,13 @@ run((payload) => {
     guardCall(payload);
   } catch (err) {
     if (runActive(payload)) block(onPurpose(`LitMuse start-work could not check this call (${String(err?.message ?? err).slice(0, 200)}), so it is refused during the run. Continue with the next row.`));
+  }
+  // A shell call that passed every guard is a running task on the card until its result comes back.
+  const tool = toolName(payload);
+  if (SHELL_TOOLS.has(tool) && tool !== 'bash_input') {
+    const input = toolInput(payload);
+    const command = input.command ?? input.cmd ?? input.script;
+    recordTaskStart(payload, Array.isArray(command) ? command.join(' ') : command);
   }
 });
 

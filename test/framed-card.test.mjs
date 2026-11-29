@@ -110,6 +110,21 @@ test('A4 the exported gauge builder: 7 cells, caps only when round, the same cel
   assert.ok(!contextGauge(50, { round: false }).some((c) => /[▏▎▍▌▋▊▉]/u.test(c.ch)), 'the square form keeps whole cells');
 });
 
+test('B10 the framed card draws a running task above idle lanes, counts lanes once, and says waiting on you', () => {
+  const tasks = [{ id: 'c1', command: 'npm test', elapsedMs: 65_000 }];
+  const c = card({ tasks, lanes: [lane('lit-verifier', 'done'), lane('qa-runner', 'done')] });
+  const text = words(compose([c, facts()]).rows);
+  const taskRow = text.findIndex((r) => r.includes('npm test') && r.includes('running'));
+  const laneRow = text.findIndex((r) => r.includes('lit-verifier'));
+  assert.ok(taskRow !== -1 && laneRow !== -1 && taskRow < laneRow, 'the task row is above the lanes');
+  assert.ok(text.some((r) => r.includes('┬ 2 lanes') && !r.includes('3 lanes')), 'the task is not counted as a lane');
+  const waiting = card({ waiting: true });
+  assert.equal(cardState(waiting, facts(), true).id, 'turn');
+  const shown = words(compose([waiting, facts()]).rows).join('\n');
+  assert.match(shown, /YOUR TURN/);
+  assert.match(shown, /waiting on you/);
+});
+
 const HOSTILE = [
   '가나다 한글 계획 ✅ '.repeat(12), 'é'.repeat(60), '\u{1f468}‍\u{1f469}‍\u{1f467} family '.repeat(8), 'warn ⚠️ and \u{1f1f0}\u{1f1f7} flag', 'tab\there \u001b]0;title\u0007\u001b[31mred',
   '‮right to left‬', '​'.repeat(40), 'x'.repeat(300), '', '[▉░░] 9/9', ' private',

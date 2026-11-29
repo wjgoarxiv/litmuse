@@ -4,7 +4,7 @@ import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
-import { readStage, stageFile } from './stage.mjs';
+import { readStage, recordWaiting, stageFile } from './stage.mjs';
 import { GOAL_SELF_END } from './goal.mjs';
 import { classifyCommand, classifyWrite, heldIsOutward, within } from './shell-verdict.mjs';
 
@@ -443,6 +443,7 @@ export function driveStop(payload, state) {
     budget.relayed = true;
     const text = drawInbox(run, plan.rows, lanes.stuck, realOr(cwd));
     save();
+    recordWaiting(payload, true);
     return { block: relay(lead ? `${lead}\n${text}` : text) };
   };
   const nudge = (text) => {
@@ -500,6 +501,7 @@ export function driveStop(payload, state) {
       if (budget.relayed) return null;
       budget.relayed = true;
       save();
+      recordWaiting(payload, true);
       return { block: relay(`WAITING-ON-USER: ${run.plan} cannot finish:\n${open.map((r) => `- ${r.id}. ${r.title} (IMPOSSIBLE: ${r.impossible})`).join('\n')}\nAnswer \`lit skip-row\` to skip them, or change the plan.`) };
     }
     return inbox();

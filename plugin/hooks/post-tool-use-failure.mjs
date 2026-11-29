@@ -1,8 +1,10 @@
 import { run, activeRoute, appendLedger, toolName, toolInput } from './lib/common.mjs';
-import { markLiveness } from './lib/stage.mjs';
+import { markLiveness, recordTaskEnd } from './lib/stage.mjs';
+import { SHELL_TOOLS } from './lib/policy.mjs';
 
 run((payload) => {
   markLiveness(payload, 'alive');
+  if (SHELL_TOOLS.has(toolName(payload))) recordTaskEnd(payload);
   const state = activeRoute(payload);
   if (!state) return;
   appendLedger(payload, {

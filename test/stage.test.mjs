@@ -195,6 +195,86 @@ test('stage: a record failure leaves hook output unchanged', () => {
   assert.match(sub.stdout, /SubagentStart/);
 });
 
+// --- B10 running tasks and waiting on you -------------------------------------------------------------------
+
+test('B10 a shell call is a running task from PreToolUse until PostToolUse or its failure closes it', () => {
+  const e = env(); const ws = workspace();
+  runHook('user-prompt-submit', { prompt: 'lit loop fix it', session_id: 'tk1', turn_id: 't1', cwd: ws }, ws, e);
+  runHook('pre-tool-use', { session_id: 'tk1', cwd: ws, tool_name: 'bash', tool_use_id: 'c1', tool_input: { command: 'npm test' } }, ws, e);
+  runHook('pre-tool-use', { session_id: 'tk1', cwd: ws, tool_name: 'exec_command', tool_use_id: 'c2', tool_input: { cmd: ['git', 'status'] } }, ws, e);
+  runHook('pre-tool-use', { session_id: 'tk1', cwd: ws, tool_name: 'read_file', tool_use_id: 'c3', tool_input: { path: 'a.txt' } }, ws, e);
+  let card = buildCard({ cwd: ws, env: e });
+  assert.deepEqual(card.tasks.map((t) => [t.id, t.command]), [['c1', 'npm test'], ['c2', 'git status']]);
+  const text = renderCard(card);
+  assert.ok(text.indexOf('task running: npm test') !== -1);
+  runHook('post-tool-use', { session_id: 'tk1', cwd: ws, tool_name: 'bash', tool_use_id: 'c1', tool_input: { command: 'npm test' } }, ws, e);
+  runHook('post-tool-use-failure', { session_id: 'tk1', cwd: ws, tool_name: 'exec_command', tool_use_id: 'c2', tool_input: {} }, ws, e);
+  card = buildCard({ cwd: ws, env: e });
+  assert.deepEqual(card.tasks, []);
+  assert.doesNotMatch(renderCard(card), /task running/);
+});
+
+test('B10 a running command is stored with assignment, secret-flag, header and URL credential values masked', async () => {
+  const { maskCommand } = await import('../plugin/hooks/lib/stage.mjs');
+  const cases = [
+    ['npm test', 'npm test'],
+    ['git status', 'git status'],
+    ['API_KEY=abc npm test', 'API_KEY=… npm test'],
+    ['env -i HOME=/x PATH="/a b" node t.mjs', 'env -i HOME=… PATH=… node t.mjs'],
+    ['cli --token abc run', 'cli --token … run'],
+    ['cli --token=abc run', 'cli --token=… run'],
+    ['cli --api-key \'k 1\' -p 3', 'cli --api-key … -p 3'],
+    ['mysql --password=hunter2 --user=me', 'mysql --password=… --user=me'],
+    ['curl -H "Authorization: Bearer abc" https://api.example.com', 'curl -H … https://api.example.com'],
+    ['git clone https://user:pass@github.com/o/r.git', 'git clone https://…@github.com/o/r.git'],
+  ];
+  for (const [given, want] of cases) assert.equal(maskCommand(given), want, given);
+  const e = env(); const ws = workspace();
+  runHook('pre-tool-use', { session_id: 'tk5', cwd: ws, tool_name: 'bash', tool_use_id: 'c1', tool_input: { command: `SECRET=s3cr3t ${'x'.repeat(400)}` } }, ws, e);
+  const stored = readStage(stageFile(ws, 'tk5', e)).tasks[0].command;
+  assert.ok(stored.startsWith('SECRET=… x') && !stored.includes('s3cr3t'));
+  assert.equal(stored.length, 200, 'the 200-character clip applies after masking');
+});
+
+test('B10 a task with no close after 2 hours is dropped; the task line sits above the lane lines', () => {
+  const e = env(); const ws = workspace();
+  runHook('user-prompt-submit', { prompt: 'lit loop fix it', session_id: 'tk2', turn_id: 't1', cwd: ws }, ws, e);
+  runHook('subagent-start', { session_id: 'tk2', cwd: ws, agent_id: 'a1', agent_type: 'litmuse/qa-runner' }, ws, e);
+  runHook('subagent-stop', { session_id: 'tk2', cwd: ws, agent_id: 'a1' }, ws, e);
+  runHook('pre-tool-use', { session_id: 'tk2', cwd: ws, tool_name: 'bash', tool_use_id: 'c9', tool_input: { command: 'sleep 1' } }, ws, e);
+  const text = renderCard(buildCard({ cwd: ws, env: e }));
+  assert.ok(text.indexOf('task running: sleep 1') < text.indexOf('lanes finished'), 'the running task comes before the idle lanes');
+  const file = stageFile(ws, 'tk2', e);
+  const rec = readStage(file);
+  rec.tasks[0].startedAt -= 2 * 60 * 60 * 1000 + 1000;
+  writeFileSync(file, JSON.stringify(rec));
+  assert.deepEqual(buildCard({ cwd: ws, env: e }).tasks, []);
+});
+
+test('B10 a run that showed its wrap-up list makes the card say YOUR TURN and waiting on you, until the user types', () => {
+  const e = env(); const ws = workspace();
+  runHook('user-prompt-submit', { prompt: 'lit loop fix it', session_id: 'tk3', turn_id: 't1', cwd: ws }, ws, e);
+  const file = stageFile(ws, 'tk3', e);
+  writeFileSync(file, JSON.stringify({ ...readStage(file), waiting: { since: Date.now() } }));
+  const text = renderCard(buildCard({ cwd: ws, env: e }));
+  assert.match(text, /YOUR TURN/);
+  assert.match(text, /waiting on you/);
+  runHook('user-prompt-submit', { prompt: 'lit', session_id: 'tk3', turn_id: 't2', cwd: ws }, ws, e);
+  assert.equal(readStage(file).waiting, undefined);
+  assert.doesNotMatch(renderCard(buildCard({ cwd: ws, env: e })), /waiting on you/);
+});
+
+test('B10 a stage write failure leaves PreToolUse and PostToolUse output and exit codes unchanged', () => {
+  const ws = workspace();
+  const call = { session_id: 'tk4', cwd: ws, tool_name: 'bash', tool_use_id: 'c1', tool_input: { command: 'ls' } };
+  const outputs = (e) => ['pre-tool-use', 'post-tool-use', 'post-tool-use-failure'].map((h) => runHook(h, call, ws, e)).map((r) => [r.code, r.stdout]);
+  const good = outputs(env());
+  const e2 = env();
+  mkdirSync(join(e2.XDG_STATE_HOME, 'litmuse'), { recursive: true });
+  writeFileSync(join(e2.XDG_STATE_HOME, 'litmuse', 'stage'), 'not a directory');
+  assert.deepEqual(outputs(e2), good);
+});
+
 test('stage: a symlinked stage directory is refused', () => {
   const e = env(); const ws = workspace();
   const elsewhere = mkdtempSync(join(tmpdir(), 'litmuse-stage-elsewhere-'));

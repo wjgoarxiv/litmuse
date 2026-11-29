@@ -146,6 +146,61 @@ export function recordLaneStop(payload, env = process.env) {
   }, env);
 }
 
+// Running tasks: a shell call from its PreToolUse until its PostToolUse or PostToolUseFailure. A task with no close
+// after 2 hours is dropped. A shell that keeps running after its result came back is not modelled (host probe owed).
+export const TASK_STALE_MS = 2 * 60 * 60 * 1000;
+const MAX_TASKS = 8;
+export const openTasks = (rec, now = Date.now()) => (Array.isArray(rec?.tasks) ? rec.tasks : [])
+  .filter((t) => t && t.status === 'running' && Number.isFinite(t.startedAt) && now - t.startedAt <= TASK_STALE_MS);
+
+// A running command can carry a secret, and the stage record is a file the card prints, so values are masked before
+// it is stored: URL credentials, a header that names a credential, the value after a flag whose name holds a secret
+// word, and every `NAME=value` assignment (the name stays).
+const SECRET_WORD = /token|key|secret|password|passwd|pwd|auth|bearer|credential/i;
+const VALUE = String.raw`("[^"]*"|'[^']*'|\S+)`;
+export function maskCommand(command) {
+  return String(command ?? '').replace(/\s+/g, ' ').trim()
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1…@')
+    .replace(new RegExp(String.raw`(^|\s)(-H|--header)(=|\s+)${VALUE}`, 'g'), (all, lead, flag, sep, value) => (SECRET_WORD.test(value) ? `${lead}${flag}${sep}…` : all))
+    .replace(new RegExp(String.raw`(^|\s)(--?[A-Za-z0-9_-]*(?:token|key|secret|password|passwd|pwd|auth|bearer|credential)[A-Za-z0-9_-]*)(=|\s+)(?!-)${VALUE}`, 'gi'), '$1$2$3…')
+    .replace(new RegExp(String.raw`(^|\s)([A-Za-z_][A-Za-z0-9_]*)=${VALUE}`, 'g'), '$1$2=…');
+}
+
+export function recordTaskStart(payload, command, env = process.env) {
+  return updateStage(payload, (rec, now) => {
+    const tasks = openTasks(rec, now);
+    const text = maskCommand(command);
+    tasks.push({ id: safeId(payload.tool_use_id) ?? `task-${now}`, command: clip(text || 'shell'), startedAt: now, status: 'running' });
+    rec.tasks = tasks.slice(-MAX_TASKS);
+    return rec;
+  }, env, { pointer: false });
+}
+
+// Closes the task with this call's id, or the oldest one when the payload carries none. No open task: no write.
+export function recordTaskEnd(payload, env = process.env) {
+  const file = stageFile(workspaceOf(payload), payload.session_id, env);
+  if (!file || !openTasks(readStage(file)).length) return false;
+  return updateStage(payload, (rec, now) => {
+    const tasks = openTasks(rec, now);
+    const id = safeId(payload.tool_use_id);
+    const at = id && tasks.some((t) => t.id === id) ? tasks.findIndex((t) => t.id === id) : 0;
+    tasks.splice(at, 1);
+    rec.tasks = tasks;
+    return rec;
+  }, env, { pointer: false });
+}
+
+// A start-work run that showed its wrap-up list waits on the user until the next typed prompt.
+export function recordWaiting(payload, on, env = process.env) {
+  const file = stageFile(workspaceOf(payload), payload.session_id, env);
+  if (!file || (!on && !readStage(file)?.waiting)) return false;
+  return updateStage(payload, (rec, now) => {
+    if (on) rec.waiting = { since: now };
+    else delete rec.waiting;
+    return rec;
+  }, env, { pointer: false });
+}
+
 // Liveness: each session's last hook event as one small record, `stage/liveness/<session>.json`, apart from the
 // stage record so a tool call never rewrites `latest.json`. PostToolUse and its failure twin say `alive`, Stop says
 // `idle`, SessionEnd says `ended`. The card reads these to sort other sessions into running, idle and gone. A
