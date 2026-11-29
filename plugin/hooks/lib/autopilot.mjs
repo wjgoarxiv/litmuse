@@ -14,7 +14,9 @@ import { classifyCommand, classifyWrite, heldIsOutward, within } from './shell-v
 // user, so every message the user must read reaches them through the model's reply (the hook hands the model the
 // exact text to relay).
 
-const CAPS = { B: 32, X: 16, path: 16 };
+// Held steps (never replayed) have their own cap, outside the B and X caps, so a run of unreadable reads never
+// crowds out a step an answer can run.
+const CAPS = { B: 32, X: 16, held: 32, path: 16 };
 const STOP_BLOCK_BUDGET = 2;
 const INBOX_COMMANDS = 8;
 const STUCK_LANE_MS = 30 * 60 * 1000;
@@ -209,10 +211,20 @@ export function park(payload, state, step) {
     writeSession(payload, state);
     return `LitMuse start-work: this step is already parked (asked ${known.asked} times): ${clip(step.command)}. Do not retry it; continue with the next row.`;
   }
-  const count = run.parked.filter((s) => s.tier === step.tier).length;
-  if (count >= CAPS[step.tier]) return `LitMuse start-work: ${CAPS[step.tier]} tier ${step.tier} steps are already parked, so this one was not stored. Leave it and continue with the next row.`;
+  const held = Boolean(step.held);
+  const key = held ? 'held' : step.tier;
+  const count = run.parked.filter((s) => (held ? Boolean(s.held) : !s.held && s.tier === step.tier)).length;
+  if (count >= CAPS[key]) {
+    // A full list says so once; later refusals are one short line.
+    run.full = { ...(run.full ?? {}), [key]: (run.full?.[key] ?? 0) + 1 };
+    writeSession(payload, state);
+    const label = held ? 'held' : `tier ${step.tier}`;
+    return run.full[key] === 1
+      ? `LitMuse start-work: ${CAPS[key]} ${label} steps are already parked, so this one was not stored. Leave it and continue with the next row.`
+      : `LitMuse start-work: not stored (the ${label} list is full). Continue with the next row.`;
+  }
   run.seq += 1;
-  run.parked.push({ id: `s${run.seq}`, tier: step.tier, command: step.command, cwd: step.cwd, row: nextOpenRow(payload, run), held: step.held ?? null, reason: step.reason, asked: 1, at: Date.now() });
+  run.parked.push({ id: `s${run.seq}`, tier: step.tier, command: step.command, cwd: step.cwd, row: nextOpenRow(payload, run), held: step.held ?? null, reason: step.reason, asked: 1, at: Date.now(), lane: payload.lane ?? null });
   writeSession(payload, state);
   appendLedger(payload, { kind: 'event', event: 'step.parked', tier: step.tier, held: Boolean(step.held) });
   const what = step.held ? `held (it cannot be checked: ${step.held}; it is listed for the user and never replayed)` : `as tier ${step.tier} (${step.reason})`;
@@ -224,7 +236,15 @@ export function guardShell(payload, state, command, cwd) {
   const ctx = guardContext(payload, state.run);
   const here = cwd ? realOr(resolve(ctx.cwd, cwd)) : ctx.cwd;
   const v = classifyCommand(command, { ...ctx, cwd: here });
-  if (v.action === 'allow') return null;
+  if (v.action === 'allow') {
+    // The same step in the same folder now runs (a grant or a charter let it), so it no longer waits for an answer.
+    const kept = state.run.parked.filter((s) => !(s.command === command && s.cwd === here));
+    if (kept.length !== state.run.parked.length) {
+      state.run.parked = kept;
+      writeSession(payload, state);
+    }
+    return null;
+  }
   if (v.action === 'refuse') return { message: `LitMuse start-work refused this step and did not store it: ${v.reason}. Leave it out and continue with the next row.` };
   if (v.action === 'split') {
     return { message: `LitMuse start-work: this self-check is refused only for its shape (${v.reason}). Run each part as its own call: ${v.parts.map((p) => `\`${p}\``).join(', then ')}. The tool reports each exit code, so no \`echo $?\` is needed. Nothing was parked.` };
@@ -251,7 +271,8 @@ export const codeSpan = (text) => {
   const fence = '`'.repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length)) + 1);
   return fence.length > 1 || text.startsWith(' ') || text.endsWith(' ') ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
 };
-const stepLine = (s) => `[${s.tier}] in ${visible(s.cwd)}: ${codeSpan(visible(s.command))}`;
+const stepLine = (s) => `[${s.tier}] in ${visible(s.cwd)}: ${codeSpan(visible(s.command))}${s.lane ? ` (lane ${s.lane})` : ''}`;
+const newestFirst = (a, b) => Number(String(b.id).slice(1)) - Number(String(a.id).slice(1));
 
 // Bytes kept back for the message's own frame and the hook's activation line.
 const REPLY_RESERVE = 1024;
@@ -291,22 +312,35 @@ export function drawInbox(run, rows, lanes = []) {
   if (run.paths.length) out.push('Path boundaries:', ...run.paths.map((b) => `- write ${visible(clip(b.root, 300))}`));
   if (lanes.length) out.push('Lanes running 30+ minutes:', ...lanes.map((l) => `- ${l.id} (${l.type}); close it with subagent_cancel or let it finish`));
   const held = [];
-  if (heldSteps.length) held.push('Held, never replayed (run them yourself if you want them):', ...heldSteps.slice(0, INBOX_COMMANDS).map((s) => `- in ${visible(s.cwd)}: ${codeSpan(visible(clip(s.command, 300)))} (${s.held})`));
+  if (heldSteps.length) held.push('Held, never replayed (run them yourself if you want them):', ...heldSteps.slice(0, INBOX_COMMANDS).map((s) => `- in ${visible(s.cwd)}: ${codeSpan(visible(clip(s.command, 300)))} (${s.held})${s.lane ? ` (lane ${s.lane})` : ''}`));
   if (heldSteps.length > INBOX_COMMANDS) held.push(`(${heldSteps.length - INBOX_COMMANDS} more held steps, not shown here)`);
-  // Only the steps that fit the byte budget are shown, and only those enter the snapshot the next answer replays.
+  // The newest 8 steps of each tier, X before B, numbered; only the steps shown (and that fit the byte budget) enter
+  // the snapshot the next answer replays. Within a tier they are listed and replayed in the order they were parked,
+  // so a step that depends on an earlier one (mkdir, then touch) still runs after it.
   const reserve = 1200;
   let used = jsonBytes([...out, ...held].join('\n')) + reserve;
   const shown = [];
-  for (const s of live.slice(0, INBOX_COMMANDS)) {
-    const cost = jsonBytes(`- ${stepLine(s)}\n`);
-    if (used + cost > INBOX_BYTES) break;
-    used += cost;
-    shown.push(s);
+  const more = [];
+  for (const tier of ['X', 'B']) {
+    const ofTier = live.filter((s) => s.tier === tier);
+    const picked = [...ofTier].sort(newestFirst).slice(0, INBOX_COMMANDS).sort((a, b) => newestFirst(b, a));
+    let taken = 0;
+    for (const s of picked) {
+      const cost = jsonBytes(`${shown.length + 1}. ${stepLine(s)}\n`);
+      if (used + cost > INBOX_BYTES) break;
+      used += cost;
+      shown.push(s);
+      taken += 1;
+    }
+    if (ofTier.length > taken) more.push(`(${ofTier.length - taken} more [${tier}] step${ofTier.length - taken === 1 ? '' : 's'} parked, not in this list)`);
   }
   const steps = shown.map((s) => ({ id: s.id, command: s.command, cwd: s.cwd, tier: s.tier }));
   run.snapshot = { id: `l${run.seq}`, steps, digest: snapshotDigest(steps) };
-  if (shown.length) out.push(`Parked steps (list ${run.snapshot.id}, digest ${run.snapshot.digest}):`, ...shown.map((s) => `- ${stepLine(s)}`));
-  if (live.length > shown.length) out.push(`(${live.length - shown.length} more parked, not shown here; they are not part of this list)`);
+  if (shown.length) out.push(`Parked steps (list ${run.snapshot.id}, digest ${run.snapshot.digest}):`, ...shown.map((s, i) => `${i + 1}. ${stepLine(s)}`));
+  out.push(...more);
+  for (const [key, n] of Object.entries(run.full ?? {})) {
+    out.push(`The ${key === 'held' ? 'held' : `[${key}]`} list was full: ${n} more step${n === 1 ? ' was' : 's were'} not stored.`);
+  }
   out.push(...held);
   const answers = [];
   if (shown.some((s) => s.tier === 'B') || run.paths.length) answers.push('`lit approve` runs the [B] steps listed and grants the paths');
@@ -586,7 +620,9 @@ export function answerPrompt(payload, state) {
     if (!has) {
       out.push(`\`${payload.prompt.trim()}\` had no shown [${tier}] step to run, so nothing ran. Here is the list; it is now the one the next answer runs:`);
     } else {
+      const listed = (run.snapshot?.steps ?? []).filter((s) => s.tier === tier).length;
       const results = replay(payload, state, tier);
+      out.unshift(`ran ${results.filter((r) => r.startsWith('ran: ')).length} of ${listed} listed [${tier}] steps.`);
       // The redrawn list is drawn first and always emitted whole; the replay results get the bytes that are left,
       // output tails cut first, so the cap never trims the list the next answer replays.
       const inbox = list();
@@ -635,7 +671,7 @@ export function runOwner(payload, state) {
   if (state?.run) return state.run.status === 'active' ? { payload, state } : null;
   const parent = safeId(state?.parentSession);
   if (!parent) return null;
-  const parentPayload = { ...payload, session_id: parent };
+  const parentPayload = { ...payload, session_id: parent, lane: safeId(payload.session_id) };
   const parentState = readSession(parentPayload);
   return parentState?.run?.status === 'active' ? { payload: parentPayload, state: parentState } : null;
 }

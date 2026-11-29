@@ -311,6 +311,73 @@ test('S-A2-03 caps: 16 X steps are kept and the 17th is reported, not stored', (
   assert.equal(state(ws, 'b3').run.parked.length, 16);
 });
 
+// --- B6 the parked list holds only steps an answer can run -------------------------------------------------
+
+test('B6 held steps live outside the tier caps; a full list says so once', () => {
+  const ws = workspace();
+  start(ws, 'g1');
+  for (let i = 0; i < 20; i += 1) bash(ws, 'g1', `cat $X${i}`);
+  assert.equal(bash(ws, 'g1', 'git push origin one').code, 2);
+  const run = state(ws, 'g1').run;
+  assert.equal(run.parked.filter((s) => s.held).length, 20);
+  assert.equal(run.parked.filter((s) => !s.held && s.tier === 'X').length, 1, '20 held steps do not fill the X list');
+  for (let i = 0; i < 15; i += 1) bash(ws, 'g1', `git push origin b${i}`);
+  assert.match(bash(ws, 'g1', 'git push origin over1').stderr, /16 tier X steps are already parked, so this one was not stored/);
+  const again = bash(ws, 'g1', 'git push origin over2').stderr;
+  assert.doesNotMatch(again, /16 tier X steps are already parked/, 'said once');
+  assert.match(again, /not stored/);
+  assert.match(bash(ws, 'g1', 'cat $Y').stderr, /parked this step held/, 'a held step still fits');
+});
+
+test('B6 a step that later runs in an allowed form is dropped from the list', () => {
+  const ws = workspace();
+  const out = outside();
+  start(ws, 'g2');
+  assert.equal(bash(ws, 'g2', `touch ${out}/f.txt`).code, 2);
+  assert.equal(tool(ws, 'g2', 'write_file', { path: join(out, 'g.md'), content: 'x' }).code, 2);
+  prompt(ws, 'g2', 'lit approve');
+  assert.equal(bash(ws, 'g2', `touch ${out}/f.txt`).code, 0, 'the granted folder lets it run');
+  assert.equal(state(ws, 'g2').run.parked.length, 0, 'the step it parked before is gone');
+});
+
+test('B6 a held step from an unknown tool no longer keeps a finished run open by its tier', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'g3');
+  assert.equal(tool(ws, 'g3', 'cron_create', { schedule: '* * * * *', prompt: 'x' }).code, 2);
+  assert.match(stop(ws, 'g3').stderr, /is complete/);
+});
+
+test('B6 a step parked by a lane is tagged with that lane', () => {
+  const ws = workspace();
+  start(ws, 'g4');
+  hook('subagent-start', { session_id: 'g4', agent_id: 'lane9', child_session_id: 'g4kid', agent_type: 'litmuse/lit-executor', cwd: ws }, ws);
+  assert.equal(bash(ws, 'g4kid', 'git push origin kid').code, 2);
+  assert.equal(state(ws, 'g4').run.parked[0].lane, 'g4kid');
+  hook('subagent-stop', { session_id: 'g4', agent_id: 'lane9', cwd: ws }, ws);
+  setRows(ws, TICKED);
+  assert.match(stop(ws, 'g4').stderr, /git push origin kid`.*lane g4kid/);
+});
+
+test('B6 the inbox numbers the newest 8 steps per tier, in parked order, and lit approve x reports ran N of M listed', () => {
+  const { ws, shared } = workspace({ rows: TICKED, shared: true });
+  start(ws, 'g5');
+  for (let i = 0; i < 10; i += 1) bash(ws, 'g5', `git push origin q${i}`);
+  for (let i = 0; i < 9; i += 1) bash(ws, 'g5', `touch ${shared}/n${i}.txt`);
+  const inbox = stop(ws, 'g5').stderr;
+  const xs = inbox.split('\n').filter((l) => /^\d+\. \[X\]/.test(l));
+  const bs = inbox.split('\n').filter((l) => /^\d+\. \[B\]/.test(l));
+  assert.equal(xs.length, 8);
+  assert.equal(bs.length, 8);
+  assert.match(xs[0], /^1\. \[X\] .*git push origin q2`/, 'the newest 8, listed in parked order');
+  assert.match(xs[7], /^8\. \[X\] .*git push origin q9`/);
+  assert.doesNotMatch(inbox, /git push origin q[01]`/, 'the two oldest are counted, not listed');
+  assert.match(inbox, /2 more \[X\] steps? (?:are )?parked/);
+  const snap = state(ws, 'g5').run.snapshot.steps;
+  assert.equal(snap.filter((s) => s.tier === 'X').length, 8, 'the answer runs only the listed steps');
+  const ctx = prompt(ws, 'g5', 'lit approve x', ENV).ctx;
+  assert.match(ctx, /ran 0 of 8 listed \[X\] steps/);
+});
+
 test('S-A2-04 tier B through the hook: new paths in a read-only Scope root; the workspace itself runs', () => {
   const { ws, shared } = workspace({ shared: true });
   start(ws, 'b4');
@@ -390,14 +457,14 @@ test('a child lane named by SubagentStart uses its parent\'s run', () => {
 test('S-A3-01 / S-A3-02 the inbox shows 8 steps whole, the rest counted, the answers, and speaks once', () => {
   const ws = workspace();
   start(ws, 'c1');
-  bash(ws, 'c1', "git commit -m 'has `ticks`'");
   for (let i = 0; i < 9; i += 1) bash(ws, 'c1', `git push origin b${i}`);
+  bash(ws, 'c1', "git commit -m 'has `ticks`'");
   const inbox = wrapUp(ws, 'c1');
   assert.match(inbox.stderr, /^WAITING-ON-USER: /m);
   assert.ok(inbox.stderr.includes("`` git commit -m 'has `ticks`' ``"), 'a longer code span around backticks');
   assert.match(inbox.stderr, /Waiting rows:\n- 1\. Build/);
-  assert.equal((inbox.stderr.match(/^- \[X\] in /gm) ?? []).length, 8);
-  assert.match(inbox.stderr, /\(2 more parked, not shown here; they are not part of this list\)/);
+  assert.equal((inbox.stderr.match(/^\d+\. \[X\] in /gm) ?? []).length, 8);
+  assert.match(inbox.stderr, /\(2 more \[X\] steps parked, not in this list\)/);
   assert.match(inbox.stderr, /Answers: .*`lit approve x`.*`lit deny`.*`lit skip-row \[N\]`.*`lit pause`/);
   assert.equal(stop(ws, 'c1').code, 0, 'the same state is silent after its inbox');
 });
@@ -447,9 +514,9 @@ test('S-A3-06 / S-A3-07 a B step parked after the inbox stays; with 10 parked on
   bash(ws, 'c6', `touch ${shared}/late.txt`);
   prompt(ws, 'c6', 'lit approve');
   const made = Array.from({ length: 10 }, (_, i) => existsSync(join(shared, `f${i}.txt`)));
-  assert.deepEqual(made, [true, true, true, true, true, true, true, true, false, false]);
+  assert.deepEqual(made, [false, false, true, true, true, true, true, true, true, true], 'the newest 8 were shown and ran');
   assert.equal(existsSync(join(shared, 'late.txt')), false);
-  assert.deepEqual(state(ws, 'c6').run.parked.map((s) => s.command), [`touch ${shared}/f8.txt`, `touch ${shared}/f9.txt`, `touch ${shared}/late.txt`]);
+  assert.deepEqual(state(ws, 'c6').run.parked.map((s) => s.command), [`touch ${shared}/f0.txt`, `touch ${shared}/f1.txt`, `touch ${shared}/late.txt`]);
 });
 
 test('S-A3-08 / S-SEC-34 lit approve x runs X steps only as the exact whole prompt; near misses and plain approve run nothing', () => {
@@ -851,11 +918,11 @@ test('R4-H the inbox fits a 12 KiB budget after JSON; the snapshot holds only th
   }
   const r = wrapUp(ws, 'r1');
   for (const chunk of [r.stdout, r.stderr, JSON.stringify(r.stderr)]) assert.ok(bytes(chunk) <= HOST_BYTES, `${bytes(chunk)} bytes`);
-  const shownLines = (r.stderr.match(/^- \[X\] /gm) ?? []).length;
+  const shownLines = (r.stderr.match(/^\d+\. \[X\] /gm) ?? []).length;
   const snap = state(ws, 'r1').run.snapshot;
   assert.ok(shownLines >= 1 && shownLines < 8, `${shownLines} shown`);
   assert.equal(snap.steps.length, shownLines);
-  assert.match(r.stderr, new RegExp(`\\(${8 - shownLines} more parked, not shown`));
+  assert.match(r.stderr, new RegExp(`\\(${8 - shownLines} more \\[X\\] steps? parked, not in this list`));
   const a = prompt(ws, 'r1', 'lit approve x');
   for (const chunk of [a.stdout, a.stderr]) assert.ok(bytes(chunk) <= HOST_BYTES, `${bytes(chunk)} bytes after approve`);
 });
