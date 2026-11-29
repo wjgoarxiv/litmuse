@@ -236,6 +236,35 @@ test('B10 a running command is stored with assignment, secret-flag, header and U
   assert.equal(stored.length, 200, 'the 200-character clip applies after masking');
 });
 
+test('R4 masking also covers user:password, secret query parameters, attached -H and mysql -p, redirected and token-shaped secrets', async () => {
+  const { maskCommand } = await import('../plugin/hooks/lib/stage.mjs');
+  // Fake tokens are built from pieces so no token-shaped literal sits in the source.
+  const gh = ['gh', 'p_', 'a1B2'.repeat(9)].join('');
+  const sk = ['s', 'k-', 'abcdefghijklmnop1234'].join('');
+  const aws = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
+  const cases = [
+    ['gh auth login --with-token <<< TOKEN', 'gh auth login --with-token <<< …'],
+    ['gh auth login --with-token < token.txt', 'gh auth login --with-token < …'],
+    [`echo ${gh} | gh auth login --with-token`, 'echo … | gh auth login --with-token'],
+    [`export X=1 && echo ${sk} | cli`, 'export X=… && echo … | cli'],
+    [`echo ${aws}`, 'echo …'],
+    [`printf ${'Zm9vYmFy'.repeat(5)}0 | cli`, 'printf … | cli'],
+    ['curl -u alice:s3cret https://x', 'curl -u … https://x'],
+    ['curl --user=alice:s3cret https://x', 'curl --user=… https://x'],
+    ['curl -ualice:s3cret https://x', 'curl -u… https://x'],
+    ['curl "https://api.x/v1?access_token=abc&page=2"', 'curl "https://api.x/v1?access_token=…&page=2"'],
+    ['curl https://api.x/v1?q=1&api_key=abc', 'curl https://api.x/v1?q=1&api_key=…'],
+    ['mysql -ps3cret db', 'mysql -p… db'],
+    ["curl -H'Authorization: Bearer abc' https://x", 'curl -H… https://x'],
+    ['curl -H"X-Api-Key: abc" https://x', 'curl -H… https://x'],
+  ];
+  for (const [given, want] of cases) assert.equal(maskCommand(given), want, given);
+  for (const plain of ['git log --author=alice', 'git log --author alice', 'curl -u alice https://x', 'mysql --user=me -p db', 'cp -pr a b',
+    'git show 0123456789abcdef0123456789abcdef01234567', 'curl -H "Accept: text/plain" https://x', 'curl https://api.x/v1?page=2']) {
+    assert.equal(maskCommand(plain), plain, plain);
+  }
+});
+
 test('B10 a task with no close after 2 hours is dropped; the task line sits above the lane lines', () => {
   const e = env(); const ws = workspace();
   runHook('user-prompt-submit', { prompt: 'lit loop fix it', session_id: 'tk2', turn_id: 't1', cwd: ws }, ws, e);
