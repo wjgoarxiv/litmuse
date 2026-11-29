@@ -4,7 +4,7 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,21 @@ function assertLeads(ctx, banner) {
   assert.equal(lines[1], banner);
   assert.equal(countOf(ctx, banner), 1, 'the exact line appears once');
 }
+
+test('N-MU2 /lit prints the banner only when the hook context carries it; without hooks it says so and names doctor', () => {
+  const page = readFileSync(join(HOOKS, '..', 'commands', 'lit.md'), 'utf8');
+  assert.doesNotMatch(page, /already recorded/, 'the page does not claim the hook routed the prompt');
+  const body = page.split('\n---\n').slice(1).join('\n---\n');
+  const banner = body.split('\n').filter((l) => l.includes('LIT IGNITED'));
+  assert.equal(banner.length, 1);
+  assert.match(banner[0], /only when (the )?hook context/i, 'the banner is conditional on the hook context');
+  const missing = body.split('\n').find((l) => /not approved/i.test(l)) ?? '';
+  assert.match(missing, /npx @litfamily\/litmuse doctor/);
+  assert.match(missing, /still load/i, 'the route skill still loads without the hook');
+  // The hook context the page points at is real: its first two lines are the instruction and the banner.
+  const ctx = prompt(workspace(), 'nmu2', 'lit plan a todo app');
+  assertLeads(ctx, '🔥 **LIT IGNITED · lit-plan** 🔥');
+});
 
 test('activation: the exact ignition line leads the context for a bare lit and a lit with a task or a route word', () => {
   for (const [text, route] of [['lit', 'lit-loop'], ['lit fix the cache bug', 'lit-loop'], ['lit plan a todo app', 'lit-plan']]) {
