@@ -89,6 +89,18 @@ test('S-B-05 text inside fences, inline code and host notifications is not the r
   assert.equal(requestText('a `b` c').includes('b'), false);
 });
 
+test('B2 relayed teammate and session text is not the request: one helper strips it, and a relayed-only prompt gets no note', async () => {
+  const { stripRelayed } = await import('../plugin/hooks/lib/suggest.mjs');
+  assert.equal(stripRelayed('a <teammate-message id="1">review the diff</teammate-message> b').includes('review'), false);
+  assert.equal(stripRelayed('<cross-session-message from="s">x</cross-session-message>').trim(), '');
+  assert.equal(stripRelayed('<teammate-message>unclosed review the diff').trim(), '', 'an open block runs to the end');
+  assert.deepEqual(firedRules('<cross-session-message from="s">review the diff please</cross-session-message>'), []);
+  assert.deepEqual(firedRules('<teammate-message>review this pull request</teammate-message>'), []);
+  assert.equal(submit('<teammate-message from="lane">review this pull request for bugs</teammate-message>'), '', 'no suggestion and no catalog line');
+  assert.equal(submit('<cross-session-message from="other">what next?</cross-session-message>'), '');
+  assert.match(submit('<teammate-message>x</teammate-message> review this pull request for bugs'), /review-work/, 'the user\'s own words still count');
+});
+
 test('S-B-06 knowledge questions and near misses do not fire', () => {
   assert.deepEqual(firedRules('what is a flowchart'), []);
   assert.deepEqual(firedRules('PR 리뷰가 뭐야'), []);

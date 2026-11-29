@@ -9,7 +9,7 @@ import { ROUTE_INTENTS } from './lib/routes.mjs';
 import { buildSkillPlan, matchedSkills, parseSkillHatch, skillPlanContext, skillPlanIds } from './lib/skill-plan.mjs';
 import { GOAL_STATUS, buildLoopConsent, conditionHash, consentAnswer, consentIsLive, detectCheck, dropGoalRecord, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { answerPrompt, startNote, startRun } from './lib/autopilot.mjs';
-import { hasSlash, suggestionNote } from './lib/suggest.mjs';
+import { hasSlash, stripRelayed, suggestionNote } from './lib/suggest.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
@@ -384,7 +384,13 @@ function cancelOwnedGoal(payload) {
   }
 }
 
-run((payload) => {
+run((input) => {
+  // Text relayed from a teammate, another session or the host is data, never the user's word: it is removed before
+  // every route, approval word and consent check, and a prompt that is only such text changes nothing.
+  const raw = String(input.prompt ?? '');
+  const own = stripRelayed(raw);
+  if (raw.trim() && !own.trim()) return;
+  const payload = own === raw ? input : { ...input, prompt: own };
   try {
     if (goalAnswer(payload)) return;
   } catch { /* an unwritable goal record leaves the prompt as ordinary text */ }

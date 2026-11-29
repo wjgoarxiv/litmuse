@@ -73,13 +73,23 @@ export const CATALOG_SKILLS = ['lit-loop', 'lit-plan', 'start-work', 'deep-inter
   'lit-commit', 'litresearch', 'frontend-ui-ux', 'lit-docx', 'lit-pptx', 'lit-scientific-visualization', 'lit-diagram-drawer',
   'lit-humanizer'];
 
-/** The user's own request: code fences, inline code and host notification blocks are stripped first. */
+// Blocks the host or another agent relays into the prompt: host notifications, a teammate's message, a message from
+// another session. Each block runs to the LAST closing tag of its kind (a fake closing tag inside the relayed text
+// cannot end it early), and a block that never closes runs to the end of the prompt.
+const RELAYED_TAGS = ['system-reminder', 'task-notification', 'notification', 'system-notification', 'cross-session-message', 'teammate-message'];
+const RELAYED = new RegExp(`<(${RELAYED_TAGS.join('|')})(?:\\s[^>]*)?>(?:[\\s\\S]*<\\/\\1\\s*>|[\\s\\S]*$)`, 'gi');
+
+/** The prompt without relayed text; the prompt hook applies it before every route, word and consent check. */
+export function stripRelayed(prompt) {
+  return String(prompt ?? '').replace(RELAYED, ' ');
+}
+
+/** The user's own request: relayed blocks, code fences and inline code are stripped first. */
 export function requestText(prompt) {
-  return String(prompt ?? '')
+  return stripRelayed(prompt)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/~~~[\s\S]*?~~~/g, ' ')
-    .replace(/`[^`\n]*`/g, ' ')
-    .replace(/<(system-reminder|task-notification|notification|system-notification)>[\s\S]*?<\/\1>/gi, ' ');
+    .replace(/`[^`\n]*`/g, ' ');
 }
 
 /** The ids of every rule a prompt fires, in table order. A knowledge question fires none. */
