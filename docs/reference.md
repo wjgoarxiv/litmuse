@@ -198,7 +198,9 @@ reading past code fences, code spans and quotes. A plain `lit <task>` runs lit-l
 joins its plan, up to eight companions after the route (the block stays under 3000 bytes); the activation context lists
 them with why each is there, and a companion that became a LitFamily extension comes with its install line once. Each
 planned skill is required: the Stop hook holds the turn once until it was loaded with `read_skill` or named on a
-`SKIP <skill>: <reason>` line.
+`SKIP <skill>: <reason>` line. Host probe owed: which Stop payload field carries the final reply is not yet confirmed
+on Muse, so the hook reads every known name; when none is filled, a SKIP line is not seen and the one hold is the
+whole check.
 
 `review-plan plans/<slug>.md`, `lit review plan` and `/review-plan` open review-work with the plan review forced and
 read-only. Plan review includes the orchestration audit: the plan says `Orchestration: single lane`, or carries the

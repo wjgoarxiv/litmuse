@@ -265,6 +265,26 @@ test('R4 masking also covers user:password, secret query parameters, attached -H
   }
 });
 
+test('R6c a stored command keeps no control character', async () => {
+  const { maskCommand } = await import('../plugin/hooks/lib/stage.mjs');
+  const stored = maskCommand('echo a\u001b[31mred\u0007 \u0000x\u009b2J');
+  assert.doesNotMatch(stored, /\p{Cc}/u);
+  assert.match(stored, /^echo a/);
+});
+
+test('R6d a waiting mark and a task from a sub folder land on the project the card reads', async () => {
+  const { recordWaiting, recordTaskStart, workspaceHash } = await import('../plugin/hooks/lib/stage.mjs');
+  const e = env(); const ws = workspace();
+  mkdirSync(join(ws, '.git'));
+  mkdirSync(join(ws, 'sub'));
+  const payload = { session_id: 'r6d', cwd: join(ws, 'sub'), tool_use_id: 't1' };
+  recordTaskStart(payload, 'npm test', e);
+  recordWaiting(payload, true, e);
+  const rec = readStage(stageFile(ws, 'r6d', e));
+  assert.equal(rec.workspace, workspaceHash(ws));
+  assert.ok(rec.waiting && rec.tasks.length === 1);
+});
+
 test('B10 a task with no close after 2 hours is dropped; the task line sits above the lane lines', () => {
   const e = env(); const ws = workspace();
   runHook('user-prompt-submit', { prompt: 'lit loop fix it', session_id: 'tk2', turn_id: 't1', cwd: ws }, ws, e);

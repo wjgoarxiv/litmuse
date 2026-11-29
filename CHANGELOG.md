@@ -22,6 +22,9 @@
 - The masking also covers `-u user:password`, query parameters such as `access_token=`, an attached `-H'Authorization: …'`, mysql's `-p<password>`, a token read from a redirect after a token flag, and token-shaped words (`ghp_…`, `sk-…`, `AKIA…`, long base64 or hex runs other than commit ids). `--author` is no longer masked as if it held `auth`.
 - `/lit` prints the LIT banner only when the hook routed the prompt. Without the hooks it says they still wait for approval, names `npx @litfamily/litmuse doctor` and runs the skill anyway.
 - `litmuse update` asks the registry first. When a newer LitMuse exists it names that version, prints `npx @litfamily/litmuse@latest update` and exits 1. `--offline` skips the check and says so, and `doctor` names the same line.
+- A registry answer that is not a plain version number (`1.2.3` or `1.2.3-beta.1`) counts as no answer: it is neither printed nor cached.
+- The inbox's "list was full" count is cleared once parked steps are run or dropped, and a running command on the card keeps no control characters.
+- From a sub folder or a nested checkout, the running task and the `waiting on you` mark land on the card of the project the run belongs to.
 - Plans say who runs each row: `Orchestration: single lane`, or a dependency matrix and an `## Orchestration` section with seven parts (Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes), which `check-plan.mjs --check` checks. Plan review audits it, and `review-plan plans/<slug>.md` (or `lit review plan`, `/review-plan`) opens the read-only plan review.
 
 ## 0.1.23 — 2026-11-27

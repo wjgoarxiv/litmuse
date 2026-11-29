@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, lstatSync, renameSync, realpath
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { safeId, workspaceOf } from './common.mjs';
+import { projectOf, safeId, workspaceOf } from './common.mjs';
 
 // Per-session stage record: the live "LIT card" data. Muse's /hud cannot show plugin text, so the hooks keep this
 // record and `/lit-status` / `litmuse status --card` render it. Every write is best effort: a failure here must
@@ -158,6 +158,7 @@ export const openTasks = (rec, now = Date.now()) => (Array.isArray(rec?.tasks) ?
 // word (also when it reads the value from a redirect), and every `NAME=value` assignment (the name stays). Also
 // `user:password` after `-u`/`--user`, a query parameter whose name holds a secret word, mysql's attached `-p<value>`,
 // and a token-shaped word anywhere (known prefixes, or a 32+ character base64 or hex run that is not a commit id).
+// Control characters become spaces first, so the plain card prints none.
 const SECRET_SRC = 'token|key|secret|password|passwd|pwd|auth(?!or)|bearer|credential';
 const SECRET_WORD = new RegExp(SECRET_SRC, 'i');
 const VALUE = String.raw`("[^"]*"|'[^']*'|\S+)`;
@@ -167,7 +168,7 @@ const PREFIXED = new RegExp(String.raw`${EDGE}(?:(?:ghp|gho|ghu|ghs|ghr|npm)_[A-
 const LONG_RUN = new RegExp(String.raw`${EDGE}([A-Za-z0-9+]{32,}={0,2})(?=$|[\s'")&|;])`, 'g');
 const longSecret = (run) => /[A-Za-z]/.test(run) && /\d/.test(run) && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(run);
 export function maskCommand(command) {
-  return String(command ?? '').replace(/\s+/g, ' ').trim()
+  return String(command ?? '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1…@')
     .replace(new RegExp(String.raw`([?&][^=&\s"'#?]*(?:${SECRET_SRC})[^=&\s"'#?]*=)[^&\s"'#]+`, 'gi'), '$1…')
     .replace(new RegExp(String.raw`(^|\s)(-H|--header)(=|\s+)${VALUE}`, 'g'), (all, lead, flag, sep, value) => (SECRET_WORD.test(value) ? `${lead}${flag}${sep}…` : all))
@@ -182,7 +183,12 @@ export function maskCommand(command) {
     .replace(LONG_RUN, (all, lead, run) => (longSecret(run) ? `${lead}…` : all));
 }
 
-export function recordTaskStart(payload, command, env = process.env) {
+// Tasks and the waiting mark follow the project the run state follows, so a call from a sub folder or a nested
+// checkout lands on the record the card at the project root reads.
+const atProject = (payload) => ({ ...payload, cwd: projectOf(payload) });
+
+export function recordTaskStart(raw, command, env = process.env) {
+  const payload = atProject(raw);
   return updateStage(payload, (rec, now) => {
     const tasks = openTasks(rec, now);
     const text = maskCommand(command);
@@ -193,7 +199,8 @@ export function recordTaskStart(payload, command, env = process.env) {
 }
 
 // Closes the task with this call's id, or the oldest one when the payload carries none. No open task: no write.
-export function recordTaskEnd(payload, env = process.env) {
+export function recordTaskEnd(raw, env = process.env) {
+  const payload = atProject(raw);
   const file = stageFile(workspaceOf(payload), payload.session_id, env);
   if (!file || !openTasks(readStage(file)).length) return false;
   return updateStage(payload, (rec, now) => {
@@ -207,7 +214,8 @@ export function recordTaskEnd(payload, env = process.env) {
 }
 
 // A start-work run that showed its wrap-up list waits on the user until the next typed prompt.
-export function recordWaiting(payload, on, env = process.env) {
+export function recordWaiting(raw, on, env = process.env) {
+  const payload = atProject(raw);
   const file = stageFile(workspaceOf(payload), payload.session_id, env);
   if (!file || (!on && !readStage(file)?.waiting)) return false;
   return updateStage(payload, (rec, now) => {

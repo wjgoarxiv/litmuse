@@ -182,7 +182,9 @@ lit-plan이 `goal-propose.mjs`를 돌려, `goal: native` 계획이면 이 블록
 읽지 않고 넘깁니다. 낱말 없는 `lit <할 일>`은 lit-loop로 돌고, 할 일에 맞는 스킬이 모두 계획에 들어갑니다. 경로가 맨 앞이고
 도우미는 여덟까지이며, 블록은 3000바이트 안에 둡니다. 활성화 문맥에 각 스킬과 그 이유가 적히고, LitFamily
 확장으로 옮긴 도우미는 설치 줄이 한 번 따라옵니다. 계획한 스킬은 모두 필수입니다. `read_skill`로 불러오거나
-`SKIP <skill>: <이유>` 줄에 적을 때까지 Stop 훅이 턴을 한 번 붙잡습니다.
+`SKIP <skill>: <이유>` 줄에 적을 때까지 Stop 훅이 턴을 한 번 붙잡습니다. 호스트 확인이 아직 남았습니다. Muse가
+마지막 답을 Stop 페이로드의 어느 필드에 싣는지 확인되지 않아 훅이 알려진 이름을 모두 읽고, 어느 필드도 차 있지 않으면
+SKIP 줄을 보지 못해 한 번 붙잡는 것이 검사의 전부가 됩니다.
 
 `review-plan plans/<slug>.md`, `lit review plan`, `/review-plan`은 review-work를 계획 검토 모드로 고정해 읽기 전용으로
 엽니다. 계획 검토에는 실행 분담 점검이 들어갑니다. 계획에 `Orchestration: single lane`이 있거나, 의존 행렬과

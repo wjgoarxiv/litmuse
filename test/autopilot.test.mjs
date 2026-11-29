@@ -613,6 +613,15 @@ test('S-A3-10 lit deny drops every parked step and keeps those exact commands re
   assert.match(bash(ws, 'c10', 'git push origin main').stderr, /refused this step.*lit deny/);
 });
 
+test('R6b the "list was full" count is cleared once parked steps are dropped', () => {
+  const ws = workspace();
+  start(ws, 'r6b');
+  for (let i = 0; i <= 16; i += 1) bash(ws, 'r6b', `git push origin b${i}`);
+  assert.equal(state(ws, 'r6b').run.full?.X, 1, 'the 17th push was not stored');
+  prompt(ws, 'r6b', 'lit deny');
+  assert.equal(state(ws, 'r6b').run.full, undefined);
+});
+
 test('S-A3-11 lit skip-row N ticks that row and drops only the steps parked under it', () => {
   const ws = workspace({ rows: '- [x] 1. Build\n- [ ] 2. Deploy\n  BLOCKED: needs prod access\n- [ ] 3. Docs\n' });
   start(ws, 'c11');

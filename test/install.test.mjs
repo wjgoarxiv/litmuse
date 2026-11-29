@@ -354,6 +354,17 @@ test('B12 update on the newest version says what the registry has and goes on; -
   });
 });
 
+test('R6a a registry version that is not a plain semver is no answer: not printed, not cached', async () => {
+  const { checkUpdate } = await import('../lib/update-check.mjs');
+  for (const bad of ['\u001b[2J9.9.9', '9.9.9; rm -rf ~', '<b>9</b>', 'latest', '']) {
+    await withRegistry(bad, async (url) => {
+      const env = updateEnv(url);
+      assert.equal((await checkUpdate(env)).latest, null, JSON.stringify(bad));
+    });
+  }
+  await withRegistry('1.2.4-beta.1', async (url) => assert.equal((await checkUpdate(updateEnv(url))).latest, '1.2.4-beta.1'));
+});
+
 test('B12 the registry seam takes only a loopback URL, and a test run never reaches the real registry', async () => {
   const { checkUpdate } = await import('../lib/update-check.mjs');
   const { env } = sandbox();
