@@ -241,6 +241,11 @@
         "id": "lit-hud",
         "path": "commands/lit-hud.md",
         "enabledDefault": true
+      },
+      {
+        "id": "review-plan",
+        "path": "commands/review-plan.md",
+        "enabledDefault": true
       }
     ],
     "hooks": [
@@ -251,7 +256,7 @@
           "node",
           "hooks/session-start.mjs",
           "--digest",
-          "9e9885c8b3fdafff"
+          "977b2d144e180d30"
         ],
         "timeoutMs": 5000
       },
@@ -262,7 +267,7 @@
           "node",
           "hooks/user-prompt-submit.mjs",
           "--digest",
-          "e3d3428fa407e033"
+          "215faac6b76a3e18"
         ],
         "timeoutMs": 110000,
         "statusMessage": "LitMuse route check"
@@ -274,7 +279,7 @@
           "node",
           "hooks/pre-tool-use.mjs",
           "--digest",
-          "32e502b543b470ff"
+          "bc69eb3e55f8f052"
         ],
         "timeoutMs": 5000
       },
@@ -285,7 +290,7 @@
           "node",
           "hooks/post-tool-use.mjs",
           "--digest",
-          "690db33004c44ab9"
+          "da9406f0c5d87500"
         ],
         "timeoutMs": 5000
       },
@@ -296,7 +301,7 @@
           "node",
           "hooks/post-tool-use-failure.mjs",
           "--digest",
-          "ccd3409d77ee7c53"
+          "dfdf6eda422681e9"
         ],
         "timeoutMs": 5000
       },
@@ -307,7 +312,7 @@
           "node",
           "hooks/stop.mjs",
           "--digest",
-          "5a55bd22e551d040"
+          "70319973e7ebb930"
         ],
         "timeoutMs": 100000
       },
@@ -318,7 +323,7 @@
           "node",
           "hooks/subagent-start.mjs",
           "--digest",
-          "ec999f3f3628fe38"
+          "befc1cefe0e8d67c"
         ],
         "timeoutMs": 5000
       },
@@ -329,7 +334,7 @@
           "node",
           "hooks/subagent-stop.mjs",
           "--digest",
-          "39d52b42d3464cec"
+          "15debab2ec3f9f72"
         ],
         "timeoutMs": 5000
       },
@@ -340,7 +345,7 @@
           "node",
           "hooks/session-end.mjs",
           "--digest",
-          "63904d37b31efd42"
+          "7bae524ae996a7c4"
         ],
         "timeoutMs": 5000
       },
@@ -351,7 +356,7 @@
           "node",
           "hooks/pre-compact.mjs",
           "--digest",
-          "201532342ba57108"
+          "ef048d0d041bcbdc"
         ],
         "timeoutMs": 5000
       }

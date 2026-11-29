@@ -118,6 +118,23 @@ a broken implementation fails question three.
   teardown step with a receipt.
 - Irreversible rows (migration, deletion, external write) carry a rollback or a stop-and-ask point.
 
+## Orchestration audit
+
+After the eight dimensions, check that the plan says who runs each row. `check-plan.mjs --check` fails the
+structural defects below; the review also judges whether the choices are sound.
+
+| Check | Expected | Defect if |
+| --- | --- | --- |
+| One lane | `Orchestration: single lane` when this session runs every row in turn | the line stands beside a `TASK:` row or a `## Orchestration` section |
+| Dependency matrix | `\| Row \| Needs first \| Same lane as \| Runs with \| Who must act besides the model \|`, one line per row | missing while a row is delegated or rows run together; two rows of one lane list each other under Runs with |
+| `## Orchestration` | the seven parts Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes | any part missing or empty |
+| Executors | `main session`, a `litmuse/<agent>` that exists in `plugin/agents/`, or `the user`; a Fallback on every delegated row | an executor Muse lacks (a fan-out tool, a team runner, a terminal pane); a delegated row with no fallback |
+| Hand-back and Watchdog | a result file per lane, a silence limit, one wake-up, then this session takes over | a chat reply as the only hand-back; a lane the user would have to wait on |
+| Courier rows | `none`, or each row with its exact Question, Answer file and If no answer | any of the three missing |
+
+Any defect here makes the verdict `ITERATE`, with the smallest repair named. A plan written before the rule, with
+no delegation and no orchestration line, passes this audit.
+
 ## Proportionality
 
 Match pressure to risk. Signs of an over-built plan: more checklist rows than decisions, evidence matrices that no

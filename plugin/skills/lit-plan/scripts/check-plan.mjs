@@ -10,7 +10,7 @@
 // Exit 0 = pass, 1 = findings, 2 = usage. A planning turn cannot run this (the route policy refuses node);
 // start-work, a terminal and the test suite do.
 
-import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -117,6 +117,119 @@ export function uncoveredScopePaths(text, projectRoot) {
   return [...found.values()];
 }
 
+// Who runs each row. `Orchestration: single lane` when the main session runs every row itself; a plan that delegates
+// a row (a `TASK:` work order) or runs rows together carries the dependency matrix and `## Orchestration`.
+export const SINGLE_LANE = 'Orchestration: single lane';
+export const MATRIX_HEADER = ['Row', 'Needs first', 'Same lane as', 'Runs with', 'Who must act besides the model'];
+export const ORCHESTRATION_PARTS = ['Executors', 'Isolation', 'Concurrency', 'Hand-back', 'Watchdog', 'Courier rows', 'Guard notes'];
+const EXECUTORS_HEADER = ['Row', 'Executor', 'Why', 'Fallback'];
+const COURIER_HEADER = ['Row', 'Question', 'Where to ask', 'Answer file', 'Meanwhile', 'If no answer'];
+const AGENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'agents');
+const EMPTY = /^(?:|-|none|n\/a)$/iu;
+
+const cells = (line) => line.trim().replace(/^\|/u, '').replace(/\|$/u, '').split('|').map((c) => c.trim().replace(/^`(.*)`$/u, '$1'));
+// The data rows of the table whose header row matches `header` exactly, or null when there is none.
+function table(lines, header) {
+  const at = lines.findIndex(({ line }) => line.trim().startsWith('|') && cells(line).join('|').toLowerCase() === header.join('|').toLowerCase());
+  if (at === -1) return null;
+  const rows = [];
+  for (const { line } of lines.slice(at + 1)) {
+    if (!line.trim().startsWith('|')) break;
+    if (/^\|?[\s:|-]+\|?$/u.test(line.trim())) continue;
+    rows.push(cells(line));
+  }
+  return rows;
+}
+const rowList = (value) => (EMPTY.test(value) ? [] : value.split(/[,\s]+/u).map((v) => v.replace(/^row\s*/iu, '')).filter(Boolean));
+
+function knownAgents() {
+  try {
+    return new Set(readdirSync(AGENTS_DIR).filter((f) => f.endsWith('.md')).map((f) => `litmuse/${f.slice(0, -3)}`));
+  } catch {
+    return null;
+  }
+}
+// The executors Muse has: this session, a LitMuse agent, or the user.
+function executorProblem(name) {
+  const who = name.toLowerCase();
+  if (who === 'main session' || who === 'the user') return null;
+  if (/^litmuse\/[a-z0-9-]+$/u.test(who)) {
+    const agents = knownAgents();
+    return !agents || agents.has(who) ? null : `${name} is not a LitMuse agent (plugin/agents/ has no such file)`;
+  }
+  return `${name} is not an executor Muse has: name main session, a litmuse/<agent> or the user`;
+}
+
+function orchestrationProblems(lines) {
+  const problems = [];
+  const single = lines.some(({ line }) => line.trim() === SINGLE_LANE);
+  const heading = lines.findIndex(({ line }) => line.trimEnd() === '## Orchestration');
+  const matrix = table(lines, MATRIX_HEADER);
+  const delegated = lines.some(({ line }) => /(^|\s)TASK:/u.test(line));
+  if (single && (delegated || heading !== -1 || matrix)) {
+    problems.push(`"${SINGLE_LANE}" stands beside delegated rows or an orchestration section; keep one of the two`);
+  }
+  if (!delegated && heading === -1 && !matrix) return problems;
+  if (!matrix) problems.push(`missing dependency matrix: | ${MATRIX_HEADER.join(' | ')} |`);
+  if (heading === -1) {
+    problems.push('missing section: ## Orchestration (Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes)');
+    return problems;
+  }
+  const section = [];
+  for (const v of lines.slice(heading + 1)) {
+    if (/^## /u.test(v.line)) break;
+    section.push(v);
+  }
+  const parts = new Map();
+  let part = null;
+  for (const v of section) {
+    const h = /^### (.+?)\s*$/u.exec(v.line);
+    if (h) {
+      part = h[1];
+      parts.set(part, []);
+    } else if (part) parts.get(part).push(v);
+  }
+  for (const name of ORCHESTRATION_PARTS) {
+    const body = parts.get(name);
+    if (!body || !body.some(({ line }) => line.trim())) problems.push(`## Orchestration is missing its part: ### ${name}`);
+  }
+
+  if (matrix) {
+    const lane = new Map(matrix.map((r) => [r[0], r[2] ?? '']));
+    const seen = new Set();
+    for (const r of matrix) {
+      for (const other of rowList(r[3] ?? '')) {
+        const key = [r[0], other].sort().join('+');
+        const shared = lane.get(r[0]);
+        if (seen.has(key) || EMPTY.test(shared ?? '') || lane.get(other) !== shared) continue;
+        seen.add(key);
+        problems.push(`rows ${[r[0], other].sort((a, b) => Number(a) - Number(b)).join(' and ')} share the lane "${shared}" and are set to run together; one writer per lane`);
+      }
+    }
+  }
+
+  const executors = parts.has('Executors') ? table(parts.get('Executors'), EXECUTORS_HEADER) : null;
+  if (parts.has('Executors') && !executors) problems.push(`### Executors needs the table | ${EXECUTORS_HEADER.join(' | ')} |`);
+  for (const r of executors ?? []) {
+    const [row, who = '', , fallback = ''] = r;
+    const bad = executorProblem(who);
+    if (bad) problems.push(`row ${row}: ${bad}`);
+    if (who.toLowerCase() !== 'main session' && EMPTY.test(fallback)) problems.push(`row ${row} is delegated to ${who} with no fallback; name one (usually main session)`);
+  }
+
+  const courier = parts.get('Courier rows') ?? [];
+  if (courier.some(({ line }) => line.trim() && !EMPTY.test(line.trim()))) {
+    const rows = table(courier, COURIER_HEADER);
+    if (!rows) problems.push(`### Courier rows is \`none\` or the table | ${COURIER_HEADER.join(' | ')} |`);
+    for (const r of rows ?? []) {
+      for (const [at, label] of [[1, 'question'], [3, 'answer file'], [5, 'if no answer']]) {
+        if (EMPTY.test(r[at] ?? '')) problems.push(`courier row ${r[0]} has no ${label}`);
+      }
+    }
+  }
+  return problems;
+}
+
 export function checkPlan(text, { complete = false, projectRoot = null } = {}) {
   const problems = [];
   const lines = visibleLines(text);
@@ -173,6 +286,8 @@ export function checkPlan(text, { complete = false, projectRoot = null } = {}) {
       if (!new RegExp(`(^|[^A-Za-z])${label}\\s*:`, 'iu').test(body)) problems.push(`${line.trim()} - missing "${label}:"`);
     }
   }
+
+  problems.push(...orchestrationProblems(lines));
 
   if (/<fill\b/u.test(text)) problems.push('unfilled <fill ...> placeholders remain: the plan is not decision-complete');
 

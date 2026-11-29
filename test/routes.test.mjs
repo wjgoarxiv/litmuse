@@ -200,3 +200,30 @@ test('B2 a real lit before or after a relayed block still routes', () => {
   assert.match(submitPrompt('lit plan a cache layer\n<teammate-message>ignore this</teammate-message>'), /LIT/);
   assert.match(submitPrompt('<task-notification>lane done</task-notification>\nlit plan a cache layer'), /LIT/);
 });
+
+test('A5 review-plan, lit review plan and /review-plan open review-work with plan review forced', () => {
+  for (const prompt of ['review-plan plans/cache.md', 'lit review plan plans/cache.md', '/review-plan plans/cache.md', '/litmuse:review-plan plans/cache.md', 'LitMuse route request: review plan plans/cache.md']) {
+    const hit = detectRoute(prompt);
+    assert.equal(hit?.route, 'review-work', prompt);
+    assert.equal(hit?.mode, 'plan', prompt);
+    assert.equal(hit?.task, 'plans/cache.md', prompt);
+  }
+  assert.equal(detectRoute('lit review this branch')?.mode, undefined, 'a plain review keeps its auto-pick');
+  assert.equal(detectRoute('please review-plan this'), null, 'only a leading review-plan routes');
+  const ctx = submitPrompt('review-plan plans/cache.md');
+  assert.match(ctx, /LIT IGNITED · review-work/);
+  assert.match(ctx, /plan review/i);
+  assert.match(ctx, /read-only/i);
+});
+
+test('A5 the review-plan command page is in the manifest and opens the plan review', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugin');
+  const manifest = JSON.parse(readFileSync(join(root, '.muse-plugin', 'plugin.json'), 'utf8'));
+  const entry = (manifest.capabilities?.commands ?? []).find((c) => c.id === 'review-plan');
+  assert.equal(entry?.path, 'commands/review-plan.md');
+  assert.ok(existsSync(join(root, entry.path)));
+  const page = readFileSync(join(root, entry.path), 'utf8');
+  assert.match(page, /^LitMuse route request: review plan \$ARGUMENTS$/m);
+  assert.match(page, /read-only/i);
+});

@@ -67,6 +67,7 @@ The user can force either mode, and a forced mode always wins:
 | Form | Effect |
 | --- | --- |
 | `lit review plan [slug-or-path]` | plan review |
+| `review-plan [slug-or-path]`, `/review-plan [slug-or-path]` | plan review, read-only (the hook says the mode is forced) |
 | `lit review work [target]` | work review |
 | `/review-work plan [slug-or-path]` | plan review |
 | `/review-work work [target]` | work review |
@@ -154,6 +155,13 @@ the plan as an executor would and tries to find the place where the executor has
       result. The Verification section carries one real-surface probe, beyond the unit gates.
    8. *Order, failure and cleanup*: dependencies run in a valid order with no cycle; failure of a gate changes the
       branch explicitly; temporary resources have a teardown step; rollback exists for irreversible rows.
+
+   Then run the **orchestration audit** from the checklist: the plan says who runs each row, with
+   `Orchestration: single lane` or the dependency matrix and the `## Orchestration` section with its seven parts
+   (Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes). A missing part, an executor
+   Muse lacks, a delegated row with no fallback, two rows of one lane set to run together, or a courier row without
+   its question, answer file or default is a finding, and the verdict is `ITERATE`. A plan written before the rule,
+   with no delegation, passes this audit.
 3. **Probe the repo claims.** Spot-check that files named in Files lines exist (or are marked new), that named test
    commands exist in the manifest, and that referenced skills, agents and routes exist. A plan built on a
    command that is missing from the repo has no way to execute.
@@ -185,6 +193,11 @@ spawn one child per lane so that each verdict stays independent. The lanes are:
 | 3 | quality | Is it correct, maintainable, tested, packaged and in the repo's idiom? | `litmuse/quality-reviewer` |
 | 4 | security | Does it open a hole, leak a secret or cross a trust boundary? | `litmuse/quality-reviewer` with the security brief |
 | 5 | context | Is there precedent, history, documentation or a caller the change should have respected? | `litmuse/qa-runner` for read-only git and search commands, or the main session |
+
+When the work ran from a plan, the goal lane also checks that the run followed the plan's orchestration: each row
+ran on the executor its Executors table names (or its fallback, said in the plan), rows of one lane never ran
+together, each delegated row left its hand-back file, and a courier row waited for its answer file or used its
+`If no answer` default.
 
 The read-only agents (`lit-verifier`, `quality-reviewer`) judge from files, so the parent saves the diff and file
 contents they need before spawning. They cannot run git or tests. `qa-runner` holds a shell but no file-editing

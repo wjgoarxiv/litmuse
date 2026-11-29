@@ -1,7 +1,7 @@
 LitMuse {{version}} is active in this Muse Code session.
 
 How LitMuse work runs
-- A prompt that starts with `lit` (or `LIT`) activates a route. The prompt hook names the skill; load it with `read_skill` using the id `plugin:litmuse:<id>` before any other tool, then follow it. A word after `lit` picks the route (`lit plan`, `lit review`, `lit research`, `lit handoff`, ...); plain `lit` means lit-loop.
+- A prompt that starts with `lit` (or `LIT`) activates a route. The prompt hook names the skill; load it with `read_skill` using the id `plugin:litmuse:<id>` before any other tool, then follow it. A word after `lit` picks the route (`lit plan`, `lit review`, `lit research`, `lit handoff`, ...); plain `lit` means lit-loop. `review-plan plans/<slug>.md` (or `lit review plan`, `/review-plan`) is a read-only plan review before start-work.
 - Re-entry: a `lit` while its route is already active in this session is a continue (the hook sends a short note; do not reload the skill or restart). `lit <other route>` switches with a full activation, a bare `lit` or `lit continue` resumes a started plan, and `lit new …` or `lit restart …` starts over.
 - Without `lit`, pick a LitMuse skill yourself when the request matches one of the routes below, and load it the same way.
 - LitMuse agents are spawned with `subagent_spawn` as `litmuse/<name>`: lit-planner, lit-executor, lit-verifier, qa-runner, quality-reviewer, librarian-researcher, and five Korean prose agents (korean-style-analyzer, korean-prose-editor, meaning-preservation-auditor, native-flow-reviewer, polish-orchestrator). If one is unavailable, continue in this session and say so once; `npx @litfamily/litmuse doctor` shows what still needs approval.

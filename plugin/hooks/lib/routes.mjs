@@ -190,6 +190,9 @@ function detectLeading(prompt) {
   // `/start-work [plans/<f>.md]` (Muse's skill slash) is the same start as `lit start`, so the run record names its plan.
   const startSlash = /^\/(?:litmuse:)?start-work(?=$|\s)/.exec(text);
   if (startSlash) text = `lit start ${text.slice(startSlash[0].length).trimStart()}`;
+  // `review-plan [plan]` and `/review-plan [plan]` are `lit review plan [plan]`: review-work with plan review forced.
+  const reviewPlan = /^\/?(?:litmuse:)?review-plan(?=$|\s)/.exec(text);
+  if (reviewPlan) text = `lit review plan ${text.slice(reviewPlan[0].length).trimStart()}`;
   const slash = /^\/(?:litmuse:)?lit(?=$|\s)/.exec(text);
   const marker = slash ? null : /^LitMuse route request:/.exec(text);
   if (slash) text = `lit ${text.slice(slash[0].length).trimStart()}`;
@@ -226,6 +229,9 @@ function detectLeading(prompt) {
     // A deck, film, interface or schematic task with no workflow word runs lit-loop; the skill plan adds the
     // deliverable skills as companions (ROUTE_INTENTS below), so they join the loop instead of replacing it.
     const moved = route === 'lit-adhd' && (word === 'recap' || word === 'status') ? { movedFrom: 'lit-recap' } : {};
+    if (route === 'review-work' && firstWord(task) === 'plan') {
+      return { route, keyword: word, bare, resume, restart, task: task.slice(4).replace(SEPARATORS, ''), mode: 'plan' };
+    }
     return { route: route ?? 'lit-loop', keyword: route ? word : null, bare, resume, restart, task, ...(recap ? { recap: true } : {}), ...moved };
   }
   if (lower === 'lit-rewind') return { route: 'lit-adhd', keyword: null, bare: false, resume: false, restart: false, trailing: false };

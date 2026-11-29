@@ -94,6 +94,9 @@ function activation(hit, payload) {
   if (hit.route === 'lit-plan') {
     lines.push('This is a planning turn: write only under plans/ or .litmuse/, and end after plans/<slug>.md exists.');
   }
+  if (hit.route === 'review-work' && hit.mode === 'plan') {
+    lines.push(`Plan review is forced (review-plan): review ${hit.task ? `\`${hit.task}\`` : 'the newest plan under plans/'} read-only, with the plan-review procedure and its orchestration audit; write only under .litmuse/evidence/<slug>/review/, and change no plan or product file.`);
+  }
   if (hit.route === 'start-work' && (hit.keyword === 'approve' || hit.keyword === 'deny')) {
     lines.push(`The user answered a start-work boundary with \`lit ${hit.keyword}\`: treat it as the boundary's decision and carry on under the skill's pause/resume rules; start no other work.`);
   }

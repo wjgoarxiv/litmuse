@@ -67,10 +67,34 @@ Your next move: <fill: approve, steer, or ask for a high-accuracy review>.
 ### Waves
 > Rows without a dependency form wave 1. Aim for 5-8 rows per wave on large work; a short plan has fewer.
 
-### Dependency matrix
-| Row | Depends on | Blocks | Can run with |
+Orchestration: single lane
+<!-- Keep the line above when this session runs every row itself. When a row goes to a litmuse/<agent> or the user, or two rows run together, delete it and write the dependency matrix here and the ## Orchestration section below this one, in the shapes of this fenced example (check-plan.mjs --check enforces them): -->
+
+```text
+| Row | Needs first | Same lane as | Runs with | Who must act besides the model |
+| --- | --- | --- | --- | --- |
+| 1 | - | main checkout | 2 | none |
+| 2 | - | worktree .worktrees/<name> | 1 | none |
+
+## Orchestration
+### Executors
+| Row | Executor | Why | Fallback |
 | --- | --- | --- | --- |
-| 1 | - | <rows> | <rows> |
+| 1 | main session | <one line> | - |
+| 2 | litmuse/lit-executor | <one line> | main session |
+### Isolation
+<which rows share a checkout; a second writer gets its own worktree and every lane its own scratch folder>
+### Concurrency
+<how many rows run together, and the key they queue on>
+### Hand-back
+<the file each lane writes its result to; the lane replies with that path>
+### Watchdog
+<minutes of silence, one wake-up message, then this session takes the row over>
+### Courier rows
+none
+### Guard notes
+<what an active start-work run forbids for lanes, each lane's first step, every row that needs the user's yes>
+```
 
 ## Todos
 > A row holds its implementation and its test together. Rows start at column zero as `- [ ] N. <title>`; start-work cannot see an indented row.

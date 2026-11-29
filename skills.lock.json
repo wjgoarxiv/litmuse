@@ -518,12 +518,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 45639,
-        "sha256": "f301b923845633fe272f15d55bfc46dd522fecc627f59180cd03f656f80d5fbd"
+        "bytes": 49949,
+        "sha256": "e495f73f50b4561b77bf881e54d702d537f0b34c6192c107be268fccdea1acee"
       },
       "files": 8,
-      "bytes": 83750,
-      "sha256": "edebc9a80fd15a732224c38dfea1d14ea5068d187e6b26e80c4ab7dde2eb1f33"
+      "bytes": 94747,
+      "sha256": "4fe6dfeaa2768a8da8634c7b52691d352a19af9692aae7b9c9369b065b643da7"
     },
     "lit-pptx": {
       "skillMd": {
@@ -635,12 +635,12 @@
     },
     "review-work": {
       "skillMd": {
-        "bytes": 38719,
-        "sha256": "315a6dc39589b87a5cd6a332b67a18dfe854f63d135600c7f20b9cab9f94ca1a"
+        "bytes": 39805,
+        "sha256": "a6e9b9935b4537cc8d8f8670a776bead345f0b582473f393e7ed8de1d35e6c5a"
       },
       "files": 9,
-      "bytes": 83057,
-      "sha256": "e359d0e1125efe9faf910d0154e47566a90400f3da5f25dbe5e050ee67482dee"
+      "bytes": 85683,
+      "sha256": "867df86c2136ce16509b32afb2c9f7d69be1d8f8fbbb3b1f53fb95d0f45d3ba5"
     },
     "rules": {
       "skillMd": {
@@ -762,6 +762,7 @@
     "plugin/commands/lit-korean.md",
     "plugin/commands/lit-status.md",
     "plugin/commands/lit.md",
+    "plugin/commands/review-plan.md",
     "plugin/context/child.md",
     "plugin/context/session.md",
     "plugin/context/style-asd-ste100.md",
