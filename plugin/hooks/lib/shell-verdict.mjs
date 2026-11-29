@@ -216,7 +216,9 @@ const NETWORK = new Set(['curl', 'wget', 'ssh', 'scp', 'sftp', 'rsync', 'ftp', '
   'firebase', 'twine', 'gsutil', 's3cmd', 'muse']);
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 // A package script is code the guard cannot read, so only the names a run checks itself with run directly.
-const CHECK_SCRIPT = /^(?:test|check|lint|build|verify|typecheck|format|fmt)(?::[\w.-]+)?$/;
+const CHECK_SCRIPT = /^(?:test|check|lint|build|verify|typecheck|format|fmt|scan)(?::[\w.-]+)?$/;
+// `npm run sync:<x>` regenerates local files (digests, lock files): undoable, so tier B rather than X.
+const SYNC_SCRIPT = /^sync:[\w.-]+$/;
 const PM_READERS = new Set(['ls', 'list', 'outdated', 'view', 'info', 'why', 'explain', 'audit', 'doctor', 'help', '--version', '-v']);
 const INSTALLERS = new Set(['pip', 'pip3', 'brew', 'gem', 'cargo', 'go', 'apt', 'apt-get', 'yum', 'dnf', 'port', 'conda', 'uv']);
 const INSTALL_SUBS = new Set(['install', 'uninstall', 'publish', 'upgrade', 'update', 'get', 'add', 'remove', 'login', 'yank', 'owner']);
@@ -243,8 +245,85 @@ const DECODERS = (w) => (w[0] === 'base64' && w.some((a) => /^(?:-d|-D|--decode)
   || (w[0] === 'openssl' && w.some((a) => a === 'enc' || a === '-d' || a === 'base64'))
   || w[0] === 'uudecode';
 
-// Text-level test for a held step that may still reach outside or be irreversible: it keeps a finished run open.
-export const OUTWARD_TEXT = /\b(?:push|publish|unpublish|deprecate|dist-tag|tag|version|release|deploy|gh|curl|wget|ssh|scp|sftp|rsync|ftp|nc|telnet|docker|podman|aws|gcloud|az|kubectl|helm|terraform|npx|reset|clean|fetch|pull|clone|ls-remote)\b|\bremote[ \t]+(?:show|update|add|set-url|set-head|set-branches|prune|remove|rm|rename)\b|\b(?:npm|pnpm|yarn|pip3?|brew|gem|cargo)[ \t]+(?:install|i|ci|add|update|upgrade)\b|(?:^|[\s;&|])make\b|\b(?:rm|rmdir|unlink|shred)\b|-delete\b/;
+// --- held steps that keep a finished run open ------------------------------------------------------------------
+
+// A held step is one the guard could not parse, so its verbs are read coarsely: the text is split on `;`, `&&`,
+// `||`, `|`, `&` and line breaks outside quotes, leading `NAME=value` words and `sudo`/`env`/`command` are dropped,
+// and the first word of each segment plus the git or package-manager subcommand after it are the verbs. Quoted text
+// and arguments after the verb never count. Text that cannot be split (an open quote, `$(`, a backtick) or that hands
+// text to another shell stays outward, so the check fails closed.
+const OUTWARD_SUBS = new Set(['push', 'publish', 'unpublish', 'deprecate', 'dist-tag', 'version', 'release', 'deploy', 'clean', 'reset']);
+const GIT_NETWORK = new Set(['fetch', 'pull', 'clone', 'ls-remote', 'submodule']);
+const REMOTE_CHANGES = new Set(['show', 'update', 'add', 'set-url', 'set-head', 'set-branches', 'prune', 'remove', 'rm', 'rename']);
+const PM_NETWORK = new Set(['install', 'i', 'ci', 'add', 'update', 'upgrade']);
+const PREFIXES = new Set(['sudo', 'env', 'command']);
+const HANDS_ON = new Set(['eval', 'exec', 'source', '.', 'xargs', 'parallel', 'watch']);
+
+function splitHeld(text) {
+  const segments = [];
+  let words = [];
+  let word = null;
+  let quote = null;
+  const end = () => { if (word !== null) words.push(word); word = null; };
+  const cut = () => { end(); if (words.length) segments.push(words); words = []; };
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) { quote = null; continue; }
+      if (quote === '"' && (c === '`' || (c === '$' && text[i + 1] === '('))) return null;
+      word = { text: (word?.text ?? '') + c, quoted: true };
+      continue;
+    }
+    if (c === '`' || (c === '$' && text[i + 1] === '(')) return null;
+    if (c === '"' || c === "'") { quote = c; word = word ?? { text: '', quoted: true }; word.quoted = true; continue; }
+    if (c === '\\') { word = { text: (word?.text ?? '') + (text[i + 1] ?? ''), quoted: word?.quoted ?? false }; i += 1; continue; }
+    if (c === ';' || c === '|' || c === '&' || c === '\n' || c === '\r') { cut(); continue; }
+    if (/\s/u.test(c)) { end(); continue; }
+    word = { text: (word?.text ?? '') + c, quoted: word?.quoted ?? false };
+  }
+  if (quote) return null;
+  cut();
+  return segments;
+}
+
+function segmentOutward(words, { cwd, root }) {
+  let k = 0;
+  while (k < words.length && !words[k].quoted && (ASSIGNMENT.test(words[k].text) || PREFIXES.has(words[k].text)
+    || (k > 0 && words[k - 1].text === 'env' && words[k].text.startsWith('-')))) k += 1;
+  const rest = words.slice(k).map((w) => w.text);
+  if (!rest.length) return false;
+  const verb = basename(rest[0]);
+  const args = rest.slice(1);
+  const sub = args.find((a) => !a.startsWith('-'));
+  if (NETWORK.has(verb) || verb === 'make' || HANDS_ON.has(verb)) return true;
+  if (SHELLS.has(verb) && args.some((a) => /^-[a-z]*c$/.test(a))) return true;
+  if (verb === 'release' || verb === 'deploy') return true;
+  if (verb === 'rm' || verb === 'rmdir' || verb === 'unlink' || verb === 'shred') {
+    return args.filter((a) => !a.startsWith('-')).some((a) => a.startsWith('~') || a.includes('$') || !within(root, resolve(cwd, a)));
+  }
+  if (verb === 'git') {
+    let j = 0;
+    while (j < args.length && args[j].startsWith('-')) j += /^-[Cc]$/.test(args[j]) ? 2 : 1;
+    const gsub = args[j];
+    const after = args.slice(j + 1);
+    if (gsub === 'tag') return after.some((a) => !a.startsWith('-')) && !after.some((a) => /^(?:-l|--list|-d|--delete|-v|--verify)$/.test(a));
+    if (gsub === 'remote') return REMOTE_CHANGES.has(after[0]);
+    return OUTWARD_SUBS.has(gsub) || GIT_NETWORK.has(gsub);
+  }
+  if (PACKAGE_MANAGERS.has(verb) || INSTALLERS.has(verb)) {
+    if (OUTWARD_SUBS.has(sub) || PM_NETWORK.has(sub)) return true;
+    const script = (sub === 'run' || sub === 'run-script') ? args[args.indexOf(sub) + 1] : null;
+    return Boolean(script && /^(?:release|deploy|publish)(?:[:-]|$)/u.test(script));
+  }
+  return false;
+}
+
+/** Whether a held step keeps a finished run open, read from its verbs (see above). `at` is `{ cwd, root }`. */
+export function heldIsOutward(text, at) {
+  const segments = splitHeld(String(text ?? ''));
+  if (!segments) return true;
+  return segments.some((words) => segmentOutward(words, at));
+}
 
 const rank = { allow: 0, B: 1, X: 2, held: 3, refuse: 4 };
 const worse = (a, b) => (rank[b.level] >= rank[a.level] ? b : a);
@@ -520,6 +599,8 @@ function classifySegment(seg, st, ctx) {
     }
     return v;
   }
+  if ((verb === 'gh' && ghReads(args)) || (verb === 'muse' && museValidate(st, ctx, args))) return v;
+  if (verb === 'ps') return worse(v, psVerdict(args));
   if (NETWORK.has(verb)) return worse(v, { level: 'X', reason: `\`${verb}\` reaches outside the machine or a host home` });
   if (PACKAGE_MANAGERS.has(verb)) return worse(v, packageScript(verb, args, ctx));
   if (INSTALLERS.has(verb)) {
@@ -777,6 +858,56 @@ export function protectedBelow(abs, env) {
 
 // npm, pnpm, yarn and bun: test and check scripts (and the plan's own check) run; every other script, install,
 // publish, exec or download is parked as X, whatever its body says.
+// --- reads of hosts the run may ask ----------------------------------------------------------------------------
+
+// `gh pr list`, `gh pr view`, `gh run view` (not in the browser) and `gh api` as a GET: they read, they do not
+// change anything. `gh api graphql` posts, and -f, -F, --field, --raw-field and --input send a body.
+const GH_API_VALUE = /^(?:-H|--header|-q|--jq|-t|--template|--hostname|--cache|-p|--preview)$/;
+const GH_API_SWITCH = /^(?:--paginate|--slurp|-i|--include|--silent|--verbose)$/;
+function ghReads(args) {
+  const [area, action] = args;
+  if ((area === 'pr' && (action === 'list' || action === 'view')) || (area === 'run' && action === 'view')) {
+    return !args.some((a) => /^(?:-w|--web)$/.test(a));
+  }
+  if (area !== 'api') return false;
+  let endpoint = null;
+  let method = 'GET';
+  const rest = args.slice(1);
+  for (let i = 0; i < rest.length; i += 1) {
+    const a = rest[i];
+    if (a === '-X' || a === '--method') { method = rest[i + 1] ?? ''; i += 1; continue; }
+    const attached = /^(?:-X|--method=)(.+)$/.exec(a);
+    if (attached) { method = attached[1]; continue; }
+    if (GH_API_VALUE.test(a)) { i += 1; continue; }
+    if (/^(?:--jq|--template|--header|--hostname|--cache)=/.test(a) || GH_API_SWITCH.test(a)) continue;
+    if (a.startsWith('-')) return false;
+    if (endpoint === null) endpoint = a;
+  }
+  return Boolean(endpoint) && endpoint !== 'graphql' && method.toUpperCase() === 'GET';
+}
+
+// `muse plugins validate <dir> [--json]` checks a plugin folder locally; the folder must be one the run may read.
+function museValidate(st, ctx, args) {
+  if (args[0] !== 'plugins' || args[1] !== 'validate') return false;
+  const rest = args.slice(2);
+  const dirs = rest.filter((a) => !a.startsWith('-'));
+  if (dirs.length !== 1 || !rest.filter((a) => a.startsWith('-')).every((a) => a === '--json')) return false;
+  return pathFacts(st, ctx, dirs[0]).zone !== 'outside';
+}
+
+// `ps` lists processes. The `e`/`E` letters print each process's environment (BSD and macOS), so they park.
+const PS_LETTERS = /^-?[aAcdfhjlLmMrSTuvwxX]+$/;
+const PS_VALUE = /^-[aAcdfhjlLmMrSTuvwxX]*[oOptUuGg]$/;
+function psVerdict(args) {
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (PS_VALUE.test(a) && /^[\w,%=.:+-]+$/.test(args[i + 1] ?? '')) { i += 1; continue; }
+    if (PS_LETTERS.test(a)) continue;
+    return { level: 'X', reason: `\`ps ${a}\` is not a plain process listing (e and E print process environments)` };
+  }
+  return { level: 'allow' };
+}
+
 function packageScript(verb, args, ctx) {
   const words = args.filter((a) => !a.startsWith('-'));
   const [sub, name] = words;
@@ -786,6 +917,7 @@ function packageScript(verb, args, ctx) {
   if (sub === 'test' || sub === 't') return { level: 'allow' };
   if ((sub === 'run' || sub === 'run-script') && name && CHECK_SCRIPT.test(name)) return { level: 'allow' };
   if ((verb === 'yarn' || verb === 'pnpm' || verb === 'bun') && CHECK_SCRIPT.test(sub)) return { level: 'allow' };
+  if ((sub === 'run' || sub === 'run-script') && name && SYNC_SCRIPT.test(name)) return { level: 'B', reason: `\`${verb} run ${name}\` regenerates local files`, bVerb: true };
   return { level: 'X', reason: `\`${verb} ${sub}${name && (sub === 'run' || sub === 'run-script') ? ` ${name}` : ''}\` runs package code, changes dependencies or reaches the registry` };
 }
 
@@ -909,14 +1041,27 @@ function charteredRepo(st, ctx, real) {
   }) ?? null;
 }
 
+// The git subcommands that only read the repository.
+function gitRead(sub, rest) {
+  if (!sub || GIT_LOCAL.has(sub)) return true;
+  if (sub === 'branch' && rest.every((a) => /^(?:--show-current|--list|-a|-v|-vv|--all|-r)$/.test(a))) return true;
+  if ((sub === 'worktree' || sub === 'stash') && rest[0] === 'list') return true;
+  // `git remote`, `-v` and `get-url` read the local config; `show`, `update` and the rest reach or change a remote.
+  return sub === 'remote' && (!rest.length || (rest.length === 1 && /^(?:-v|--verbose)$/.test(rest[0])) || (rest[0] === 'get-url' && rest.slice(1).every((a) => /^(?:--push|--all|[\w.-]+)$/.test(a))));
+}
+
 function gitSegment(st, ctx, args) {
   let i = 0;
   let here = st.here;
+  // Where `git -C` points when that is not the workspace or a chartered repo: a granted Scope root (reads only) or
+  // a folder outside every grant (a read is refused with a hint, anything else parks).
+  let away = null;
   while (i < args.length && args[i].startsWith('-')) {
     if (args[i] === '-C' && args[i + 1]) {
       here = resolve(here, args[i + 1]);
       const real = locate(here).real;
-      if (!within(st.root, real) && !charteredRepo(st, ctx, real)) return { level: 'X', reason: '`git -C` names a folder outside the workspace' };
+      if (within(st.root, real) || charteredRepo(st, ctx, real)) away = null;
+      else away = (ctx.roots ?? []).some((r) => within(r.path, real)) ? 'granted' : real;
       i += 2;
       continue;
     }
@@ -924,12 +1069,14 @@ function gitSegment(st, ctx, args) {
   }
   const sub = args[i];
   const rest = args.slice(i + 1);
-  if (!sub) return { level: 'allow' };
-  if (GIT_LOCAL.has(sub)) return { level: 'allow' };
-  if (sub === 'branch' && rest.every((a) => /^(?:--show-current|--list|-a|-v|-vv|--all|-r)$/.test(a))) return { level: 'allow' };
-  if ((sub === 'worktree' || sub === 'stash') && rest[0] === 'list') return { level: 'allow' };
-  // `git remote`, `-v` and `get-url` read the local config; `show`, `update` and the rest reach or change a remote.
-  if (sub === 'remote' && (!rest.length || (rest.length === 1 && /^(?:-v|--verbose)$/.test(rest[0])) || (rest[0] === 'get-url' && rest.slice(1).every((a) => /^(?:--push|--all|[\w.-]+)$/.test(a))))) return { level: 'allow' };
+  const read = gitRead(sub, rest);
+  if (away && away !== 'granted') {
+    return read
+      ? { level: 'refuse', reason: `\`git -C ${away}\` reads a folder this run was not granted; grant it with a Scope roots: line in the plan` }
+      : { level: 'X', reason: '`git -C` names a folder outside the workspace' };
+  }
+  if (read) return { level: 'allow' };
+  if (away) return { level: 'X', reason: '`git -C` names a folder outside the workspace' };
   if (sub === 'add') {
     const added = gitAdd({ ...st, here }, ctx, rest);
     return added.level === 'allow' && !ctx.charter?.length ? { level: 'B', reason: '`git add` stages files for a commit the plan has no `Run charter:` for', bVerb: true } : added;

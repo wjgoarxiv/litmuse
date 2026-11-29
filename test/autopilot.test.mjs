@@ -168,6 +168,27 @@ test('S-SEC-22 / S-SEC-23 / S-SEC-24 an unknown git subcommand, a package script
   }
 });
 
+test('N-MU4 a held search that holds the word version no longer keeps a finished run open; a held git push still does', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'nm4a');
+  assert.equal(bash(ws, 'nm4a', 'rg -n "check:version" $X').code, 2);
+  assert.ok(state(ws, 'nm4a').run.parked[0].held, 'the search was held');
+  assert.match(stop(ws, 'nm4a').stderr, /is complete/);
+  assert.equal(state(ws, 'nm4a').run.status, 'done');
+  const ws2 = workspace({ rows: TICKED });
+  start(ws2, 'nm4b');
+  assert.equal(bash(ws2, 'nm4b', 'git push origin $X').code, 2);
+  assert.match(stop(ws2, 'nm4b').stderr, /WAITING-ON-USER/);
+  assert.equal(state(ws2, 'nm4b').run.status, 'active');
+});
+
+test('B7 reads run during a run: gh pr view, ps and a git read in a Scope root are not parked', () => {
+  const { ws, shared } = workspace({ shared: true });
+  start(ws, 'b7');
+  for (const cmd of ['gh pr view 3', 'ps aux', `git -C ${shared} status`, 'npm run check:version']) assert.equal(bash(ws, 'b7', cmd).code, 0, cmd);
+  assert.equal(state(ws, 'b7').run.parked.length, 0);
+});
+
 test('S-A1-10 a running lane keeps the run open until it ends', () => {
   const ws = workspace({ rows: TICKED });
   start(ws, 'a10');

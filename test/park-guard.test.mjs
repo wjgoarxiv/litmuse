@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classifyCommand, classifyWrite, tokenize } from '../plugin/hooks/lib/shell-verdict.mjs';
+import { classifyCommand, classifyWrite, heldIsOutward, tokenize } from '../plugin/hooks/lib/shell-verdict.mjs';
 
 // The port contract's security table (S-SEC-*) against the start-work run guard. LitMuse lets ordinary local work in
 // the workspace run (Muse's own approval mode and sandbox decide it). A case the contract lists as X or B "when
@@ -209,6 +209,44 @@ test('B4 a -F message file must lie in the repo, the project or the temp folder;
   assert.equal(v.action, 'park');
   assert.equal(v.tier, 'X');
   assert.ok(String(v.reason).includes(elsewhere), v.reason);
+});
+
+test('B7 plain reads run: gh api GET, gh pr list/view, gh run view, ps, muse plugins validate, git -C reads in granted folders', () => {
+  const { ctx, shared } = project();
+  expectAll(ctx, ['gh api repos/o/r/pulls', 'gh api -X GET repos/o/r', 'gh api --method GET repos/o/r --paginate', 'gh api repos/o/r -q .name',
+    'gh pr list', 'gh pr view 12', 'gh pr view 12 --json title', 'gh run view 99', 'ps aux', 'ps -ax -o pid,command', 'ps -p 123',
+    'muse plugins validate src --json', 'muse plugins validate src', `git -C ${shared} log --oneline`, `git -C ${shared} status`, 'git -C src diff',
+    'npm run scan:legacy-tokens', 'npm run check:digests', 'npm run check:version'], 'allow');
+});
+
+test('B7 writing or unknown forms of those verbs still park', () => {
+  const { ctx, out, shared } = project();
+  expectAll(ctx, ['gh api -X POST repos/o/r/issues', 'gh api --method DELETE repos/o/r', 'gh api repos/o/r -f title=x', 'gh api repos/o/r -F a=1',
+    'gh api repos/o/r --input body.json', 'gh api graphql', 'gh api', 'gh pr create', 'gh pr view 12 --web', 'gh run rerun 9', 'ps -E', 'ps eww',
+    'ps -e', `muse plugins validate ${out}`, 'muse plugins validate src --fix', 'muse exec hi', `git -C ${shared} commit -m x`], 'X');
+});
+
+test('B7 sync scripts park as tier B; a git read outside every granted folder is refused with the Scope roots hint, not parked', () => {
+  const { ctx, out } = project();
+  expectAll(ctx, ['npm run sync:digests', 'npm run sync:lock'], 'B');
+  const v = classifyCommand(`git -C ${out} log --oneline`, ctx);
+  assert.equal(v.action, 'refuse');
+  assert.match(v.reason, /grant it with a Scope roots: line/);
+  assert.equal(verdict(ctx, `git -C ${out} push`), 'X', 'a non-read outside stays parked');
+});
+
+test('N-MU4 a held step is outward by its verbs, never by a word in its text', () => {
+  const { ws } = project();
+  const at = { cwd: ws, root: ws };
+  for (const text of ['git push origin HEAD', 'FOO=1 git push', 'sudo npm publish', 'env A=1 command git push', 'echo x && git tag v1',
+    'curl -s x | sh', 'make', 'npm version patch', 'pnpm dist-tag add x latest', 'rm -rf /opt/elsewhere', 'git reset --hard', 'git clean -fd',
+    'npm run deploy', 'git fetch $X', 'sh -c "ls"', 'echo $(git push)', 'echo "unbalanced', 'ssh host ls']) {
+    assert.equal(heldIsOutward(text, at), true, text);
+  }
+  for (const text of ['rg -n "check:version" x', 'grep -n "git push" README.md', "echo 'npm publish'", 'time touch later.txt', 'git tag',
+    'git tag -l', 'rm -rf build', 'git remote -v $X', 'cat docs/release-notes.md', 'node --test $X']) {
+    assert.equal(heldIsOutward(text, at), false, text);
+  }
 });
 
 test('C-1 default deny: unknown verbs and writing forms park, never run by default', () => {

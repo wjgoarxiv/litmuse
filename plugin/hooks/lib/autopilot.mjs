@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { appendDenied, appendLedger, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
 import { readStage, stageFile } from './stage.mjs';
 import { GOAL_SELF_END } from './goal.mjs';
-import { classifyCommand, classifyWrite, OUTWARD_TEXT, within } from './shell-verdict.mjs';
+import { classifyCommand, classifyWrite, heldIsOutward, within } from './shell-verdict.mjs';
 
 // A start-work run in LitMuse. The run record lives in the session's route state (outside the workspace, where no
 // tool may write); PreToolUse parks the steps that need the user's word, Stop drives the run to its end, and the
@@ -357,8 +357,8 @@ function runningLanes(payload) {
   return { live: running.filter((l) => now - l.startedAt < STUCK_LANE_MS), stuck: running.filter((l) => now - l.startedAt >= STUCK_LANE_MS) };
 }
 
-// An X step keeps a finished run open; a held step only when its text still looks outward or irreversible.
-const outward = (s) => s.tier === 'X' && (!s.held || OUTWARD_TEXT.test(s.command));
+// An X step keeps a finished run open; a held step only when its verbs are outward or irreversible, whatever its tier.
+const outward = (s, root) => (s.held ? heldIsOutward(s.command, { cwd: s.cwd ?? root, root }) : s.tier === 'X');
 
 const relay = (text) => `LitMuse start-work: Muse shows no hook text to the user, so end this turn with a reply that contains the text below exactly as written, then stop.\n\n${capText(text)}`;
 
@@ -402,7 +402,8 @@ export function driveStop(payload, state) {
   const open = plan.rows.filter((r) => !r.done);
   if (!open.length) {
     if (lanes.live.length) return nudge(`every row in ${run.plan} is ticked, but its lanes are still running (${lanes.live.map((l) => l.id).join(', ')}); wait for them and record their results.`);
-    if (run.parked.some(outward) || lanes.stuck.length) return inbox();
+    const root = realOr(cwd);
+    if (run.parked.some((s) => outward(s, root)) || lanes.stuck.length) return inbox();
     let result = run.checkCache && run.checkCache.turn === (state.turnId ?? null) && run.checkCache.fp === fp ? run.checkCache.result : null;
     if (!result) {
       result = runCheck(cwd, plan.check);
