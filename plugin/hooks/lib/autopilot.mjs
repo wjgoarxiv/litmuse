@@ -113,11 +113,12 @@ const realOr = (p) => { try { return realpathSync(p); } catch { return resolve(p
  * The run record for a start of `file`. An active run on the same plan is kept as it is (a resume keeps its parked
  * queue). `approved` is true when the start itself approved the plan (the user's `yes`, a typed plan path, `go`).
  * `consentHash` is the hash the approval question recorded; a plan whose charter or Scope roots lines changed after
- * the question gets project grants only.
+ * the question gets project grants only. `goalByConsent` is true when the user's `yes goal` armed a native goal for a
+ * plan without a `goal: native` line.
  */
-export function startRun(payload, previous, file, { approved = false, consentHash } = {}) {
+export function startRun(payload, previous, file, { approved = false, consentHash, goalByConsent = false } = {}) {
   const keep = previous?.run && previous.run.status === 'active' ? previous.run : null;
-  if (keep && keep.plan === file) return keep;
+  if (keep && keep.plan === file) return goalByConsent ? { ...keep, goalByConsent: true } : keep;
   const p = file ? readPlan(workspaceOf(payload), file) : null;
   const plan = p ? parsePlan(p.text) : null;
   return {
@@ -131,6 +132,7 @@ export function startRun(payload, previous, file, { approved = false, consentHas
     charter: plan?.charter ?? [],
     scope: plan?.scope ?? [],
     goalNative: plan?.goalNative ?? false,
+    goalByConsent: Boolean(goalByConsent),
     parked: [],
     paths: [],
     grants: [],
@@ -151,9 +153,9 @@ export function startNote(run, short = false) {
   if (run.charter.length && intact) lines.push(`Run charter in force (granted by this start): ${run.charter.map((c) => `commit on ${c.branch} in ${c.repo}`).join('; ')}. Say this charter in one line of your first reply; it never covers push, tag, publish, reset or a version bump.`);
   if (!intact) lines.push('The plan\'s Run charter or Scope roots lines changed after the approval question, so this run has project grants only. Say so to the user in one line of your first reply.');
   lines.push('A step the guard parks is set aside for the user\'s one wrap-up answer: continue with the next row instead of stopping to ask. Write `BLOCKED: <reason>` under a row a user answer can unblock and `IMPOSSIBLE: <reason>` under one no answer can, then move on.');
-  lines.push(run.goalNative
-    ? `This plan opts in to a native goal (\`goal: native\`): its objective must end with "${GOAL_SELF_END}".`
-    : 'This plan has no `goal: native` line: do not create a native goal; the start-work hooks drive the run.');
+  if (run.goalNative) lines.push(`This plan opts in to a native goal (\`goal: native\`): its objective must end with "${GOAL_SELF_END}".`);
+  else if (run.goalByConsent) lines.push(`The user's \`yes goal\` armed a native goal for this run: its objective must end with "${GOAL_SELF_END}".`);
+  else lines.push('This plan has no `goal: native` line: do not create a native goal; the start-work hooks drive the run.');
   lines.push('A reply that waits on the user starts with `WAITING-ON-USER:` and ends the turn.');
   return lines.join('\n');
 }

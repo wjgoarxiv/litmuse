@@ -4,11 +4,11 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { conditionHash, consentIsLive, readGoalRecord, writeGoalRecord, GOAL_STATUS } from '../plugin/hooks/lib/goal.mjs';
+import { conditionHash, consentAnswer, consentIsLive, readGoalRecord, writeGoalRecord, GOAL_STATUS } from '../plugin/hooks/lib/goal.mjs';
 import { proposeGoal } from '../plugin/skills/lit-plan/scripts/goal-propose.mjs';
 import { stageRoot, workspaceHash } from '../plugin/hooks/lib/stage.mjs';
 
@@ -129,6 +129,68 @@ test('only the session that was asked can answer: another session\'s yes does no
   assert.doesNotMatch(unstamped, /LIT IGNITED · start-work/, 'a question with no asking session is answered by nobody');
   assert.ok(unstamped.includes('Approval not recorded for this session. Run: lit start plans/flag.md'));
   assert.equal(readGoalRecord(unowned, 'intent'), null);
+});
+
+const OFFER = '# Flag\n\n## Done when\n\n- check: `npm test`\n\n## Tasks\n\n- [ ] 1. Add the flag\n- [ ] 2. Test it\n';
+const createGoal = (ws, session, objective) => spawnSync(process.execPath, [join(HOOKS, 'pre-tool-use.mjs')], { input: JSON.stringify({ cwd: ws, hook_event_name: 'PreToolUse', session_id: session, tool_name: 'create_goal', tool_input: { objective } }), cwd: ws, encoding: 'utf8', env });
+
+test('consentAnswer reads yes goal as one whole answer, in any case', () => {
+  assert.equal(consentAnswer('yes goal'), 'yes goal');
+  assert.equal(consentAnswer('  Yes Goal \n'), 'yes goal');
+  assert.equal(consentAnswer('yes goal please'), null);
+  assert.equal(consentAnswer('yes'), 'yes');
+});
+
+test('the start-only offer keeps its goal as an offer: yes starts with no goal and create_goal stays refused', () => {
+  const ws = project(OFFER);
+  const { consent } = proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'o1' });
+  assert.equal(consent.goal, false);
+  assert.match(consent.goalOffer.condition, /^Every row in plans\/flag\.md is ticked and `npm test` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns \[lit:[0-9a-f]{8}\]$/u);
+  const ctx = prompt(ws, 'yes', 'o1');
+  assert.match(ctx, /LIT IGNITED · start-work/);
+  assert.doesNotMatch(ctx, /create_goal with objective/);
+  assert.equal(readGoalRecord(ws, 'intent'), null);
+  assert.equal(createGoal(ws, 'o1', consent.goalOffer.condition).status, 2, 'yes arms no goal');
+});
+
+test('yes goal on the offer starts the work and arms exactly the offered goal, which PreToolUse then admits', () => {
+  const ws = project(OFFER);
+  const { consent } = proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'o2' });
+  const offered = consent.goalOffer.condition;
+  const ctx = prompt(ws, 'yes goal', 'o2');
+  assert.match(ctx, /LIT IGNITED · start-work/);
+  assert.ok(ctx.includes(`call create_goal with objective exactly \`${offered}\``));
+  assert.doesNotMatch(ctx, /do not create a native goal/);
+  assert.equal(readGoalRecord(ws, 'intent').condition, offered);
+  assert.equal(createGoal(ws, 'o2', `${offered} extra`).status, 2, 'another objective is refused');
+  const admitted = createGoal(ws, 'o2', offered);
+  assert.equal(admitted.status, 0, admitted.stderr);
+  assert.equal(readFileSync(join(ws, 'plans', 'flag.md'), 'utf8'), OFFER, 'the answer never edits the plan');
+});
+
+test('an offer edited after the question arms nothing on yes goal', () => {
+  const ws = project(OFFER);
+  const { consent } = proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'o3' });
+  writeGoalRecord(ws, 'consent', { ...consent, goalOffer: { ...consent.goalOffer, condition: consent.goalOffer.condition.replace('npm test', 'npm run x') } });
+  assert.doesNotMatch(prompt(ws, 'yes goal', 'o3'), /LIT IGNITED · start-work/);
+  assert.equal(readGoalRecord(ws, 'intent'), null);
+});
+
+test('yes goal elsewhere does what yes does: on a goal-native question, in another session, on a stale question', () => {
+  const native = project();
+  const { consent } = proposeGoal({ cwd: native, planArg: 'plans/flag.md', sessionId: 'o4' });
+  assert.match(prompt(native, 'yes goal', 'o4'), /LIT IGNITED · start-work/);
+  assert.equal(readGoalRecord(native, 'intent').condition, consent.condition);
+  const foreign = project(OFFER);
+  proposeGoal({ cwd: foreign, planArg: 'plans/flag.md', sessionId: 'asker' });
+  const other = prompt(foreign, 'yes goal', 'stranger');
+  assert.ok(other.includes('Approval not recorded for this session. Run: lit start plans/flag.md'));
+  assert.equal(readGoalRecord(foreign, 'intent'), null);
+  const stale = project(OFFER);
+  const asked = proposeGoal({ cwd: stale, planArg: 'plans/flag.md', sessionId: 'o5' }).consent;
+  writeGoalRecord(stale, 'consent', { ...asked, askedAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+  assert.doesNotMatch(prompt(stale, 'yes goal', 'o5'), /LIT IGNITED · start-work/);
+  assert.equal(readGoalRecord(stale, 'intent'), null);
 });
 
 test('PostToolUse stamps the asking session on the question goal-propose just wrote', () => {

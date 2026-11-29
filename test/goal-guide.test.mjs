@@ -28,7 +28,8 @@ const propose = (ws, ...args) => spawnSync(process.execPath, [PROPOSE, ...args],
 const rowsOf = (guide) => guide.split('\n').filter((line) => /^> \| \*\*`/u.test(line)).map((line) => /`(\w+)`/u.exec(line)[1]);
 
 test('the question suffix and the guide rows come from one option list per question', () => {
-  assert.deepEqual(Object.keys(GOAL_ANSWERS), ['plan', 'start', 'loop']);
+  assert.deepEqual(Object.keys(GOAL_ANSWERS), ['plan', 'start', 'offer', 'loop']);
+  assert.ok(GOAL_STATUS.askedOffer.endsWith(`(${GOAL_ANSWERS.offer.answers.map(([word]) => word).join(' / ')})`));
   assert.ok(GOAL_STATUS.asked('c').endsWith(`(${GOAL_ANSWERS.plan.answers.map(([word]) => word).join(' / ')})`));
   assert.ok(GOAL_STATUS.askedStart.endsWith(`(${GOAL_ANSWERS.start.answers.map(([word]) => word).join(' / ')})`));
   assert.ok(GOAL_STATUS.loopAsked('c').endsWith(`(${GOAL_ANSWERS.loop.answers.map(([word]) => word).join(' / ')})`));
@@ -68,6 +69,37 @@ test('goal-propose prints the unchanged question line, then the guide for the mo
   const bare = project('# x\n- [ ] 1. a\n');
   assert.equal(propose(bare, 'plans/flag.md'), `Approve plan and start work? (yes / no)\nNo goal set: the plan has no \`## Done when\` block\n\n${answerGuide('start')}\n`);
   assert.equal(propose(bare, 'plans/missing.md'), 'No goal set: plans/missing.md cannot be read\n', 'no question, no guide');
+});
+
+const OFFER_PLAN = '# Flag\n\n## Done when\n\n- check: `npm test`\n\n## Tasks\n\n- [ ] 1. Add the flag\n';
+const answersOf = (guide) => guide.split('\n').filter((line) => /^> \| \*\*`/u.test(line)).map((line) => /`([^`]+)`/u.exec(line)[1]);
+
+test('a plan with a failing Done-when check and no goal: native line offers yes goal as a second answer', () => {
+  const ws = project(OFFER_PLAN);
+  const [first, second, blank, ...rest] = propose(ws, 'plans/flag.md').split('\n');
+  assert.equal(first, 'Approve plan and start work? (yes / yes goal / no)');
+  assert.match(second, /^Goal on yes goal: \/goal Every row in plans\/flag\.md is ticked and `npm test` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns \[lit:[0-9a-f]{8}\]$/u);
+  assert.equal(blank, '');
+  const guide = rest.join('\n');
+  assert.deepEqual(answersOf(guide), ['yes', 'yes goal', 'no']);
+  assert.match(guide, /^> \| \*\*`yes`\*\* \| Starts the work now, with no goal \|$/mu);
+  assert.match(guide, /^> \| \*\*`yes goal`\*\* \| Starts the work now and sets this goal \|$/mu);
+  assert.match(guide, /^> \| \*\*`no`\*\* \| Nothing starts and no goal is set \|$/mu);
+  assert.ok(guide.includes(`> Goal: \`\`/goal ${second.slice('Goal on yes goal: /goal '.length)}\`\``), 'the guide names the offered goal');
+});
+
+test('no offer when the check is refused, already true, or the plan says goal: never: the question stays (yes / no)', () => {
+  const refused = project(OFFER_PLAN.replace('`npm test`', '`rm -rf build`'));
+  const [line, why] = propose(refused, 'plans/flag.md').split('\n');
+  assert.equal(line, 'Approve plan and start work? (yes / no)');
+  assert.match(why, /^No goal set: .*not an allowlisted test command/u);
+  const passing = project(OFFER_PLAN.replace('- [ ]', '- [x]'));
+  writeFileSync(join(passing, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }));
+  const [passLine, passWhy] = propose(passing, 'plans/flag.md').split('\n');
+  assert.equal(passLine, 'Approve plan and start work? (yes / no)');
+  assert.match(passWhy, /^No goal set: the goal is already true/u);
+  const never = project(`goal: never\n\n${OFFER_PLAN}`);
+  assert.equal(propose(never, 'plans/flag.md').split('\n').slice(0, 2).join('\n'), 'Approve plan and start work? (yes / no)\nNo goal set: this plan is marked goal: never');
 });
 
 test('the lit-loop question carries its guide on both routes: hook context and goal-propose --loop', () => {

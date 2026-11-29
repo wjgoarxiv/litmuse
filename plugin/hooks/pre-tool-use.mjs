@@ -169,7 +169,7 @@ function startWorkGuard(payload, state, tool, input, cwd) {
     // look, so it is held for the user's own decision and never replayed.
     block(park(owner.payload, owner.state, { command: `${tool}: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: `the ${tool} tool may run code the run guard cannot check`, reason: `the ${tool} tool` }));
   } else if (tool === 'create_goal') {
-    if (!owner.state.run.goalNative) block('LitMuse start-work: this plan has no `goal: native` line, so the start-work hooks drive the run and no native goal is armed. Carry on with the next row.');
+    if (!owner.state.run.goalNative && !owner.state.run.goalByConsent) block('LitMuse start-work: this plan has no `goal: native` line and the user did not answer `yes goal`, so the start-work hooks drive the run and no native goal is armed. Carry on with the next row.');
     if (!objectiveOf(input).replace(LIT_TAG, '').trimEnd().endsWith(GOAL_SELF_END.slice(2))) {
       block(`LitMuse start-work: a native goal always ends itself. End the objective with "${GOAL_SELF_END}", then create it again.`);
     }

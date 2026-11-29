@@ -60,7 +60,9 @@ test('goal-propose prints the consent question and records it; a plan without Do
   const bare = project('# x\n- [ ] 1. a\n');
   assert.equal(proposeGoal({ cwd: bare, planArg: 'plans/flag.md' }).line, 'Approve plan and start work? (yes / no)\nNo goal set: the plan has no `## Done when` block');
   const optedOut = project(PLAN.replace('goal: native\n\n', ''));
-  assert.equal(proposeGoal({ cwd: optedOut, planArg: 'plans/flag.md' }).line, 'Approve plan and start work? (yes / no)\nNo goal set: the plan has no `goal: native` line, so the start-work hooks drive the run', 'S-A5-01');
+  const offered = proposeGoal({ cwd: optedOut, planArg: 'plans/flag.md' });
+  assert.equal(offered.line, `Approve plan and start work? (yes / yes goal / no)\nGoal on yes goal: /goal ${offered.consent.goalOffer.condition}`, 'S-A5-01: without goal: native the goal is only offered');
+  assert.equal(offered.consent.goal, false);
   assert.equal(proposeGoal({ cwd: bare, planArg: '../etc/passwd' }).line, 'No goal set: give the plan as plans/<slug>.md inside this project');
 });
 

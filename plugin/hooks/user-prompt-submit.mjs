@@ -7,7 +7,7 @@ import { applyStackEvent, readStack, writeStack, resolveProjectStateRoot, READ_O
 import { isGoPrompt, takeNextStep } from './lib/next-step.mjs';
 import { ROUTE_INTENTS } from './lib/routes.mjs';
 import { buildSkillPlan, matchedSkills, parseSkillHatch, skillPlanContext, skillPlanIds } from './lib/skill-plan.mjs';
-import { GOAL_STATUS, buildLoopConsent, consentAnswer, consentIsLive, detectCheck, dropGoalRecord, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
+import { GOAL_STATUS, buildLoopConsent, conditionHash, consentAnswer, consentIsLive, detectCheck, dropGoalRecord, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { answerPrompt, startNote, startRun } from './lib/autopilot.mjs';
 import { hasSlash, suggestionNote } from './lib/suggest.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
@@ -230,23 +230,26 @@ function startRefusal(payload, plan) {
   return null;
 }
 
-// The answer to the plan-approval question. Only an exact `yes`, `edit` or `no`, typed in the session that was asked,
+// The answer to the plan-approval question. Only an exact `yes`, `yes goal`, `edit` or `no`, typed in the session that was asked,
 // while the question is live counts;
 // any other prompt leaves the question as it was, and a read-only skill holding the session leaves it for the planning
 // session. `yes` approves the plan, starts start-work on it (the same start the typed `lit start plans/<f>.md` makes)
 // and arms its goal; the model then sets the goal with create_goal, which PreToolUse admits only with this exact
-// objective. When the start is refused, no goal is armed either.
+// objective. `yes goal` on a start-only question that offered a goal does the same with the offered goal; `yes` there
+// starts with no goal. When the start is refused, no goal is armed either.
 function goalAnswer(payload) {
   const answer = consentAnswer(payload.prompt);
   const root = resolveProjectStateRoot(workspaceOf(payload));
   const consent = readGoalRecord(root, 'consent');
-  if (consent?.kind === 'loop') return consentIsLive(consent) ? loopGoalAnswer(payload, root, consent, answer) : false;
+  // `yes goal` arms the goal a start-only question offered; on any other question it is read as `yes`.
+  const yes = answer === 'yes' || answer === 'yes goal';
+  if (consent?.kind === 'loop') return consentIsLive(consent) ? loopGoalAnswer(payload, root, consent, yes ? 'yes' : answer) : false;
   if (!answer) return false;
   if (!consentIsLive(consent)) return false;
   // Only the session that was asked can answer. A yes typed elsewhere (or on a question no session was stamped on)
   // starts nothing, but says why and how to start the plan instead of passing silently.
   if (!consent.sessionId || consent.sessionId !== (payload.session_id ?? null)) {
-    if (answer !== 'yes') return false;
+    if (!yes) return false;
     emitContext('UserPromptSubmit', [
       ...banner('LIT CONTINUES', 'lit-plan'),
       `Show this line to the user as given: ${GOAL_STATUS.notRecorded(consent.plan)}. Start no work and set no goal.`,
@@ -279,20 +282,22 @@ function goalAnswer(payload) {
     ].join('\n'));
     return true;
   }
-  const withGoal = typeof consent.condition === 'string';
-  if (withGoal) writeGoalRecord(root, 'intent', { version: 1, condition: consent.condition, hash: consent.hash, id: consent.id, plan: consent.plan, check: consent.check, sessionId: payload.session_id ?? null, armedAt: now });
+  const offer = answer === 'yes goal' && consent.goal === false && typeof consent.goalOffer?.condition === 'string' ? consent.goalOffer : null;
+  const goal = typeof consent.condition === 'string' ? consent : offer;
+  const withGoal = Boolean(goal);
+  if (withGoal) writeGoalRecord(root, 'intent', { version: 1, condition: goal.condition, hash: conditionHash(goal.condition), id: goal.id, plan: consent.plan, check: goal.check, sessionId: payload.session_id ?? null, armedAt: now });
   const turnId = payload.turn_id ?? null;
   const pauseRequested = false;
-  const run = runFor(payload, readSession(payload), consent.plan, { approved: true, consentHash: consent.charterHash ?? null });
+  const run = runFor(payload, readSession(payload), consent.plan, { approved: true, consentHash: consent.charterHash ?? null, goalByConsent: Boolean(offer) });
   writeSession(payload, { route: 'start-work', turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested, ...(run ? { run } : {}) });
   stackStart(payload, 'start-work', { plan: consent.plan }, false);
   recordRoute(payload, { route: 'start-work', keyword: 'yes', kind: 'ignite', plan: consent.plan, activatedAt: Date.now() });
   const lines = [withRun(activation({ route: 'start-work', keyword: 'yes', bare: false, resume: false, restart: false, trailing: false }, payload), run)];
   if (withGoal) {
     lines.push(
-      `Plan: ${consent.plan}. The user's yes approves the plan, starts the work and sets its goal: the work starts now; work through its open rows in order.`,
-      `Before the first row, set the goal: call get_goal. With no unfinished goal, call create_goal with objective exactly \`${consent.condition}\` and nothing else. With an unfinished goal already there, leave it untouched and show: ${GOAL_STATUS.yours} If create_goal is refused, show: ${GOAL_STATUS.notConfirmed(consent.condition)}`,
-      `When every row is ticked and \`${consent.check}\` exits 0, call update_goal with status complete and show: ${GOAL_STATUS.met(consent.id)}. On a BLOCKED stop, call update_goal with status blocked and show: ${GOAL_STATUS.cleared(consent.id, 'blocked')}.`,
+      `Plan: ${consent.plan}. The user's ${offer ? 'yes goal' : 'yes'} approves the plan, starts the work and sets its goal: the work starts now; work through its open rows in order.`,
+      `Before the first row, set the goal: call get_goal. With no unfinished goal, call create_goal with objective exactly \`${goal.condition}\` and nothing else. With an unfinished goal already there, leave it untouched and show: ${GOAL_STATUS.yours} If create_goal is refused, show: ${GOAL_STATUS.notConfirmed(goal.condition)}`,
+      `When every row is ticked and \`${goal.check}\` exits 0, call update_goal with status complete and show: ${GOAL_STATUS.met(goal.id)}. On a BLOCKED stop, call update_goal with status blocked and show: ${GOAL_STATUS.cleared(goal.id, 'blocked')}.`,
     );
   } else {
     lines.push(`Plan: ${consent.plan}. The user's yes approves the plan and starts the work now; work through its open rows in order. Show this line once as given: ${GOAL_STATUS.skipped(consent.reason ?? 'no goal for this plan')}. Set no goal.`);

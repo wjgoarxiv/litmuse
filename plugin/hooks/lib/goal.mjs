@@ -1,6 +1,7 @@
 // The native-goal pipeline. A plan's `## Done when` block becomes one checkable Muse goal objective, asked for once at
 // plan approval together with starting the work; the user's exact `yes` starts start-work on the plan and arms the goal
-// in one step (a plan that cannot carry a goal is asked "start work?" alone). Muse 1.4.23 has a native goal: the model's `create_goal`
+// in one step (a plan that cannot carry a goal is asked "start work?" alone; a plan without `goal: native` whose check
+// would make a goal is asked "start work?" with `yes goal` as a second answer that also arms it). Muse 1.4.23 has a native goal: the model's `create_goal`
 // tool sets the session's one goal (it fails while another goal is unfinished) and `update_goal` marks it `complete`
 // or `blocked`; the user's `/goal clear` ends it by hand. Hooks cannot call tools and run under a 5 s timeout, so the
 // hooks steer, guard and record, and the model makes the two tool calls. The records live in
@@ -9,6 +10,7 @@
 //   consent.json  written by goal-propose.mjs: the objective (or none), its hash and the plan  (asked)
 //                 A lit-loop run with no plan asks one too (kind "loop", plan null, condition = its check exits 0 and the
 //                 objective is done); its `yes` arms the goal and starts no start-work.
+//                 A start-only question may carry the goal it offers (`goalOffer`); only `yes goal` arms that one.
 //   intent.json   written by the prompt hook when `yes` started the work and a goal is due    (armed)
 //   owner.json    written by PostToolUse after `create_goal` set that exact objective        (set by LitMuse)
 //
@@ -32,6 +34,7 @@ export const LIT_TAG = /\[lit:([0-9a-f]{8})\]\s*$/u;
 export const GOAL_ANSWERS = Object.freeze({
   plan: { title: 'approve plan · start work · set goal', answers: [['yes', 'Starts the work now and sets this goal'], ['edit', "Change the plan or the goal's check first, then you are asked again"], ['no', 'Nothing starts and no goal is set']] },
   start: { title: 'approve plan · start work', answers: [['yes', 'Starts the work now, with no goal'], ['no', 'Nothing starts']] },
+  offer: { title: 'approve plan · start work · goal if you want one', answers: [['yes', 'Starts the work now, with no goal'], ['yes goal', 'Starts the work now and sets this goal'], ['no', 'Nothing starts and no goal is set']] },
   loop: { title: 'set goal for this lit-loop', answers: [['yes', 'Sets this goal; the loop goes on'], ['no', 'The loop goes on without a goal']] },
 });
 const choices = (kind) => `(${GOAL_ANSWERS[kind].answers.map(([word]) => word).join(' / ')})`;
@@ -53,6 +56,9 @@ export function answerGuide(kind, cond) {
 export const GOAL_STATUS = Object.freeze({
   asked: (cond) => `Approve plan, start work and set goal: /goal ${cond}? ${choices('plan')}`,
   askedStart: `Approve plan and start work? ${choices('start')}`,
+  // A plan without `goal: native` whose check compiles, lints and fails now: the goal is offered as a second answer.
+  askedOffer: `Approve plan and start work? ${choices('offer')}`,
+  offered: (cond) => `Goal on yes goal: /goal ${cond}`,
   declined: 'Nothing started and no goal set: you said no',
   notStarted: (why) => `Work not started and no goal set: ${why}`,
   notRecorded: (plan) => `Approval not recorded for this session. Run: lit start ${plan}`,
@@ -197,14 +203,22 @@ export function falsify({ cwd, plan, planText, check, timeoutMs = FALSIFY_TIMEOU
   return { ok: true, open, exit: result.status };
 }
 
-/** `yes` (exactly, any case) arms; `edit` and `no` are answers too; anything else is no answer. */
+/** `yes` (exactly, any case) arms; `yes goal`, `edit` and `no` are answers too, each the whole prompt; anything else is no answer. */
 export function consentAnswer(prompt) {
-  const text = String(prompt ?? '').trim().toLowerCase();
-  return ['yes', 'edit', 'no'].includes(text) ? text : null;
+  const text = String(prompt ?? '').trim().toLowerCase().replace(/\s+/gu, ' ');
+  return ['yes', 'yes goal', 'edit', 'no'].includes(text) ? text : null;
 }
 
-/** What the consent hash covers: the objective, or the plan path for a start-only question. */
-export const consentKey = (consent) => (typeof consent?.condition === 'string' ? consent.condition : `start:${consent?.plan ?? ''}`);
+/**
+ * What the consent hash covers: the objective, or the plan path for a start-only question, plus the offered goal
+ * (objective, id and check) when the start-only question offered one, so an offer edited after the question is dead.
+ */
+export const consentKey = (consent) => {
+  if (typeof consent?.condition === 'string') return consent.condition;
+  const start = `start:${consent?.plan ?? ''}`;
+  const offer = consent?.goalOffer;
+  return offer && typeof offer === 'object' ? `${start}\u0000offer:${JSON.stringify([offer.condition, offer.id, offer.check])}` : start;
+};
 
 /** The consent record is fresh, unanswered and the one the user is answering. */
 export const consentIsLive = (consent, now = Date.now()) => Boolean(consent && typeof consent === 'object'

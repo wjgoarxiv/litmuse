@@ -223,9 +223,10 @@ Before the first edit:
    may be pre-existing is classified only after the same command fails on a clean checkout of the base revision
    (`git worktree add`, run, remove).
 7. **Goal.** Call `get_goal`. With a matching active goal, keep it. Create a native goal only when the plan has a
-   `goal: native` line (outside code fences); its objective must end with ", or the latest reply starts with
+   `goal: native` line (outside code fences) or the user answered `yes goal` to `Approve plan and start work? (yes /
+   yes goal / no)`; its objective must end with ", or the latest reply starts with
    WAITING-ON-USER:, or after 30 turns" so it always ends itself, and the hook refuses any other `create_goal`.
-   Without that line the start-work hooks drive the run and no native goal is created. With a different active
+   Otherwise the start-work hooks drive the run and no native goal is created. With a different active
    goal, keep that one intact and say so. Whatever the native
    tools do, keep `.litmuse/goals/<slug>.json` (the `litgoal` record) current: it is the authoritative record, and
    when native goal tools are missing the degraded mode is reported once and the run continues on the local record.
@@ -577,7 +578,7 @@ same one-line edit as for ordinary rows.
 - `subagent_spawn` (always with `subagent_type`), `subagent_wait`, `subagent_read_result`, `subagent_status`,
   `subagent_send_message`, `subagent_cancel` for delegation: `litmuse/lit-executor` implements, `litmuse/qa-runner`
   runs surface probes, `litmuse/lit-verifier` and `litmuse/quality-reviewer` review.
-- `get_goal`, `create_goal`, `update_goal` for native goal binding. A run started by `yes` on a plan with a `goal: native` line sets exactly the `[lit:<id>]` objective the hook names (it ends itself on `WAITING-ON-USER:` or after 30 turns), and closes it with `update_goal` status complete once every row is ticked and the plan's check exits 0 (status blocked on a BLOCKED stop); `write_todos` for the live checklist.
+- `get_goal`, `create_goal`, `update_goal` for native goal binding. A run started by `yes` on a plan with a `goal: native` line, or by `yes goal` on a plan that offered its goal, sets exactly the `[lit:<id>]` objective the hook names (it ends itself on `WAITING-ON-USER:` or after 30 turns), and closes it with `update_goal` status complete once every row is ticked and the plan's check exits 0 (status blocked on a BLOCKED stop); `write_todos` for the live checklist.
   `report_progress` suits long runs only.
 - `request_user_input` for plan choice, approvals, scope changes and boundaries. In headless runs the question goes
   in the reply, a default is logged as a `decision`, and the run stops at the boundary.
