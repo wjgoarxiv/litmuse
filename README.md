@@ -74,8 +74,8 @@ You need Node.js 20 or newer and Muse Code, signed in once.
 1. Run the two lines below. The installer shows every destination first, then asks once whether to approve the hooks and agents.
 2. `doctor` ends with `LitMuse doctor: PASS` when everything is in place.
 3. Open Muse in a project with `muse`. `/skills` shows the LitMuse skills and `/plugins` the plugin.
-4. Start a prompt with `lit`. Plain `lit` runs lit-loop; a word after it picks the route: `lit plan`, `lit review`, `lit research`, `lit debug`, `lit handoff`, `lit recap`, `lit korean`.
-5. Approve a plan, then type `/start-work` to build it row by row with tests. When the plan names its test command, the approval question also offers a Muse goal (`Approve plan, start work and set goal: /goal …? (yes / edit / no)`): one `yes` starts the work and sets that goal, which closes once every row is ticked and the command exits 0. A plan with no test command gets `Approve plan and start work? (yes / no)` instead. Before you stop, `lit handoff`; next time, `lit adhd` tells you what to do now.
+4. Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit recap`, `lit korean`.
+5. Approve a plan, then type `/start-work` to build it row by row with tests. When the plan names its test command, the approval question offers a Muse goal too: `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work; `yes goal` also sets a goal that closes once every row is ticked and the command exits 0. A plan with a `goal: native` line asks `Approve plan, start work and set goal: /goal …? (yes / edit / no)`, and a plan with no test command gets `Approve plan and start work? (yes / no)`. Before you approve, `review-plan plans/<slug>.md` runs a read-only review of the plan, including who runs each row. Before you stop, `lit handoff`; next time, `lit adhd` tells you what to do now.
 6. Add `+viz`, `+research` or another `+` word after `lit` (`lit +viz plot the results`) to put a companion skill beside the route; LitMuse also adds one on its own when the task clearly asks for it, at most three in all.
 
 Run from any folder:
@@ -233,7 +233,7 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
 
 Muse's `/hud` is a fixed list of on/off fields, so plugins add nothing to it. LitMuse keeps its own live record of the route, the plan progress and the child agents running right now, and `/lit-status` and `litmuse status --card` show it. The recommended `/hud` and theme preset for the terminal chrome around the card lives in [docs/hud-preset.md](./docs/hud-preset.md).
 
-In a dark truecolor terminal of 64 columns or more the card is framed. The top edge names the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
+In a dark truecolor terminal of 64 columns or more the card is framed. The top edge names the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. A shell command still running has its own row with its clock (secrets in it are masked), and `‖ waiting on you` shows when a run waits on your answer. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, on a gauge that moves at every percent, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
 
 At rest the card is dim and says there is no active route:
 
@@ -409,9 +409,9 @@ Work leaves the build unit through a valve that the Stop hook keeps shut while p
 
 Say you approve a two-row plan with `yes` and go to lunch. The run builds row 1, then tries `git push origin feat/qa` for row 2. It does not stop to ask you. The hook parks the push with its folder, and the model carries on with what is left. When you come back, the run has ended in one of two ways.
 
-If every row is ticked and the plan's `## Done when` check exits 0, it closed itself with one line such as `plans/p.md is complete: every row is ticked and \`npm test\` passed.` You type nothing.
+If every row is ticked and the plan's `## Done when` check exits 0, it closed itself with one sentence such as `plans/p.md is complete: every row is ticked and \`npm test\` passed.` You type nothing. Steps it set aside are named at the end of that sentence, or counted when there are more than three.
 
-If something needs you, the last reply is one inbox that starts with `WAITING-ON-USER:`. It lists each parked step whole, with its folder, and the rows that are waiting or impossible. You answer with one prompt:
+If something needs you, the last reply is one inbox that starts with `WAITING-ON-USER:`. It lists the newest parked steps whole, numbered, outward ones first, with a folder only when it differs from the project root, then the rows that are waiting or impossible, then the answers, one per line. Every refusal on the way opens with `Not a crash: LitMuse's start-work guard stopped this call on purpose.` You answer with one prompt:
 
 - `lit approve` runs the shown local steps, such as a folder made in a read-only Scope root, and grants the shown folders.
 - `lit approve x`, typed exactly, also runs the shown outward steps: push, tag, publish, delete, install.
@@ -419,7 +419,7 @@ If something needs you, the last reply is one inbox that starts with `WAITING-ON
 
 Every step is checked again before it runs, and a step that runs past 100 s is stopped and stays parked. A secret file or your real home folder is refused outright and never parked. While a run is on, the guard lets through only readers, the plan's check, the repo's own test and check commands and scripts inside the project; anything else waits in the inbox. A script inside the project can still do whatever its author wrote, so keep the plan's own scripts honest. Muse shows no hook text, so the completion line and the inbox reach you through the model, which the hook tells to repeat them word for word.
 
-Three optional plan lines shape the run. `Run charter: commit on feat/qa in .` lets it make plain commits on that branch; amend, `--no-verify`, `git add -A`, push and tag stay out. `goal: native` also arms Muse's own goal, which always ends itself on a `WAITING-ON-USER:` reply or after 30 turns. A row the model cannot do gets `IMPOSSIBLE: <reason>` under it, and the run moves on.
+Three optional plan lines shape the run. `Run charter: commit on feat/qa in .` lets it make plain commits on that branch, in a repository outside the project too when a writable `Scope roots:` line covers it; amend, `--no-verify`, `git add -A`, push and tag stay out. `goal: native` also arms Muse's own goal, which always ends itself on a `WAITING-ON-USER:` reply or after 30 turns. A row the model cannot do gets `IMPOSSIBLE: <reason>` under it, and the run moves on.
 
 ### Suggestions without `lit`
 
@@ -444,6 +444,8 @@ Route state lives outside the project, under `~/.local/state/litmuse/`, so no to
 ## Update and uninstall
 
 To update, run the install line again; the ends you chose stay. To remove everything, run `uninstall` (add `--dry-run` to preview); it takes the rules-file block out too, and the icon font when `--round` added it and it is unchanged (other products may then draw square ends). Plans and `.litmuse/` folders in your projects stay where they are.
+
+`update` asks the npm registry first. When a newer LitMuse is out, it names that version, prints `npx @litfamily/litmuse@latest update` and stops, so the newer copy does the update; `--offline` skips the check and says so.
 
 | Task | Command |
 | --- | --- |

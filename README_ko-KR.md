@@ -65,8 +65,8 @@ Node.js 20 이상과, 한 번 로그인해 둔 Muse Code가 필요합니다.
 1. 아래 두 줄을 실행합니다. 설치기는 쓸 위치를 모두 먼저 보여 주고, 훅과 에이전트를 승인할지 한 번 묻습니다.
 2. 모두 갖춰지면 `doctor`의 마지막 줄이 `LitMuse doctor: PASS`입니다.
 3. 프로젝트에서 `muse`로 Muse를 엽니다. `/skills`로 LitMuse 스킬을, `/plugins`로 플러그인을 확인합니다.
-4. 프롬프트를 `lit`으로 시작합니다. `lit`만 쓰면 lit-loop가 돌고, 뒤에 붙는 낱말이 경로를 고릅니다: `lit plan`, `lit review`, `lit research`, `lit debug`, `lit handoff`, `lit recap`, `lit korean`.
-5. 계획이 마음에 들면 `/start-work`로 한 줄씩 테스트와 함께 구현합니다. 계획이 테스트 명령을 적어 두면 승인 질문이 Muse 목표도 함께 묻습니다(`Approve plan, start work and set goal: /goal …? (yes / edit / no)`). `yes` 한 번에 작업이 시작되고 그 목표가 걸리며, 모든 행이 체크되고 그 명령이 0으로 끝나면 목표가 닫힙니다. 테스트 명령이 없는 계획은 `Approve plan and start work? (yes / no)`로 묻습니다. 끝내기 전에 `lit handoff`, 다음에는 `lit adhd`가 지금 할 일을 알려 줍니다.
+4. 프롬프트를 `lit`으로 시작합니다. `lit`만 쓰면 작업에 맞는 스킬을 모두 챙긴 lit-loop가 돌고, 뒤에 붙는 낱말이 경로를 고릅니다: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit recap`, `lit korean`.
+5. 계획이 마음에 들면 `/start-work`로 한 줄씩 테스트와 함께 구현합니다. 계획이 테스트 명령을 적어 두면 승인 질문이 Muse 목표도 함께 권합니다: `Approve plan and start work? (yes / yes goal / no)`. `yes`는 작업만 시작하고, `yes goal`은 목표도 겁니다. 그 목표는 모든 행이 체크되고 그 명령이 0으로 끝나면 닫힙니다. `goal: native` 줄이 있는 계획은 `Approve plan, start work and set goal: /goal …? (yes / edit / no)`로, 테스트 명령이 없는 계획은 `Approve plan and start work? (yes / no)`로 묻습니다. 승인하기 전에 `review-plan plans/<slug>.md`를 치면 각 행을 누가 맡는지까지 포함해 계획을 읽기 전용으로 검토합니다. 끝내기 전에 `lit handoff`, 다음에는 `lit adhd`가 지금 할 일을 알려 줍니다.
 6. `lit` 뒤에 `+viz`, `+research` 같은 `+` 낱말을 붙이면(`lit +viz 결과 그려 줘`) 경로 옆에 도우미 스킬이 붙습니다. 일이 분명히 그걸 원할 때는 LitMuse가 알아서 붙이고, 모두 합쳐 셋까지입니다.
 
 아무 폴더에서 실행합니다.
@@ -224,7 +224,7 @@ Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes
 
 Muse의 `/hud`는 켜고 끄는 고정 항목 목록이라서 플러그인 글은 올릴 수 없습니다. 그래서 LitMuse는 경로, 계획 진행, 지금 돌고 있는 자식 에이전트를 담은 자체 실시간 기록을 두고, `/lit-status`와 `litmuse status --card`로 보여 줍니다. 카드 주변 터미널 모양의 추천 `/hud`와 테마 프리셋은 [docs/hud-preset.md](./docs/hud-preset.md)에 있습니다.
 
-어두운 truecolor 터미널이 64칸 이상이면 카드에 테두리가 생깁니다. 위쪽 테두리 왼쪽에는 워크플로 이름, 오른쪽에는 상태(`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`)가 있습니다. 그 아래로 단계가 이어지고 지금 단계는 알약으로 보이며, 다음 줄에 계획이나 목표의 게이지와 다음 행, 방금 끝난 도구가 나옵니다. 스레드와 자식 에이전트는 한 줄씩 게이지나 시간을 달고, 그 밑에 쓰기로 한 스킬이 있습니다. 아래쪽 테두리에는 컨텍스트가 찬 정도, git 브랜치, 계획 파일, 실행 시간이 적힙니다. 기록이 없는 항목은 나오지 않습니다. 다른 터미널에서는 글로만 된 카드가 나옵니다. 워크플로와 실행 시간, 체크한 행과 전체 행과 다음 행, 레인을 적습니다.
+어두운 truecolor 터미널이 64칸 이상이면 카드에 테두리가 생깁니다. 위쪽 테두리 왼쪽에는 워크플로 이름, 오른쪽에는 상태(`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`)가 있습니다. 그 아래로 단계가 이어지고 지금 단계는 알약으로 보이며, 다음 줄에 계획이나 목표의 게이지와 다음 행, 방금 끝난 도구가 나옵니다. 아직 돌고 있는 셸 명령은 시간과 함께 따로 한 줄을 받고(안에 든 비밀 값은 가립니다), 실행이 내 답을 기다리면 `‖ waiting on you`가 뜹니다. 스레드와 자식 에이전트는 한 줄씩 게이지나 시간을 달고, 그 밑에 쓰기로 한 스킬이 있습니다. 아래쪽 테두리에는 1퍼센트마다 움직이는 게이지로 컨텍스트가 찬 정도, git 브랜치, 계획 파일, 실행 시간이 적힙니다. 기록이 없는 항목은 나오지 않습니다. 다른 터미널에서는 글로만 된 카드가 나옵니다. 워크플로와 실행 시간, 체크한 행과 전체 행과 다음 행, 레인을 적습니다.
 
 쉴 때 카드는 활성 경로가 없다고 알립니다.
 
@@ -400,9 +400,9 @@ npx @litfamily/litmuse extensions prune-backups --older-than 30 --yes
 
 두 줄짜리 계획을 `yes`로 승인하고 점심을 먹으러 갔다고 해 봅시다. 실행은 1번 줄을 만들고, 2번 줄에서 `git push origin feat/qa`를 하려 합니다. 이때 멈춰서 묻지 않습니다. 훅이 그 push를 폴더와 함께 보관해 두고, 모델은 남은 일을 이어 갑니다. 돌아와 보면 실행은 둘 중 하나로 끝나 있습니다.
 
-모든 줄에 체크가 되어 있고 계획의 `## Done when` 검사가 0으로 끝나면, 실행은 `plans/p.md is complete: every row is ticked and \`npm test\` passed.` 같은 한 줄로 스스로 닫힙니다. 따로 입력할 것은 없습니다.
+모든 줄에 체크가 되어 있고 계획의 `## Done when` 검사가 0으로 끝나면, 실행은 `plans/p.md is complete: every row is ticked and \`npm test\` passed.` 같은 한 문장으로 스스로 닫힙니다. 따로 입력할 것은 없습니다. 미뤄 둔 단계는 그 문장 끝에 이름이 붙고, 셋보다 많으면 개수만 적힙니다.
 
-사람이 필요한 일이 남았으면 마지막 답이 `WAITING-ON-USER:`로 시작하는 받은편지함 하나입니다. 보관된 단계를 폴더와 함께 줄임 없이 보여 주고, 기다리는 줄과 할 수 없는 줄도 적습니다. 답은 프롬프트 하나로 합니다.
+사람이 필요한 일이 남았으면 마지막 답이 `WAITING-ON-USER:`로 시작하는 받은편지함 하나입니다. 최근에 보관된 단계를 바깥 단계부터 번호를 붙여 줄임 없이 보여 주고, 폴더는 프로젝트 루트와 다를 때만 적습니다. 이어서 기다리는 줄과 할 수 없는 줄, 그리고 한 줄에 하나씩 답을 적습니다. 도중의 거절은 모두 `Not a crash: LitMuse's start-work guard stopped this call on purpose.`로 시작합니다. 답은 프롬프트 하나로 합니다.
 
 - `lit approve`(`lit 승인`)는 보여 준 로컬 단계를 실행합니다. 읽기 전용 Scope root 안에 폴더를 만드는 일 같은 것입니다. 보여 준 폴더 쓰기 권한도 줍니다.
 - `lit approve x`를 정확히 그대로 치면 보여 준 바깥 단계(push, tag, publish, 삭제, 설치)까지 실행합니다.
@@ -410,7 +410,7 @@ npx @litfamily/litmuse extensions prune-backups --older-than 30 --yes
 
 모든 단계는 실행 직전에 다시 검사하고, 100초를 넘긴 단계는 멈춘 뒤 보관 상태로 남깁니다. 비밀 파일이나 실제 홈 폴더는 보관하지 않고 바로 거절합니다. 실행 중에 가드가 그냥 통과시키는 것은 읽기 명령, 계획의 검사, 저장소 자체의 테스트와 검사 명령, 프로젝트 안의 스크립트뿐이고, 나머지는 받은편지함에서 기다립니다. 프로젝트 안의 스크립트는 작성자가 쓴 일을 여전히 무엇이든 할 수 있으니, 계획이 부르는 스크립트는 믿을 만한 것이어야 합니다. Muse는 훅 글을 사용자에게 보여 주지 않습니다. 그래서 완료 줄과 받은편지함은 모델의 답으로만 전달되고, 훅은 모델에게 그 글을 그대로 옮기라고 말합니다.
 
-계획에 넣을 수 있는 줄이 세 가지 더 있습니다. `Run charter: commit on feat/qa in .`는 그 브랜치에 평범한 커밋을 허락합니다. amend, `--no-verify`, `git add -A`, push, tag는 들어가지 않습니다. `goal: native`는 Muse 자체 목표도 거는데, 이 목표는 `WAITING-ON-USER:` 답이 나오거나 30턴이 지나면 늘 스스로 끝납니다. 모델이 할 수 없는 줄 밑에는 `IMPOSSIBLE: <이유>`가 붙고, 실행은 다음으로 넘어갑니다.
+계획에 넣을 수 있는 줄이 세 가지 더 있습니다. `Run charter: commit on feat/qa in .`는 그 브랜치에 평범한 커밋을 허락합니다. 쓰기 가능한 `Scope roots:` 줄이 덮는 곳이면 프로젝트 밖 저장소도 됩니다. amend, `--no-verify`, `git add -A`, push, tag는 들어가지 않습니다. `goal: native`는 Muse 자체 목표도 거는데, 이 목표는 `WAITING-ON-USER:` 답이 나오거나 30턴이 지나면 늘 스스로 끝납니다. 모델이 할 수 없는 줄 밑에는 `IMPOSSIBLE: <이유>`가 붙고, 실행은 다음으로 넘어갑니다.
 
 ### `lit` 없이 받는 제안
 
@@ -435,6 +435,8 @@ npx @litfamily/litmuse extensions prune-backups --older-than 30 --yes
 ## 업데이트와 제거
 
 업데이트하려면 설치 명령을 다시 실행하세요. 고른 끝 모양은 유지됩니다. 전부 지우려면 `uninstall`을 실행하고(미리 보려면 `--dry-run`), 규칙 파일의 블록도 함께 빠집니다. `--round`로 추가한 아이콘 글꼴도 그대로라면 지워지며, 그러면 다른 제품의 끝이 네모로 보일 수 있습니다. 프로젝트 안의 계획과 `.litmuse/` 폴더는 그대로 남습니다.
+
+`update`는 먼저 npm 레지스트리를 확인합니다. 더 새 LitMuse가 나와 있으면 그 버전을 알려 주고 `npx @litfamily/litmuse@latest update`를 출력한 뒤 멈춥니다. 업데이트는 그 새 사본이 맡습니다. `--offline`은 확인을 건너뛰고 그렇게 했다고 말합니다.
 
 | 작업 | 명령 |
 | --- | --- |

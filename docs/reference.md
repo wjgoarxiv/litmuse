@@ -36,6 +36,9 @@ running child agents, plus each session's liveness (PostToolUse says alive, Stop
 - **Finished work.** It keeps a finished start-work as done for a minute.
 - **herdr panes.** It names a herdr pane session `<skill> · <pane>`.
 - **Updates.** It says `restart to <version>` when a newer LitMuse was installed after the session started.
+  `litmuse update` asks the npm registry first; when a newer release exists it names it, prints
+  `npx @litfamily/litmuse@latest update` and exits 1, and `--offline` skips the check and says so. `doctor`'s version
+  warning names the same line.
 
 ### The sunset and `--watch`
 
@@ -53,8 +56,10 @@ Where each part comes from:
 | task and criterion gauges | the plan's ticked rows, `.litmuse/goals/` |
 | lanes and their clocks | SubagentStart and SubagentStop, in the stage record |
 | skill chips | the route and the skill plan of the prompt that started it, in the stage record |
-| last tool | the session's ledger, written after each call, for 15 minutes; a call still running is not recorded |
-| `ctx ~12%` | Muse's estimate of its last prompt, in its session log, over the model catalog's window when every listed model has the same one; tokens alone otherwise |
+| last tool | the session's ledger, written after each call, for 15 minutes |
+| running task | PreToolUse records a shell call after the guard lets it through, PostToolUse and PostToolUseFailure close it; stale after a while. URL credentials, the values of secret-named flags and headers and `NAME=value` assignments are masked, then the text is clipped to 200 characters |
+| `‖ waiting on you` | the start-work inbox or a `WAITING-ON-USER:` hold, cleared by your next prompt |
+| `ctx ~12%` | the gauge moves at every percent (the cell being filled fades in; round ends draw eighth blocks); Muse's estimate of its last prompt, in its session log, over the model catalog's window when every listed model has the same one; tokens alone otherwise |
 | branch | `.git/HEAD` |
 
 Muse keeps its 5-hour and weekly limits in no file, so the card does not show them.
@@ -115,11 +120,15 @@ so an edit after the start grants nothing.
   in that repo, with the branch read from `.git/HEAD` (or a worktree's `gitdir:`) at call time.
 - **Stop decision.** Each stop reads the plan once. `done`: every row is ticked, the `## Done when` check (allowlisted,
   no shell, 90 s cap; a timeout is kept for the turn) exits 0, no lane runs and nothing outward is parked; the run
-  closes with one line that also names the steps it set aside. `continue`: it names the next open row. `wrap-up`: at
+  closes with one sentence that also names up to three steps it set aside, or counts them and points to the session's
+  ledger when there are more. `continue`: it names the next open row. `wrap-up`: at
   most two nudges for one unchanged plan state, then one inbox, then silence until something changes. `impossible`:
   every open row carries `IMPOSSIBLE:` and nothing is parked.
-- **The inbox** starts with `WAITING-ON-USER:` and shows up to 8 parked steps whole in code spans, the rest counted, the
-  waiting and impossible rows, lanes running 30+ minutes, and the answers. Drawing it records a snapshot; `lit approve`
+- **The inbox** starts with `WAITING-ON-USER:` and shows, per tier (X first), the newest 8 parked steps whole and
+  numbered, with a folder only when it differs from the project root; the rest are counted per tier, held steps are
+  counted on one line by reason, then come the waiting and impossible rows, lanes running 30+ minutes, and the answers
+  one per line under `Answer with one of:`. Every start-work park and refusal opens with `Not a crash: LitMuse's
+  start-work guard stopped this call on purpose.` Drawing it records a snapshot; `lit approve`
   runs only the shown B steps and grants the shown paths, `lit approve x` (the exact whole prompt) also runs the shown X
   steps. Each replay is re-checked first, runs through `/bin/sh -c` in its folder as its own process group, which is killed whole (background children
   too) when it ends or at 100 s; a timed-out step stays parked
@@ -140,7 +149,10 @@ held-out half of `test/fixtures/routing-eval`. `npm run eval:routing` scores onl
 ## The goal set at plan approval
 
 Muse keeps one goal per session. The model sets it with `create_goal` and closes it with `update_goal`, and you can end
-it yourself with `/goal clear`. LitMuse only asks for one when a plan opts in with a `goal: native` line.
+it yourself with `/goal clear`. A plan with a `goal: native` line asks for one outright. A plan with a `## Done when`
+check and no such line asks `Approve plan and start work? (yes / yes goal / no)` with `Goal on yes goal: /goal
+<objective>` under it: `yes` starts the work only, and `yes goal` also arms that goal (the run record keeps it as
+armed by consent). `yes goal` on a question that offered no goal does what `yes` does.
 
 A plan written by lit-plan carries a `## Done when` block with one test command (`- check: \`npm test\``). When the plan
 is saved, lit-plan runs `goal-propose.mjs`, which, for a `goal: native` plan, turns that block into a single objective such as
@@ -182,9 +194,19 @@ frontmatter and never set one.
 
 A `+` word after `lit` (`lit +viz plot the results`, `lit plan +research +ast`) puts a companion skill beside the route.
 LitMuse also adds one when the task text clearly asks for it (a chart, a diagram, a source survey, a code-shape search),
-reading past code fences, code spans and quotes. A plan holds at most three skills, the route first; the activation
-context lists them with why each is there, and a companion that became a LitFamily extension comes with its install
-line once.
+reading past code fences, code spans and quotes. A plain `lit <task>` runs lit-loop, and every skill the task fits
+joins its plan, up to eight companions after the route (the block stays under 3000 bytes); the activation context lists
+them with why each is there, and a companion that became a LitFamily extension comes with its install line once. Each
+planned skill is required: the Stop hook holds the turn once until it was loaded with `read_skill` or named on a
+`SKIP <skill>: <reason>` line.
+
+`review-plan plans/<slug>.md`, `lit review plan` and `/review-plan` open review-work with the plan review forced and
+read-only. Plan review includes the orchestration audit: the plan says `Orchestration: single lane`, or carries the
+dependency matrix and an `## Orchestration` section with Executors, Isolation, Concurrency, Hand-back, Watchdog,
+Courier rows and Guard notes, which `check-plan.mjs --check` checks.
+
+Text Muse relays from an agent, a notification or another session (system-reminder, task-notification, teammate and
+cross-session blocks) is stripped before any route, answer word or suggestion is read.
 
 ## A short block in Muse's own rules file
 

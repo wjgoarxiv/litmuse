@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).
+- A plan with a `## Done when` check and no `goal: native` line now asks `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work as before; `yes goal` also sets Muse's goal for that check.
+- A start-work run is found from a sub folder or a nested checkout of its project, so the guard, the inbox and the closing line follow it there. A linked worktree is still a project of its own.
+- A run charter can name a repository outside the project when a writable `Scope roots:` line covers it: `git -C <repo> add <files>` and `git -C <repo> commit` on the chartered branch then run. A `-F` message file must sit in that repository, the project or the temp folder.
+- During a run, plain reads run: a `gh api` GET, `gh pr list`, `gh pr view`, `gh run view`, `ps`, `muse plugins validate` and `git -C <dir>` reads in a granted folder. A git read outside every grant is refused with a hint to add a `Scope roots:` line. `npm run scan:*` runs as a check, and `npm run sync:*` parks as a local step.
+- A held step keeps a run open only when one of its commands goes outward (a push, a publish, a network tool), so a held search for the word `check:version` lets the run close.
+- The parked list keeps held steps apart from the steps an answer can run and drops a step once the same command ran in an allowed form. The inbox numbers the newest eight steps of each tier, outward ones first.
+- Every start-work refusal opens with "Not a crash: LitMuse's start-work guard stopped this call on purpose." The inbox shows a folder only when it differs from the project root, counts held steps on one line and puts each answer on its own line. The closing line is one sentence; more than three set-aside steps are counted and left in the session's ledger.
+- Text Muse relays from an agent, a notification or another session is read as data. Only the words you typed pick a route, answer an approval or draw a suggestion.
+- A suggestion for a skill that moved to the extension shelf names the read_skill id of your installed copy when you have one.
+- A plain `lit <task>` runs lit-loop with every skill that fits the task in its skill plan (up to eight companions). The Stop hook holds the turn once until each planned skill was loaded or named on a `SKIP <skill>: <reason>` line.
+- The context gauge on the card moves at every percent: the cell being filled fades in, and round ends draw eighth blocks.
+- The card shows a running shell command with its clock, and `waiting on you` when a run waits on your answer. Secrets in the command (URL credentials, the values of token, key and password flags, `NAME=value` assignments) are masked before it is stored.
+- `/lit` prints the LIT banner only when the hook routed the prompt. Without the hooks it says they still wait for approval, names `npx @litfamily/litmuse doctor` and runs the skill anyway.
+- `litmuse update` asks the registry first. When a newer LitMuse exists it names that version, prints `npx @litfamily/litmuse@latest update` and exits 1. `--offline` skips the check and says so, and `doctor` names the same line.
+- Plans say who runs each row: `Orchestration: single lane`, or a dependency matrix and an `## Orchestration` section with seven parts (Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard notes), which `check-plan.mjs --check` checks. Plan review audits it, and `review-plan plans/<slug>.md` (or `lit review plan`, `/review-plan`) opens the read-only plan review.
+
 ## 0.1.23 — 2026-11-27
 
 - start-work can now finish a long run with nobody at the keyboard. A step the run guard will not let through (a push, a delete, an install, a file made in a folder the plan grants only for reading) is parked with its command and folder, and the run goes on with the next row. When every row is ticked and the plan's `## Done when` check exits 0, the run closes itself with one line. Otherwise it ends with one inbox that starts with `WAITING-ON-USER:` and lists the parked steps, the waiting rows and the answers: `lit approve` runs the shown local steps, `lit approve x` (typed exactly) also runs pushes, tags, publishes and other outward steps, `lit deny` drops them, `lit skip-row [N]` skips a row, `lit pause` / `lit resume` stop and restart the driving, and `lit cancel` ends the run (a damaged state file too, which still refuses protected reads until then). A row the model cannot do carries `IMPOSSIBLE: <reason>`. Secrets and the real host home are still refused and never parked; a reader's glob in the workspace (`cat .env*`) is expanded and every match checked, and git index paths (`git show :.env`) count as paths.
