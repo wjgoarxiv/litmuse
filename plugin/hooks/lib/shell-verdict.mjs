@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { homedir, userInfo } from 'node:os';
+import { homedir, tmpdir, userInfo } from 'node:os';
 
 // The start-work run guard reads one shell command and says what happens to it while a run is active:
 //   allow   ordinary local work in the workspace or in a plan `Scope roots:` folder granted `write`
@@ -899,13 +899,24 @@ function runner(st, ctx, verb, args) {
 
 // --- git -----------------------------------------------------------------------------------------------------
 
+// The charter repository holding `real`, when the run may work there: a repository inside the workspace, or one
+// outside it that a `Scope roots:` line also grants for writing. Such a repository is a place `git add` and
+// `git commit` may work in, reached by `git -C` or a `cd`.
+function charteredRepo(st, ctx, real) {
+  return (ctx.charter ?? []).find((c) => {
+    const repo = realOr(c.repo);
+    return within(repo, real) && (within(st.root, repo) || (ctx.roots ?? []).some((r) => r.write && within(r.path, repo)));
+  }) ?? null;
+}
+
 function gitSegment(st, ctx, args) {
   let i = 0;
   let here = st.here;
   while (i < args.length && args[i].startsWith('-')) {
     if (args[i] === '-C' && args[i + 1]) {
       here = resolve(here, args[i + 1]);
-      if (!within(st.root, locate(here).real)) return { level: 'X', reason: '`git -C` names a folder outside the workspace' };
+      const real = locate(here).real;
+      if (!within(st.root, real) && !charteredRepo(st, ctx, real)) return { level: 'X', reason: '`git -C` names a folder outside the workspace' };
       i += 2;
       continue;
     }
@@ -913,7 +924,6 @@ function gitSegment(st, ctx, args) {
   }
   const sub = args[i];
   const rest = args.slice(i + 1);
-  const viaC = i > 0;
   if (!sub) return { level: 'allow' };
   if (GIT_LOCAL.has(sub)) return { level: 'allow' };
   if (sub === 'branch' && rest.every((a) => /^(?:--show-current|--list|-a|-v|-vv|--all|-r)$/.test(a))) return { level: 'allow' };
@@ -924,7 +934,7 @@ function gitSegment(st, ctx, args) {
     const added = gitAdd({ ...st, here }, ctx, rest);
     return added.level === 'allow' && !ctx.charter?.length ? { level: 'B', reason: '`git add` stages files for a commit the plan has no `Run charter:` for', bVerb: true } : added;
   }
-  if (sub === 'commit') return viaC ? { level: 'X', reason: '`git -C` commit is outside the charter' } : commitVerdict({ ...st, here }, ctx, rest);
+  if (sub === 'commit') return commitVerdict({ ...st, here }, ctx, rest);
   return { level: 'X', reason: `\`git ${sub}\` may rewrite history, reach a remote, or is not a subcommand the guard knows` };
 }
 
@@ -937,7 +947,7 @@ function gitAdd(st, ctx, rest) {
     if (p === '.' || p === ':/' || p.startsWith(':')) return { level: 'X', reason: '`git add .` stages everything', bVerb: true };
     const f = pathFacts(st, ctx, p);
     if (f.git) return { level: 'refuse', reason: '.git internals' };
-    if (f.zone !== 'workspace') return { level: 'X', reason: `\`git add\` outside the workspace (${f.abs})`, bVerb: true };
+    if (f.zone !== 'workspace' && !(f.writable && charteredRepo(st, ctx, f.real))) return { level: 'X', reason: `\`git add\` outside the workspace (${f.abs})`, bVerb: true };
   }
   return { level: 'allow', bVerb: true };
 }
@@ -966,6 +976,18 @@ export function headBranch(repo) {
   }
 }
 
+// A `-F` message file is read by git, so it must lie in the commit's repository, the workspace or the temp folder;
+// a secret is refused, and any other file parks the commit with the resolved path named. Null when it may be read.
+function messageFile(st, repo, text) {
+  const abs = resolve(st.here, text);
+  const prot = protectedReason(abs, st.env, false, st.root);
+  if (prot) return { level: 'refuse', reason: prot };
+  const real = locate(abs).real;
+  const places = [repo && realOr(repo), st.root, realOr(tmpdir()), realOr('/tmp')].filter(Boolean);
+  if (places.some((p) => within(p, real))) return null;
+  return { level: 'X', reason: `the commit message file ${real} lies outside the repository, the workspace and the temp folder` };
+}
+
 const COMMIT_SWITCH = /^(?:-[aq]+|--all|--quiet)$/;
 const COMMIT_MESSAGE = /^-[aq]*([mF])$/;
 
@@ -973,14 +995,21 @@ const COMMIT_MESSAGE = /^-[aq]*([mF])$/;
 // in that repo, with a plain message. Amend, no-verify, other flags, other branches and other repos are parked.
 function commitVerdict(st, ctx, rest) {
   if (!ctx.charter?.length) return { level: 'X', reason: 'a commit needs a `Run charter:` line in the plan' };
+  const repo = gitRoot(st.here);
   for (let i = 0; i < rest.length; i += 1) {
     const a = rest[i];
     if (COMMIT_SWITCH.test(a)) continue;
     const m = COMMIT_MESSAGE.exec(a);
-    if (m && rest[i + 1] !== undefined) { i += 1; continue; }
+    if (m && rest[i + 1] !== undefined) {
+      if (m[1] === 'F') {
+        const file = messageFile(st, repo, rest[i + 1]);
+        if (file) return file;
+      }
+      i += 1;
+      continue;
+    }
     return { level: 'X', reason: `\`git commit ${a}\` is outside the charter (plain -m, -F, -a, -q only)` };
   }
-  const repo = gitRoot(st.here);
   const branch = repo && headBranch(repo);
   const hit = ctx.charter.find((c) => repo && realOr(c.repo) === realOr(repo) && c.branch === branch);
   if (!hit) return { level: 'X', reason: `the charter grants commits on ${ctx.charter.map((c) => `${c.branch} in ${c.repo}`).join(', ')}; this is ${branch ?? 'no branch'} in ${repo ?? 'no repo'}` };

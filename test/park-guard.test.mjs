@@ -170,6 +170,47 @@ test('C-1 what runs unparked: readers, the Done-when check, the repo\'s own test
   assert.equal(verdict({ ...ctx, charter: [{ branch: 'main', repo: ctx.root }] }, 'git add src/a.mjs'), 'allow', 'git add under a charter');
 });
 
+// B4: `Run charter: commit on b in /abs/repo` with that repo under a writable `Scope roots:` line.
+function chartered(branch = 'b', { writable = true } = {}) {
+  const { ctx } = project();
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-sec-repo-')));
+  mkdirSync(join(repo, '.git'));
+  writeFileSync(join(repo, '.git', 'HEAD'), `ref: refs/heads/${branch}\n`);
+  writeFileSync(join(repo, 'a.txt'), 'x');
+  writeFileSync(join(repo, 'msg.txt'), 'subject');
+  writeFileSync(join(repo, '.env'), 'TOKEN=x');
+  return { repo, ctx: { ...ctx, roots: [...ctx.roots, { path: repo, write: writable }], charter: [{ branch: 'b', repo }] } };
+}
+
+test('B4 a charter commits in a repository outside the project, by git -C or after cd', () => {
+  const { repo, ctx } = chartered();
+  const tmpMsg = join(realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-sec-msg-'))), 'msg.txt');
+  writeFileSync(tmpMsg, 'subject');
+  expectAll(ctx, [`git -C ${repo} add a.txt`, `cd ${repo} && git add a.txt`, `git -C ${repo} commit -m x`, `cd ${repo} && git commit -m x`,
+    `git -C ${repo} add a.txt && git -C ${repo} commit -m x`, `git -C ${repo} commit -F ${repo}/msg.txt`, `git -C ${repo} commit -F msg.txt`,
+    `git -C ${repo} commit -F ${tmpMsg}`], 'allow');
+});
+
+test('B4 outside the charter\'s terms the outside repo still parks: other branch, -A, ., --amend, --no-verify', () => {
+  const { repo, ctx } = chartered('c');
+  expectAll(ctx, [`git -C ${repo} commit -m x`, `cd ${repo} && git commit -m x`], 'X');
+  const { repo: r, ctx: bCtx } = chartered();
+  expectAll(bCtx, [`git -C ${r} add -A`, `git -C ${r} add .`, `git -C ${r} commit --amend -m x`, `git -C ${r} commit --no-verify -m x`,
+    `cd ${r} && git add -A`], 'X');
+  const readOnly = chartered('b', { writable: false });
+  expectAll(readOnly.ctx, [`git -C ${readOnly.repo} add a.txt`, `git -C ${readOnly.repo} commit -m x`], 'X');
+});
+
+test('B4 a -F message file must lie in the repo, the project or the temp folder; a secret is refused; anything else parks and is named', () => {
+  const { repo, ctx } = chartered();
+  assert.equal(verdict(ctx, `git -C ${repo} commit -F ${repo}/.env`), 'refuse');
+  const elsewhere = '/opt/litmuse-b4/message.txt';
+  const v = classifyCommand(`git -C ${repo} commit -F ${elsewhere}`, ctx);
+  assert.equal(v.action, 'park');
+  assert.equal(v.tier, 'X');
+  assert.ok(String(v.reason).includes(elsewhere), v.reason);
+});
+
 test('C-1 default deny: unknown verbs and writing forms park, never run by default', () => {
   const { ctx } = project();
   expectAll(ctx, ['dd if=src/a.mjs of=copy.bin', 'tar -C out -xf x.tar', 'ln -s src/a.mjs link', 'chmod +x ok.mjs', 'truncate -s 0 src/a.mjs',
