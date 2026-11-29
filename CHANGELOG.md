@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.24 — 2026-11-30
 
 - Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).
 - A plan with a `## Done when` check and no `goal: native` line now asks `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work as before; `yes goal` also sets Muse's goal for that check.
