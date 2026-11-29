@@ -37,7 +37,8 @@ running child agents, plus each session's liveness (PostToolUse says alive, Stop
 - **herdr panes.** It names a herdr pane session `<skill> · <pane>`.
 - **Updates.** It says `restart to <version>` when a newer LitMuse was installed after the session started.
   `litmuse update` asks the npm registry first; when a newer release exists it names it, prints
-  `npx @litfamily/litmuse@latest update` and exits 1, and `--offline` skips the check and says so. `doctor`'s version
+  `npx @litfamily/litmuse@latest update` and exits 1, and `--offline` skips the check and says so. Only a plain version
+  (`1.2.3`, `1.2.3-beta.1`) counts as an answer; anything else is neither printed nor cached. `doctor`'s version
   warning names the same line.
 
 ### The sunset and `--watch`
@@ -57,7 +58,7 @@ Where each part comes from:
 | lanes and their clocks | SubagentStart and SubagentStop, in the stage record |
 | skill chips | the route and the skill plan of the prompt that started it, in the stage record |
 | last tool | the session's ledger, written after each call, for 15 minutes |
-| running task | PreToolUse records a shell call after the guard lets it through, PostToolUse and PostToolUseFailure close it; stale after a while. URL credentials, the values of secret-named flags and headers and `NAME=value` assignments are masked, then the text is clipped to 200 characters |
+| running task | PreToolUse records a shell call after the guard lets it through, PostToolUse and PostToolUseFailure close it; stale after a while; kept for the project root, also from a sub folder. Control characters become spaces; URL credentials, `-u user:password`, secret query parameters, the values of secret-named flags and headers (attached too, or read from a redirect), mysql `-p<value>`, `NAME=value` assignments and token-shaped words are masked, then the text is clipped to 200 characters |
 | `‖ waiting on you` | the start-work inbox or a `WAITING-ON-USER:` hold, cleared by your next prompt |
 | `ctx ~12%` | the gauge moves at every percent (the cell being filled fades in; round ends draw eighth blocks); Muse's estimate of its last prompt, in its session log, over the model catalog's window when every listed model has the same one; tokens alone otherwise |
 | branch | `.git/HEAD` |
@@ -85,7 +86,11 @@ so an edit after the start grants nothing.
 - **Parked steps.** PreToolUse sorts each shell step, and the default is to park. Only these run: readers in their
   read-only forms, the plan's own Done-when check, the repo's own test and check commands (`npm test`, `npm run
   test|check|lint|build|typecheck`, `node --test`, `pytest`, `cargo test`, `go test`, `make test`), script runners
-  (`node`, `python3`, `sh`) on files inside the project, and `git add` plus `git commit` under a run charter. A
+  (`node`, `python3`, `sh`) on files inside the project, and `git add` plus `git commit` under a run charter. Plain
+  reads run too: a `gh api` GET, `gh pr list`, `gh pr view` and `gh run view` on github.com (`--hostname`, a
+  `HOST/OWNER/REPO` repo or a URL on another host parks as X), `ps` without `e`/`E`, `muse plugins validate <dir>`, and
+  `git -C <dir>` reads in a granted folder; a read outside the project and every Scope root is refused with a hint to
+  add a `Scope roots:` line. `npm run scan:*` runs as a check and `npm run sync:*` parks as B. A
   verb the guard does not know (`dd`, `tar`, `ln`, `chmod`, `truncate`, `install`, `patch`, `go run`, `cargo run`,
   `uv run`, `awk`) parks as X, and so does a shell redirect into the workspace; files are written with the file tools,
   which the guard checks path by path. A step the guard will not let through is parked with its exact text, folder,
@@ -117,9 +122,14 @@ so an edit after the start grants nothing.
   loses its parked steps, snapshot, paths and grants, and the next approval word runs nothing and says so. The inbox
   names its list and a 12-character digest of the shown steps; replay refuses a list that no longer hashes to it.
 - **Run charter.** `Run charter: commit on feat/qa in .` allows plain `git add <files>` and `git commit` on that branch
-  in that repo, with the branch read from `.git/HEAD` (or a worktree's `gitdir:`) at call time.
+  in that repo, with the branch read from `.git/HEAD` (or a worktree's `gitdir:`) at call time. A repo outside the
+  project counts only under a writable Scope root, whether the command reaches it with `git -C` or `cd`; a `-F`
+  message file must sit in that repo, the project or the temp folder.
 - **Stop decision.** Each stop reads the plan once. `done`: every row is ticked, the `## Done when` check (allowlisted,
-  no shell, 90 s cap; a timeout is kept for the turn) exits 0, no lane runs and nothing outward is parked; the run
+  no shell, 90 s cap; a timeout is kept for the turn) exits 0, no lane runs and nothing outward is parked (an X step,
+  or a held step whose verbs go outward: push, publish, tag, a network tool, an outside delete, and any verb behind a
+  wrapper or shell keyword such as `nohup`, `timeout` or `if`, inside `( )` or `{ }`, typed into a running shell, or
+  `find -delete`/`-exec`; a held step from another tool, such as cron or an MCP server, does not count); the run
   closes with one sentence that also names up to three steps it set aside, or counts them and points to the session's
   ledger when there are more. `continue`: it names the next open row. `wrap-up`: at
   most two nudges for one unchanged plan state, then one inbox, then silence until something changes. `impossible`:
@@ -208,7 +218,9 @@ dependency matrix and an `## Orchestration` section with Executors, Isolation, C
 Courier rows and Guard notes, which `check-plan.mjs --check` checks.
 
 Text Muse relays from an agent, a notification or another session (system-reminder, task-notification, teammate and
-cross-session blocks) is stripped before any route, answer word or suggestion is read.
+cross-session blocks) is stripped before any route, answer word or suggestion is read. Tags match in the lower case
+Muse writes; a host block is stripped with its closing tag, and only an agent or session block that never closes runs
+to the end of the prompt, so a tag in the user's own words (`<Notification />`) stays.
 
 ## A short block in Muse's own rules file
 

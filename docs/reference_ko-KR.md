@@ -37,7 +37,7 @@ Muse의 `/hud`는 고정 항목만 보여 주므로, 훅이 따로 실시간 기
 - **herdr 창.** herdr 창 세션은 `<skill> · <pane>`으로 표시합니다.
 - **업데이트.** 세션 시작 뒤 더 새 LitMuse가 설치되면 `restart to <버전>`을 띄웁니다.
   `litmuse update`는 먼저 npm 레지스트리를 확인합니다. 더 새 판이 있으면 그 버전과 `npx @litfamily/litmuse@latest update`를
-  출력하고 종료 코드 1로 끝납니다. `--offline`은 확인을 건너뛰고 그렇게 했다고 말합니다. `doctor`의 버전 경고도 같은 줄을 적습니다.
+  출력하고 종료 코드 1로 끝납니다. `--offline`은 확인을 건너뛰고 그렇게 했다고 말합니다. `doctor`의 버전 경고도 같은 줄을 적습니다. 평범한 버전(`1.2.3`, `1.2.3-beta.1`)만 답으로 치고, 그 밖의 값은 출력하지도 저장하지도 않습니다.
 
 ### 노을과 `--watch`
 
@@ -55,7 +55,7 @@ Muse의 `/hud`는 고정 항목만 보여 주므로, 훅이 따로 실시간 기
 | 레인과 시간 | SubagentStart와 SubagentStop이 남긴 단계 기록 |
 | 스킬 칩 | 경로, 그리고 시작한 프롬프트의 스킬 계획(단계 기록) |
 | 마지막 도구 | 호출이 끝날 때마다 쓰는 세션 장부, 15분 동안 |
-| 도는 작업 | 가드가 통과시킨 셸 호출을 PreToolUse가 적고, PostToolUse와 PostToolUseFailure가 닫습니다. 오래되면 빠집니다. URL 안의 자격 증명, 비밀 이름이 붙은 플래그와 헤더의 값, `NAME=value` 대입은 가린 뒤 200자로 자릅니다 |
+| 도는 작업 | 가드가 통과시킨 셸 호출을 PreToolUse가 적고, PostToolUse와 PostToolUseFailure가 닫습니다. 오래되면 빠집니다. 하위 폴더에서 불러도 프로젝트 루트의 기록에 남습니다. 제어 문자는 빈칸으로 바꾸고, URL 안의 자격 증명, `-u user:password`, 비밀 이름의 쿼리 매개변수, 비밀 이름이 붙은 플래그와 헤더의 값(붙여 쓴 것과 리다이렉트로 읽는 것도), mysql `-p<값>`, `NAME=value` 대입, 토큰 꼴의 낱말은 가린 뒤 200자로 자릅니다 |
 | `‖ waiting on you` | start-work 받은편지함이나 `WAITING-ON-USER:` 대기. 다음 프롬프트에서 지워집니다 |
 | `ctx ~12%` | 게이지는 1퍼센트마다 움직입니다(채워지는 칸이 서서히 밝아지고, 둥근 끝은 8분의 1 블록으로 그립니다). Muse 세션 로그에 적힌 마지막 프롬프트 추정치. 모델 목록의 창 크기가 모두 같을 때만 비율로, 아니면 토큰 수로 적습니다 |
 | 브랜치 | `.git/HEAD` |
@@ -81,7 +81,11 @@ Muse는 5시간, 주간 한도를 파일로 남기지 않으므로 카드에는 
 - **보관되는 단계.** PreToolUse가 셸 단계를 하나씩 분류하고, 기본값은 보관입니다. 바로 실행되는 것은 읽기 전용 형태의
   읽기 명령, 계획의 Done-when 검사, 저장소 자체의 테스트와 검사 명령(`npm test`, `npm run test|check|lint|build|typecheck`,
   `node --test`, `pytest`, `cargo test`, `go test`, `make test`), 프로젝트 안 파일에 대한 스크립트 실행기(`node`, `python3`,
-  `sh`), run charter 아래의 `git add`와 `git commit`뿐입니다. 가드가 모르는 동사(`dd`, `tar`, `ln`, `chmod`, `truncate`,
+  `sh`), run charter 아래의 `git add`와 `git commit`입니다. 평범한 읽기도 실행됩니다. github.com에 대한 `gh api` GET,
+  `gh pr list`, `gh pr view`, `gh run view`(`--hostname`, `HOST/OWNER/REPO` 꼴의 저장소, 다른 호스트의 URL은 X로 보관),
+  `e`/`E` 없는 `ps`, `muse plugins validate <폴더>`, 허락된 폴더 안의 `git -C <폴더>` 읽기입니다. 프로젝트와 모든 Scope root
+  밖을 읽는 명령은 `Scope roots:` 줄을 더하라는 안내와 함께 거절합니다. `npm run scan:*`은 검사로 돌고
+  `npm run sync:*`은 B로 보관됩니다. 가드가 모르는 동사(`dd`, `tar`, `ln`, `chmod`, `truncate`,
   `install`, `patch`, `go run`, `cargo run`, `uv run`, `awk`)는 X로 보관되고, 작업 공간 안으로 향한 셸 리다이렉트도
   마찬가지입니다. 파일은 가드가 경로마다 검사하는 파일 도구로 씁니다. 가드가 통과시키지 않는 단계는 정확한 글, 폴더, 줄, 등급과 함께 보관되고, 모델은 다음으로 넘어가라는 말을 듣습니다.
   B 등급은 작업 공간이나 `(read)` Scope root 안의 새 경로에 하는 `touch`, `mkdir`, `cp`, `mv`입니다. X 등급은 push, tag, publish,
@@ -110,9 +114,14 @@ Muse는 5시간, 주간 한도를 파일로 남기지 않으므로 카드에는 
   다음 승인 단어는 아무것도 실행하지 않은 채 그 사실을 알립니다. 수신함은 목록 이름과 보여 준 단계의 12자 digest를
   함께 보여 주고, 재실행은 그 digest와 맞지 않는 목록을 거절합니다.
 - **Run charter.** `Run charter: commit on feat/qa in .`는 그 저장소의 그 브랜치에서 평범한 `git add <파일>`과
-  `git commit`을 허락합니다. 브랜치는 호출할 때 `.git/HEAD`(워크트리면 `gitdir:`)에서 읽습니다.
+  `git commit`을 허락합니다. 브랜치는 호출할 때 `.git/HEAD`(워크트리면 `gitdir:`)에서 읽습니다. 프로젝트 밖 저장소는
+  `git -C`로 가든 `cd`로 가든 쓰기 가능한 Scope root 아래에 있을 때만 해당합니다. `-F` 메시지 파일은 그 저장소, 프로젝트,
+  임시 폴더 안에 있어야 합니다.
 - **멈출 때의 판단.** `done`: 모든 줄에 체크가 있고 `## Done when` 검사(허용 목록, 셸 없음, 90초 한도, 시간 초과는 그 턴
-  동안 기억)가 0으로 끝나고, 도는 레인이 없고 바깥 단계가 보관되지 않았을 때입니다. 실행은 한 문장으로 닫히고,
+  동안 기억)가 0으로 끝나고, 도는 레인이 없고 바깥 단계가 보관되지 않았을 때입니다(X 단계, 또는 동사가
+  바깥으로 향하는 보류 단계: push, publish, tag, 네트워크 도구, 프로젝트 밖 삭제, 그리고 `nohup`, `timeout`, `if` 같은
+  감싸는 명령이나 셸 키워드 뒤, `( )`나 `{ }` 안, 돌고 있는 셸에 넣은 입력, `find -delete`/`-exec`. cron이나 MCP 서버 같은
+  다른 도구의 보류 단계는 세지 않습니다). 실행은 한 문장으로 닫히고,
   미뤄 둔 단계가 셋까지면 그 이름을, 더 많으면 개수와 세션 장부 위치를 적습니다. `continue`: 다음 열린 줄을 알려 줍니다. `wrap-up`: 같은 계획 상태에서 재촉은 두 번까지, 그다음 받은편지함
   하나, 그 뒤로는 무언가 바뀔 때까지 조용합니다. `impossible`: 열린 줄이 모두 `IMPOSSIBLE:`이고 보관된 것이 없을 때입니다.
 - **받은편지함**은 `WAITING-ON-USER:`로 시작합니다. 등급마다(X 먼저) 최근 보관 단계 8개를 번호를 붙여 줄임 없이 보여 주고,
@@ -192,7 +201,9 @@ Executors, Isolation, Concurrency, Hand-back, Watchdog, Courier rows, Guard note
 `check-plan.mjs --check`가 이를 검사합니다.
 
 에이전트, 알림, 다른 세션이 Muse를 거쳐 전한 글(system-reminder, task-notification, 팀원, 세션 간 메시지 블록)은 경로,
-답하는 말, 제안을 읽기 전에 걷어 냅니다.
+답하는 말, 제안을 읽기 전에 걷어 냅니다. 태그는 Muse가 쓰는 소문자로만 맞춥니다. 호스트 블록은 닫는 태그가 있어야
+걷어 내고, 끝까지 걷어 내는 것은 닫히지 않은 에이전트나 세션 메시지뿐입니다. 그래서 사용자가 직접 쓴 태그
+(`<Notification />`)는 남습니다.
 
 ## Muse 자체 규칙 파일의 짧은 블록
 
