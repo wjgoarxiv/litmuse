@@ -77,6 +77,39 @@ test('the context at 85% turns the card amber, and the gauge red', () => {
   assert.deepEqual([84, 85].map(red), [false, true]);
 });
 
+// --- A4 the context gauge moves at every percent ------------------------------------------------------------
+
+// The 7 gauge cells of the bottom edge, read from the composed card: the cells right after the `~N%` label and its
+// one-cell gap. Only `{ ch, fg, bg }` is compared, never the label, which changes per percent anyway.
+function gaugeCells(percent, round) {
+  const row = compose([card(), facts({ ctx: { used: 1, percent } })], { round, working: false }).rows.at(-1);
+  const text = row.map((cell) => cell?.ch ?? ' ').join('');
+  const at = text.indexOf(`~${percent}%`) + `~${percent}%`.length + 1;
+  return JSON.stringify(row.slice(at, at + 7).map((cell) => ({ ch: cell?.ch ?? null, fg: cell?.fg ?? null, bg: cell?.bg ?? null })));
+}
+
+test('A4 the context gauge has 101 distinct states in truecolor, square and round', () => {
+  for (const round of [false, true]) {
+    const seen = new Set(Array.from({ length: 101 }, (_, p) => gaugeCells(p, round)));
+    assert.equal(seen.size, 101, `${round ? 'round' : 'square'}: ${seen.size} distinct gauges`);
+  }
+});
+
+test('A4 the exported gauge builder: 7 cells, caps only when round, the same cells the card draws', async () => {
+  const { contextGauge } = await import('../lib/framed-card.mjs');
+  for (const round of [false, true]) {
+    for (const p of [0, 41, 42, 85, 100]) {
+      const cells = contextGauge(p, { round });
+      assert.equal(cells.length, 7);
+      assert.equal(CAPS.test(cells.map((c) => c.ch).join('')), round);
+      assert.equal(JSON.stringify(cells.map((c) => ({ ch: c.ch ?? null, fg: c.fg ?? null, bg: c.bg ?? null }))), gaugeCells(p, round));
+    }
+    assert.notEqual(JSON.stringify(contextGauge(41, { round })), JSON.stringify(contextGauge(42, { round })));
+  }
+  assert.ok(contextGauge(50, { round: true }).some((c) => /[▏▎▍▌▋▊▉]/u.test(c.ch)), 'the round form draws the partial fill as an eighth block');
+  assert.ok(!contextGauge(50, { round: false }).some((c) => /[▏▎▍▌▋▊▉]/u.test(c.ch)), 'the square form keeps whole cells');
+});
+
 const HOSTILE = [
   '가나다 한글 계획 ✅ '.repeat(12), 'é'.repeat(60), '\u{1f468}‍\u{1f469}‍\u{1f467} family '.repeat(8), 'warn ⚠️ and \u{1f1f0}\u{1f1f7} flag', 'tab\there \u001b]0;title\u0007\u001b[31mred',
   '‮right to left‬', '​'.repeat(40), 'x'.repeat(300), '', '[▉░░] 9/9', ' private',
