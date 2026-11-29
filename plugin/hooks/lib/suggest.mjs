@@ -2,6 +2,8 @@
 // decides. A rule ships only after it passes the gate on the sealed held-out half of test/fixtures/routing-eval
 // (recall >= 0.85, near-miss false positives <= 0.10); scripts/routing-eval.mjs scores it. Nothing loads by itself.
 
+import { installedCopy, movedSkill } from './moved.mjs';
+
 const KNOWLEDGE = /^\s*(?:what(?:'s| is| are| does)|explain|why (?:is|are|do|does)|how does|define|difference between|tell me about)\b|(?:뭐야|뭔가요|무엇인가요|설명해|란\s?무엇|차이(?:가|점)|알려\s?줘\s*$)/i;
 
 // Each rule: every `all` pattern must match and no `none` pattern may. Korean stems are bare substrings.
@@ -99,22 +101,36 @@ export function firedRules(prompt) {
   return SUGGEST_RULES.filter((r) => r.all.every((re) => re.test(text)) && !r.none.some((re) => re.test(text))).map((r) => r.id);
 }
 
-export function catalogLine() {
-  return `LitMuse skills, if one fits (read_skill \`plugin:litmuse:<id>\`; none is fine): ${CATALOG_SKILLS.join(', ')}.`;
+// The id the model loads for a skill: a moved skill's installed user copy when there is one, else the LitMuse id
+// (for a moved skill that is its stub, which points to the install line).
+export function loadId(id, env = process.env) {
+  const m = movedSkill(id);
+  return m && installedCopy(m, env) ? m.installs : `plugin:litmuse:${id}`;
+}
+
+export function catalogLine(env = process.env) {
+  let copies = 0;
+  const entries = CATALOG_SKILLS.map((id) => {
+    const load = loadId(id, env);
+    if (load === `plugin:litmuse:${id}`) return id;
+    copies += 1;
+    return `${id} (read_skill \`${load}\`)`;
+  });
+  return `LitMuse skills, if one fits (read_skill \`plugin:litmuse:<id>\`${copies ? ' unless another id is shown' : ''}; none is fine): ${entries.join(', ')}.`;
 }
 
 /** A slash command anywhere in the prompt is the user's own route: no suggestion rides on it. */
 export const hasSlash = (prompt) => /(?:^|\s)\/[A-Za-z][\w:-]*(?=\s|$)/.test(requestText(prompt));
 
 /** The context a plain prompt gets: the fired rules with their route lines and "none", else the catalog line. */
-export function suggestionNote(prompt, routes) {
+export function suggestionNote(prompt, routes, env = process.env) {
   const fired = firedRules(prompt);
-  if (!fired.length) return catalogLine();
+  if (!fired.length) return catalogLine(env);
   const when = new Map(routes.map((r) => [r.id, r.when]));
   return [
     'LitMuse suggestion, not an instruction: this prompt may fit',
-    ...fired.map((id) => `- ${id}: ${when.get(id) ?? ''}`),
+    ...fired.map((id) => `- ${id}: ${when.get(id) ?? ''} (read_skill \`${loadId(id, env)}\`)`),
     '- none of these',
-    'Decide yes or no for each from the request itself. Load only the ones that fit with read_skill `plugin:litmuse:<id>`; otherwise carry on without one.',
+    'Decide yes or no for each from the request itself. Load only the ones that fit, with the read_skill id shown; otherwise carry on without one.',
   ].join('\n');
 }

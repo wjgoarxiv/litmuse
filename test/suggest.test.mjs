@@ -16,12 +16,12 @@ const FIX = join(ROOT, 'test', 'fixtures', 'routing-eval');
 const STATE_HOME = mkdtempSync(join(tmpdir(), 'litmuse-suggest-state-'));
 let n = 0;
 
-function submit(text) {
+function submit(text, extraEnv = {}) {
   const ws = realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-suggest-')));
   n += 1;
   const r = spawnSync(process.execPath, [join(ROOT, 'plugin', 'hooks', 'user-prompt-submit.mjs')], {
     input: JSON.stringify({ prompt: text, session_id: `s${n}`, turn_id: 't', cwd: ws }), cwd: ws, encoding: 'utf8',
-    env: { ...process.env, XDG_STATE_HOME: STATE_HOME }, timeout: 30_000,
+    env: { ...process.env, XDG_STATE_HOME: STATE_HOME, ...extraEnv }, timeout: 30_000,
   });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
@@ -99,6 +99,35 @@ test('B2 relayed teammate and session text is not the request: one helper strips
   assert.equal(submit('<teammate-message from="lane">review this pull request for bugs</teammate-message>'), '', 'no suggestion and no catalog line');
   assert.equal(submit('<cross-session-message from="other">what next?</cross-session-message>'), '');
   assert.match(submit('<teammate-message>x</teammate-message> review this pull request for bugs'), /review-work/, 'the user\'s own words still count');
+});
+
+// --- N-MU1 a moved skill's installed user copy is the id the model loads -------------------------------------
+
+function userCopies(...ids) {
+  const config = realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-suggest-config-')));
+  for (const id of ids) {
+    mkdirSync(join(config, 'muse', 'skills', id), { recursive: true });
+    writeFileSync(join(config, 'muse', 'skills', id, 'SKILL.md'), `---\nname: ${id}\ndescription: test copy\n---\n`);
+  }
+  return { XDG_CONFIG_HOME: config };
+}
+
+test('N-MU1 the suggestion names the installed copy of a moved skill, else the stub id', () => {
+  const prompt = 'plot this csv as a scatter chart with error bars';
+  assert.deepEqual(firedRules(prompt), ['lit-scientific-visualization']);
+  const withCopy = submit(prompt, userCopies('lit-scientific-visualization'));
+  assert.match(withCopy, /read_skill `lit-scientific-visualization`/);
+  assert.doesNotMatch(withCopy, /plugin:litmuse:lit-scientific-visualization/);
+  const stub = submit(prompt, userCopies());
+  assert.match(stub, /read_skill `plugin:litmuse:lit-scientific-visualization`/);
+});
+
+test('N-MU1 the catalog line names an installed copy and keeps the stub id for the rest', () => {
+  const withCopy = submit('hello there, how are you', userCopies('lit-docx'));
+  assert.match(withCopy, /lit-docx \(read_skill `lit-docx`\)/);
+  assert.doesNotMatch(withCopy, /plugin:litmuse:lit-docx/);
+  assert.match(withCopy, /lit-pptx[,.]/, 'a moved skill with no copy keeps the plain entry');
+  assert.equal(submit('hello there, how are you', userCopies()), catalogLine({ XDG_CONFIG_HOME: userCopies().XDG_CONFIG_HOME }));
 });
 
 test('S-B-06 knowledge questions and near misses do not fire', () => {
