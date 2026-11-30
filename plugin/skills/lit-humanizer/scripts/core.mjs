@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const VALID_LANGS = new Set(['ko', 'en', 'code']);
@@ -23,8 +24,18 @@ export function parseRules(raw) {
   });
 }
 
+// A file is judged by its path from the project root down: the nearest folder above it that holds a `.git`. A project that
+// merely lives under a folder named `plans` or `.lit…` is still scanned. With no `.git` above the file, the whole path counts.
+function projectPath(file) {
+  const absolute = path.resolve(file);
+  for (let dir = path.dirname(absolute); ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, '.git'))) return path.relative(dir, absolute);
+    if (path.dirname(dir) === dir) return file;
+  }
+}
+
 function isInternalPath(file) {
-  const segments = path.normalize(file).split(/[\\/]+/);
+  const segments = path.normalize(projectPath(file)).split(/[\\/]+/);
   const plansAt = segments.indexOf('plans');
   if (plansAt >= 0 && segments[plansAt + 1] === 'lit-humanizer-canonical') return false;
   return segments.some((segment) => segment === 'plans' || segment === 'evidence' ||

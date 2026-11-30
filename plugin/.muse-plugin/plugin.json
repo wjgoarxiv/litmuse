@@ -290,7 +290,7 @@
           "node",
           "hooks/post-tool-use.mjs",
           "--digest",
-          "8da6b818f4c1f1ae"
+          "7de59f2ec7b59924"
         ],
         "timeoutMs": 5000
       },
