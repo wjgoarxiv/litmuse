@@ -13,7 +13,7 @@ import { LATEST_UPDATE, checkUpdate } from '../lib/update-check.mjs';
 import { newerThan } from '../plugin/hooks/lib/common.mjs';
 import { agentFileState, configCommand, readAgentFileSetting } from '../lib/agent-file.mjs';
 import { buildCard } from '../lib/stage-card.mjs';
-import { cardText, watchCard } from '../lib/card-view.mjs';
+import { cardReason, cardText, watchCard } from '../lib/card-view.mjs';
 import { styleCommand } from '../lib/style.mjs';
 import { runRewindCli } from '../plugin/lib/rewind/collect.mjs';
 import { extensionsCommand } from '../lib/extensions.mjs';
@@ -37,7 +37,8 @@ Commands
   hud          Show the recommended /hud and /theme preset
   config       agentFile on|off: the short LitFamily block in Muse's user rules file (acts at once)
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
-  rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here] [--since 7d] [--max 12] [--session <id>]
+  rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here]
+               [--since 7d] [--max 12] [--session <id>]
   extensions   list | check | install | update | remove | prune-backups: the nine LitFamily extensions as Muse
                user skills (litmuse extensions help; writes only with --yes)
   uninstall    Remove the plugin from Muse and the staged bundle
@@ -155,6 +156,9 @@ async function main() {
         if (u.latest && u.latest !== packageVersion()) print(`update: ${u.latest} available (npx @litfamily/litmuse@latest install)`);
       }
       print(`agent file ${readAgentFileSetting(env).mode === 'off' ? 'off' : agentFileState({ path: paths(env).museRules, version: packageVersion() })}`);
+      // One line on the status card of this terminal, so a card that is plain or missing is never a silent fallback.
+      const why = cardReason({ env, stream: process.stdout });
+      print(`card: ${why ? `plain, ${why}` : 'framed'}`);
       print('Run `npx @litfamily/litmuse doctor` for every check.');
       return 0;
     }

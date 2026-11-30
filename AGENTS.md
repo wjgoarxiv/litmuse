@@ -17,7 +17,12 @@ any family feature in Muse's own plugin idiom.
 - `lib/card-view.mjs`, `lib/framed-card.mjs`, `lib/card-facts.mjs`, `lib/sunset.mjs` — the status card on a person's terminal: the
   framed card, what it reads, the sunset scene and `--watch`. Muse draws no plugin text, so this is the only surface that
   can move. The scene may use only cells that hold no text, and a part with no record is left out; a pipe, `--json`, NO_COLOR,
-  256 colours, a light background and under 64 columns stay byte-identical (`test/framed-card.test.mjs`, `test/sunset.test.mjs`).
+  16 colours, a light background and under 64 columns stay byte-identical (`test/framed-card.test.mjs`, `test/sunset.test.mjs`). At 256
+  colours the same card is drawn with the nearest palette colours (`nearest256` in `lib/sunset.mjs`; no 24-bit escape is printed
+  unless `colourDepth` says truecolor) under the same light/dark rule as truecolor; macOS Terminal.app at 256 colours with no
+  `COLORFGBG` keeps the plain card (its default profile is light) unless `COLORFGBG=15;0` or `LITMUSE_CARD=framed` says
+  otherwise (`LITMUSE_CARD=plain` never frames). `cardReason` (one `card:` line of `litmuse status`) names why a card is plain
+  (`test/card-depth.test.mjs`).
 - `lib/glyphs.mjs` — the one rule for round or square ends (environment, saved `--glyphs` choice, auto) and the `ROUND_ENDS:`
   line; the card and the installer cards both ask it. `lib/icon-font.mjs` is the opt-in font of `--round`.
 - `lib/flags.mjs`, `lib/agent-guide.mjs` — every flag the CLI takes (an unknown one exits 2) and the `install --agent` guide.

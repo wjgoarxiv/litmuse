@@ -506,6 +506,22 @@ test('what is saved is redacted', async () => {
   assert.match(out, /team_id=…/);
 });
 
+test('D-HUD10 (PNG): every non-ASCII glyph gets a cell of its own, so a font that draws one wider cannot move the right edge', async () => {
+  const { lineHtml, ansiLines } = await load();
+  const html = lineHtml(ansiLines('a⎇b●✓│🔥c')[0]);
+  for (const ch of ['⎇', '●', '✓', '│']) assert.match(html, new RegExp(`<span[^>]*display:inline-block;width:1ch[^>]*>${ch}</span>`, 'u'), ch);
+  assert.match(html, /<span[^>]*display:inline-block;width:2ch[^>]*>🔥<\/span>/u);
+  assert.match(html, /<span>a<\/span>/u, 'plain ASCII still runs as text, not in a box');
+  assert.match(html, /<span>c<\/span>/u);
+  assert.equal(lineHtml(ansiLines('abc')[0]), '<div class="l"><span>abc</span></div>', 'a run of ASCII is one span');
+  // a background fills the whole line height, so rows of background tile with no seam
+  assert.match(lineHtml(ansiLines('\u001b[48;2;10;20;30m  ')[0]), /^<div class="l">(<span style="[^"]*background:#0a141e[^"]*display:inline-block;width:1ch;height:20px[^"]*"> <\/span>){2}<\/div>$/u);
+  // a wide glyph holds two columns, so what follows it, and a later column move, stay on the terminal's column
+  const row = ansiLines('🔥x\u001b[6Gy')[0];
+  assert.deepEqual(row.map((c) => [c.ch, c.w]).slice(0, 4), [['🔥', 2], ['', 0], ['x', 1], [' ', 1]]);
+  assert.equal(row[5].ch, 'y', 'ESC[6G puts y on column 6 (index 5), after the flame');
+});
+
 test('the per-user temp folder is redacted, and every file written into --out goes through redact', async () => {
   const { redact, saveText } = await load();
   // Machine independent: the platform temp folder is whatever TMPDIR names at the call, so this test names a folder of its

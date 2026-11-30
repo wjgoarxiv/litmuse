@@ -1199,8 +1199,15 @@ export function ansiLines(source) {
     if (cp < 0x20) continue;
     const row = lines.at(-1);
     while (row.length < col) row.push({ ch: ' ', w: 1 });
-    row.splice(col, 1, { ch: glyph, w: wide(cp) ? 2 : 1, ...style });
-    col += 1;
+    // A wide glyph takes two columns: its second column holds an empty cell, so a cell's index is its terminal column and a
+    // later `ESC[nG` lands where the terminal put it.
+    if (wide(cp)) {
+      row.splice(col, 2, { ch: glyph, w: 2, ...style }, { ch: '', w: 0, ...style });
+      col += 2;
+    } else {
+      row.splice(col, 1, { ch: glyph, w: 1, ...style });
+      col += 1;
+    }
   }
   while (lines.length > 1 && lines.at(-1).length === 0) lines.pop();
   return lines;
@@ -1212,21 +1219,34 @@ const CELL_PX = FONT_PX * 0.6;
 const PAD = 16;
 // Half and full blocks are drawn as boxes the height of the line, so the rows of the mark tile with no seam between them.
 const BLOCK_DIRECTION = { '▀': 'to bottom', '▄': 'to top', '▌': 'to right', '▐': 'to left' };
-const lineHtml = (cells) => {
-  const spans = cells.map((c) => {
+// Every glyph outside ASCII gets a cell of its own, 1ch or 2ch wide, so a font that draws one of them wider or narrower
+// cannot move what follows: the right edge of a row stays on its column. ASCII runs as text, merged per colour.
+export const lineHtml = (cells) => {
+  const out = [];
+  let run = null;
+  const flush = () => { if (run) { out.push(`<span${run.css ? ` style="${run.css}"` : ''}>${esc(run.text)}</span>`); run = null; } };
+  for (const c of cells) {
+    if (c.w === 0) continue;
     let fg = c.fg;
     let bg = c.bg;
     if (c.inverse) { const f = fg ?? '#e9e0f5'; fg = bg ?? '#1a1124'; bg = f; }
     if (c.ch === '█' || BLOCK_DIRECTION[c.ch]) {
+      flush();
       const on = fg ?? '#e9e0f5';
       const back = bg ?? 'transparent';
       const fill = c.ch === '█' ? on : `linear-gradient(${BLOCK_DIRECTION[c.ch]},${on} 50%,${back} 50%)`;
-      return `<span style="display:inline-block;width:1ch;height:${LINE_PX}px;vertical-align:top;background:${fill}"></span>`;
+      out.push(`<span style="display:inline-block;width:1ch;height:${LINE_PX}px;vertical-align:top;background:${fill}"></span>`);
+      continue;
     }
-    const css = [fg && `color:${fg}`, bg && `background:${bg}`, c.bold && 'font-weight:700', c.dim && 'opacity:.6', c.italic && 'font-style:italic', c.underline && 'text-decoration:underline', c.w === 2 && 'display:inline-block;width:2ch;text-align:center'].filter(Boolean).join(';');
-    return `<span${css ? ` style="${css}"` : ''}>${esc(c.ch)}</span>`;
-  }).join('');
-  return `<div class="l">${spans || ' '}</div>`;
+    // a cell with a background is a box as tall as the line too: an inline background only covers the glyph's own height
+    const boxed = c.w === 2 || c.ch.codePointAt(0) > 0x7e || Boolean(bg);
+    const css = [fg && `color:${fg}`, bg && `background:${bg}`, c.bold && 'font-weight:700', c.dim && 'opacity:.6', c.italic && 'font-style:italic', c.underline && 'text-decoration:underline', boxed && `display:inline-block;width:${c.w}ch;height:${LINE_PX}px;vertical-align:top;text-align:center`].filter(Boolean).join(';');
+    if (boxed) { flush(); out.push(`<span style="${css}">${esc(c.ch)}</span>`); continue; }
+    if (run && run.css === css) run.text += c.ch;
+    else { flush(); run = { css, text: c.ch }; }
+  }
+  flush();
+  return `<div class="l">${out.join('') || ' '}</div>`;
 };
 const windowHtml = (lines, cols, title) => `<section class="w" style="width:${Math.ceil(cols * CELL_PX) + 2 * PAD}px"><div class="t">${esc(title)}</div><div class="b">${lines.map(lineHtml).join('')}</div></section>`;
 const windowHeight = (lines) => 28 + lines.length * LINE_PX + 2 * PAD;

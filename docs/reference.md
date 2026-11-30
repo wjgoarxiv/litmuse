@@ -44,8 +44,13 @@ running child agents, plus each session's liveness (PostToolUse says alive, Stop
 ### The sunset and `--watch`
 
 In a person's terminal the card is framed and carries a sunset scene in the cells its words leave free. That needs
-stdout to be a terminal, `COLORTERM` to say truecolor, `NO_COLOR` to be unset, `COLORFGBG` not to name a light
-background, and at least 64 columns. Anything else, and every pipe and `--json`, prints the plain card. The sun sits on
+stdout to be a terminal, 256 colours or truecolor (`COLORTERM` says truecolor, or `TERM` names 256 colours; at 256 colours
+the same card is drawn with the nearest palette colours and prints no 24-bit escape), `NO_COLOR` to be unset, `COLORFGBG`
+not to name a light background, and at least 64 columns. At 256 colours a terminal that does not say its ground (macOS
+Terminal.app, `TERM_PROGRAM=Apple_Terminal`, whose default profile is light) keeps the plain card; `COLORFGBG=15;0` says the
+ground is dark, `LITMUSE_CARD=framed` draws the card regardless, and `LITMUSE_CARD=plain` never does. Anything else, and every pipe and `--json`, prints the plain card,
+with no row wider than the terminal (a cut row ends in `…`); `litmuse status` prints one line, `card: framed` or
+`card: plain, <the reason>`, so a plain card is never a silent fallback. The sun sits on
 the lowest three rows in a run that leave it room, and the card grows when no rows do. A pane too short for the card
 loses rows from the bottom of its body.
 

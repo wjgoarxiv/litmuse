@@ -24,15 +24,15 @@ const card = (over = {}) => ({
 });
 const idle = () => card({ active: false, route: null, threads: { rows: [], omitted: 0 } });
 
-test('no scene and no frame: a pipe, NO_COLOR, 256 and 16 colours, a dumb or light terminal, or under 64 columns', () => {
+test('no scene and no frame: a pipe, NO_COLOR, 16 colours, a dumb or light terminal, or under 64 columns (256 colours draw the card: test/card-depth.test.mjs)', () => {
   assert.equal(sceneOn({ depth: 'truecolor', env: {}, cols: 64 }), true);
   assert.equal(sceneOn({ depth: 'truecolor', env: {}, cols: 63 }), false);
-  assert.equal(sceneOn({ depth: '256', env: {}, cols: 120 }), false);
+  assert.equal(sceneOn({ depth: '256', env: {}, cols: 120 }), true);
   for (const bg of ['0;15', '0;default;15', '0;7']) assert.equal(sceneOn({ depth: 'truecolor', env: { COLORFGBG: bg }, cols: 120 }), false, bg);
   assert.equal(sceneOn({ depth: 'truecolor', env: { COLORFGBG: '15;0' }, cols: 120 }), true);
   const c = card();
   assert.equal(cardText(c, { env: TC, stream: {}, version: V }), renderCard(c), 'a pipe gets the card alone');
-  for (const [env, cols] of [[{ ...TC, NO_COLOR: '1' }, 120], [{ TERM: 'xterm-256color' }, 120], [{ TERM: 'xterm' }, 120], [{ ...TC, TERM: 'dumb' }, 120], [{ ...TC, COLORFGBG: '0;15' }, 120], [TC, 63]]) {
+  for (const [env, cols] of [[{ ...TC, NO_COLOR: '1' }, 120], [{ TERM: 'xterm' }, 120], [{ ...TC, TERM: 'dumb' }, 120], [{ ...TC, COLORFGBG: '0;15' }, 120], [TC, 63]]) {
     const rows = cardText(c, { env: { ...env, LITMUSE_GLYPHS: 'round' }, stream: tty(cols), version: V }).split('\n').slice(-4).map(bare);
     const plain = renderCard({ ...c, noColor: true }).split('\n');
     assert.deepEqual(rows.slice(1), plain.slice(1), JSON.stringify(env));
