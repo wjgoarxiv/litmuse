@@ -1,8 +1,9 @@
 // The `go` half of the lit-adhd brief and of a saved lit-plan: the collector (or the Stop hook,
 // for a plan) writes this session's next-step record under `.litmuse/adhd/`, and a later
-// whole-prompt `go` reads it back and deletes it. The session
+// whole-prompt `go` claims it by rename, reads it and deletes it. The session
 // binding is the file name, so another session's record is never opened. A step older than 30
 // minutes is stale: the brief it came from no longer describes the work.
+import { randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -80,9 +81,17 @@ export const takeNextStep = (payload, now = Date.now()) => {
   }
   if (!cwd) return null;
   const path = nextStepFile(cwd, sessionId);
+  // The record is claimed by renaming it to a name only this process uses: a rename has one winner, while two processes
+  // can both read a file before either deletes it. A missing-file error means nobody had it or another process won.
+  const claimed = `${path}.claim-${process.pid}-${randomBytes(4).toString('hex')}`;
+  try {
+    renameSync(path, claimed);
+  } catch {
+    return null;
+  }
   let text;
   try {
-    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    const fd = openSync(claimed, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
       const stat = fstatSync(fd);
       if (!stat.isFile() || stat.size > 16_384) return null;
@@ -98,7 +107,7 @@ export const takeNextStep = (payload, now = Date.now()) => {
     return null;
   } finally {
     try {
-      unlinkSync(path);
+      unlinkSync(claimed);
     } catch { /* nothing to consume */ }
   }
   try {
