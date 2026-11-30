@@ -1,0 +1,132 @@
+LIT · muse code
+
+LitMuse 0.1.24: LitF
+amily workflows for
+Meta's Muse Code
+
+Usage: litmuse <comm
+and> [options]
+Are you an agent? Ru
+n npx --yes @litfami
+ly/litmuse@latest in
+stall --agent
+
+Commands
+  install      Stage
+ the plugin, install
+ it into Muse at use
+r scope, and offer t
+he approvals
+  update       The s
+ame as install; your
+ saved choices stay
+  doctor       Check
+ install state, ever
+y approval, skill en
+rollment, catalog by
+tes and overlaps
+  status       Short
+ version of doctor p
+lus an update check;
+ --card shows the li
+ve LIT card for this
+ folder
+               (add
+--watch to keep it o
+pen; q or Ctrl+C lea
+ves)
+  models       List
+the models and effor
+t tiers your Muse ca
+talog offers
+  hud          Show
+the recommended /hud
+ and /theme preset
+  config       agent
+File on|off: the sho
+rt LitFamily block i
+n Muse's user rules
+file (acts at once)
+  style        eli5
+| asd-ste100 | off |
+ status: the answer
+style LitMuse adds t
+o every session
+  rewind       What
+to do now (verdict c
+ard) [--lang ko|en]
+[--detail | --recap
+[id]] [--json] [--he
+re] [--since 7d] [--
+max 12] [--session <
+id>]
+  extensions   list
+| check | install |
+update | remove | pr
+une-backups: the nin
+e LitFamily extensio
+ns as Muse
+               user
+skills (litmuse exte
+nsions help; writes
+only with --yes)
+  uninstall    Remov
+e the plugin from Mu
+se and the staged bu
+ndle
+  help         This
+text
+
+Options
+  --dry-run    Show
+every destination an
+d command; write not
+hing
+  --yes, -y    Allow
+ writes from a shell
+ without a terminal
+(agents, CI)
+  --approve    Appro
+ve the hooks and age
+nts without asking (
+for scripts)
+  --scope <s>  Muse
+install scope: user
+(default) or project
+  --agent      Print
+ the install guide f
+or coding agents and
+ stop
+  --round      insta
+ll, update: add the
+icon font for round
+ends when no icon fo
+nt is here (macOS, L
+inux)
+  --glyphs <g> insta
+ll, update: save the
+ ends of pills and g
+auges: auto (default
+), round or square
+  --json       Machi
+ne-readable output (
+doctor, models)
+  --no-agent-file  i
+nstall: leave Muse's
+ user rules file alo
+ne for this run
+  --offline    Skip
+the npm update check
+  --discard-modified
+  uninstall: also re
+move a bundle edited
+ after install
+  --from <p>   exten
+sions: use this wjgo
+arxiv-skills clone i
+nstead of LitMuse's
+cached one
+  --version    Print
+ the version
+LITMUSE_QA_EXIT=0
+

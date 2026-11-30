@@ -1,0 +1,16 @@
+
+  Muse Code 1.4.25
+
+  Skills: 142 loaded · 1 warning (ctrl+o to expand)
+
+❯ lit plan add a one-line note about running the tests to README.md
+
+◆ model failed: API error 402 [request_id=00000000-0000-4000-8000-000000000003]: Billing verification failed. Billing
+  Issue. To use this API key, your team needs to resolve a billing issue first. To resolve this issue, go here:
+  https://dev.meta.ai/billing/?team_id=1111111111111111 (billing_error)
+
+Start building with a monthly plan · /upgrade (https://accountscenter.meta.com/muse_code/?ep=no_payg)
+── Hold alt(option)+v to talk ──────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  example-model · xhigh · …/plan-start-park-xxxxxx · Auto-review · ctx 3% · git main · tokens 0 · ~$0.00

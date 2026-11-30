@@ -1,0 +1,16 @@
+
+  Muse Code 1.4.25
+
+  Skills: 142 loaded · 1 warning (ctrl+o to expand)
+
+❯ lit loop make add(a, b) in src/add.mjs return a + b so that npm test passes
+
+◆ model failed: API error 402 [request_id=00000000-0000-4000-8000-000000000002]: Billing verification failed. Billing
+  Issue. To use this API key, your team needs to resolve a billing issue first. To resolve this issue, go here:
+  https://dev.meta.ai/billing/?team_id=1111111111111111 (billing_error)
+
+Start building with a monthly plan · /upgrade (https://accountscenter.meta.com/muse_code/?ep=no_payg)
+── Hold alt(option)+v to talk ──────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  example-model · xhigh · …/lit-loop-xxxxxx · Auto-review · ctx 3% · git main · tokens 0 · ~$0.00     Vim:I

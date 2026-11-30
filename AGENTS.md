@@ -24,7 +24,13 @@ any family feature in Muse's own plugin idiom.
   `test/agent-guide.test.mjs` binds the guide, the flags, the installer's questions and both README prompts.
 - `test/` — `node --test`; `test/fixtures/fake-muse.mjs` stands in for the host, so tests never touch the real
   `~/.config/muse` or `~/.local/share/muse`.
-- `scripts/` — version lockstep, legacy-token scan, and `qa-muse-surface.mjs` (real `muse` in a throwaway HOME).
+- `scripts/` — version lockstep, legacy-token scan, `qa-muse-surface.mjs` (real `muse` in a throwaway HOME) and
+  `qa-muse-host.mjs` (`npm run qa:host`: the seven `lit` scenarios against the signed-in `muse`; `--dry` is free and host-free
+  and says what `--live` touches; `--hud` draws the status card, the banner and the installer cards in a private tmux server with
+  no Muse and no model turn, and writes PNGs through headless Chrome; `--live` costs quota, uses the real HOME (Muse writes its
+  session logs and any workspace trust there) and is run only on a brief. `--route tui` drives the interactive `muse` in its own
+  tmux server. LitMuse's hook state goes to a folder under `--work` unless `--real-state` is given. A scenario passes only when the
+  Muse session log holds an assistant message for the turn; saved files are redacted and `--rejudge <out>` judges them again).
 
 ## Gates
 
