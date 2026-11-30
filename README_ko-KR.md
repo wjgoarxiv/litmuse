@@ -94,24 +94,67 @@ Muse 안에는 카드를 그릴 자리가 없어서 LitMuse의 카드는 둘째 
 
 ## 만들 수 있는 것
 
-품질 패리티 라운드에서 Mac에서 직접 렌더한 결과물 4종입니다. 파일을 열어 눈으로 읽고, 어색한 곳은 고쳐 다시 렌더했습니다. 덱과 P&ID, 페이지를 만든 스킬은 이제 LitFamily 확장이며, LitMuse 옆에 함께 설치하는 방법은 [확장](#확장)에 있습니다.
+LitMuse 혼자서는 슬라이드나 보고서를 만들지 않습니다. LitMuse가 바꾸는 것은 Muse Code가 일하는 동안 하는 일과, 돌아왔을 때
+보게 되는 것입니다. 아래 그림은 모두 임시 프로젝트에서 LitMuse 자체 코드가 실제로 낸 출력입니다: 설치기, 훅, LIT 카드,
+lit-adhd 수집기. 설치 그림 두 장은 실제 Muse 세션이 아니라 Muse를 흉내 내는 시험용 대역에 대고 찍었습니다. Muse는 훅 텍스트를
+사용자에게 그리지 않으므로, 훅 그림은 각 훅이 모델에게 건네는 내용을 보여 주고 모델이 그것을 전달합니다.
 
-<p align="center"><img src="./docs/assets/parity/lit-adhd-brief.png" width="960" alt="litmuse rewind로 출력한 lit-adhd 브리프의 터미널 카드. 세션 2개와 대기 0개를 알리는 무지개 헤드라인, todo-app에서 끝난 두 세션의 표, plans/todo-app.md의 1/2 로드맵 게이지, 계획 시작을 권하는 박스형 다음 단계." /></p>
+### 설치하고 한 번 승인하기
 
-`lit-adhd`는 "그래서 지금 뭘 하지?"에 여섯 줄쯤으로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지 말하고, 할 일 하나와 그대로 입력할 말, 이유와 안 했을 때 생기는 일, 그 밖에 나를 기다리는 것, 읽지 못한 기록까지 밝힙니다. 할 일은 정해진 규칙표가 증명할 수 있는 기록(체크된 계획 행, 끝난 실행, 커밋)만 보고 고릅니다. 그래서 끝났다고 말만 한 세션은 끝난 것으로 치지 않고, push는 언제나 내가 답할 질문으로 남습니다. `lit adhd 자세히`라고 하면 막대와 마일스톤, 잊지 말 것이 담긴 KPI 보드와 위 그림의 세션별 브리프가 열립니다. `lit adhd recap`은 예전 lit-recap이 보여 주던 세션별 보기이고, 예전 이름 `lit recap`도 그대로 통하며 어디로 옮겼는지 한 줄 알려 줍니다.
+`npx @litfamily/litmuse install`은 질문을 하나 합니다. Muse는 플러그인 훅과 에이전트를 승인한 뒤에야 실행합니다. 예를 고르면
+전부 한 번에 승인하고, 아니요를 고르면 나중에 쓸 명령을 출력합니다. 마지막 패널은 무엇을 어디에 썼는지 알려 줍니다.
 
-<p align="center"><img src="./docs/assets/parity/lit-pptx-deck.png" width="960" alt="lit-pptx 상태 덱. KPI 행과 웨이브별 스위트 증가 막대 차트." /></p>
+<p align="center"><img src="./docs/assets/showcase/install-ask.webp" width="820" alt="설치 질문: LIT 1/2 알약 아래의 Approvals [y/N]. Muse는 플러그인 훅과 에이전트를 승인한 뒤에야 실행합니다. Yes는 21개(훅 10개, 에이전트 11개)를 지금 승인하고, No는 나중에 쓸 명령을 출력합니다. Yes와 No 버튼이 있고 No가 기본값입니다." /></p>
 
-`lit-pptx`는 자료로 실제 덱을 엮습니다. 이 덱은 포팅 웨이브별 테스트 스위트 증가를 그립니다.
+<p align="center"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="설치의 마지막 패널: 접힌 네 단계(install steps, approvals, approved, rules file)와, Muse 플러그인, 번들, 플러그인 목록, Muse의 사본, Muse 설정, 첫 실행 안내, 영수증, 규칙 파일, 승인을 적은 패널, 그리고 다음 세 단계인 restart, start, check." /></p>
 
-<p align="center"><img src="./docs/assets/parity/lit-schematic-pid.png" width="960" alt="예시 값으로 그린 작업 예제임을 밝힌 lit-schematic 차아염소산나트륨 도징 스키드 P&ID. LT-101·LIA-101이 달린 탱크 TK-101, 차단 밸브 HV-101과 스트레이너 STR-101, 체크 밸브가 달린 상용·예비 펌프 P-101A·P-101B, 8 barg에서 탱크로 되돌리는 PSV-101, 토출 측 PI-101과 FIT-101, 라인 번호, 범례, EX-PID-001 rev B 타이틀 블록." /></p>
+### 실행 지켜보기
 
-`lit-schematic`은 QA를 통과한 P&ID를 그립니다. 실제 심벌과 범례, 라인 번호, 타이틀 블록을 갖춘 도징 스키드이며, 모든 라벨이 읽힐 때까지 일곱 번 고쳐 그렸습니다.
+둘째 창에서 `litmuse status --card --watch`를 돌리면 LIT 카드가 그려집니다. 단계 지도, 다음 행 이름이 붙은 작업 개수, 돌고 있는 레인,
+쓰이는 스킬, 컨텍스트가 얼마나 찼는지와 브랜치를 픽셀 노을 아래에 보여 줍니다.
 
-<p align="center"><img src="./docs/assets/parity/lit-frontend-page.png" width="960" alt="frontend-ui-ux 갤러리 페이지. 어두운 원장과 형광 악센트, 렌더마다 플레이트 하나, 휴대전화·태블릿·데스크톱 너비에서 확인." /></p>
+<p align="center"><img src="./docs/assets/showcase/card-work.webp" width="820" alt="start-work 중의 LIT 카드: interview와 plan에 체크, work가 현재 단계, task 2/4와 다음 행 3. Update the changelog, 실행 중인 lit-executor와 lit-verifier 두 레인, start-work 스킬 알약, 컨텍스트 13%, main 브랜치와 계획 파일, 윗줄의 WORK." /></p>
 
-`frontend-ui-ux`는 이를 감싸는 페이지를 만듭니다. 렌더 한 종마다 플레이트 하나인 갤러리이며, 휴대전화·태블릿·데스크톱 너비에서 확인했습니다.
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-loop.webp" width="400" alt="목표가 있는 lit-loop의 카드: PIN에 있는 단계 줄, 기준 2/4와 다음 기준 C3 an unclosed quote raises a clear error." /><br /><b>lit-loop</b> · 기준 네 개짜리 목표</td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="실행이 끝났을 때의 카드: 다섯 단계 모두 체크, 윗줄의 DONE, task 4/4, 모든 행 체크, 두 레인 모두 done." /><br /><b>start-work</b> · 모든 행 체크</td></tr>
+</table>
 
+### 돌려 두고 한 번만 답하기
+
+`lit start plans/<name>.md`로 계획을 시작하면 실행이 사람 없이 계속 이어집니다. 되돌릴 수 없거나 내 컴퓨터 밖으로 나가는 단계,
+예를 들어 버전 올리기, 태그, 배포, push는 실행하지 않고 보류해 둡니다. 실행이 할 수 있는 일을 다 하면 목록 하나와 그것을
+매듭짓는 몇 마디가 나옵니다.
+
+<p align="center"><img src="./docs/assets/showcase/activation-loop.webp" width="820" alt="lit loop make the CSV parser keep commas inside quoted fields 프롬프트에 대해 프롬프트 훅이 모델에게 건네는 내용: LIT IGNITED 줄, 불러올 스킬, 세션 원장 경로, 예 또는 아니요로 답하는 목표 질문 Set goal for this lit-loop." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="Stop 훅이 내는 실행 끝 목록: WAITING-ON-USER, 기다리는 행 하나, 보류한 단계 npm version patch, git tag, npm publish --access public, git push origin main --tags 넷, 그리고 답 lit approve x, lit deny, lit skip-row, lit pause." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/done.webp" width="820" alt="모든 행이 체크되고 node ok.mjs가 통과한 뒤의 Stop 훅: plans/2026-11-30-quoted-commas.md가 완료되었습니다." /></p>
+
+### 쉬고 돌아와서
+
+`litmuse rewind`(lit-adhd 수집기)는 Muse 세션과 계획, Git을 읽고 여섯 줄쯤으로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금
+할 일 하나, 그대로 입력할 말입니다. 기본은 한국어이고 `--lang en`이면 영어로 답하며, `--detail`은 세션별 브리프를 더합니다.
+Muse가 긴 세션을 압축하기 전에 PreCompact 훅이 짧은 메모를 남기고, 다음 SessionStart가 그것을 돌려줍니다. 할 일은 정해진 규칙표가 증명할 수 있는 기록(체크된 계획 행, 끝난 실행, 커밋)만 보고 고릅니다.
+그래서 끝났다고 말만 한 세션은 끝난 것으로 치지 않고, push는 언제나 내가 답할 질문으로 남습니다. `lit adhd 자세히`라고 하면 막대와
+마일스톤, 잊지 말 것이 담긴 KPI 보드와 세션별 브리프가 열립니다.
+
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="820" alt="litmuse rewind: 05:07 이후 1개 끝남, 0개가 너를 기다림. 지금 할 일 다음 항목 4. Push the branch for review, 입력 lit start plans/2026-11-30-quoted-commas.md, 이유와 안 하면, 읽음 2/2 세션." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/adhd-brief.webp" width="820" alt="litmuse rewind --detail: Ended 표가 있는 세션 브리프, 3/4에 있는 계획의 로드맵 게이지, 박스로 둘러싼 권장 다음 단계." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/handoff.webp" width="820" alt="cat .litmuse/handoff/latest.md: start-work 경로, 3개 체크와 1개 열린 계획, 다음 열린 행, 최근 원장 줄이 담긴 LitMuse 압축 스냅샷." /></p>
+
+이 모든 것은 LitMuse만으로 얻습니다. 슬라이드, Word 보고서, 그림, 다이어그램, 영상은 LitFamily 확장에서 옵니다.
+[확장](#확장)을 보세요.
+
+### 확장 팩으로 만든 것
+
+아래 세 파일은 LitMuse만으로가 아니라 확장 팩([wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills))으로 만들었습니다. 팩을 LitMuse 옆에 더하는 방법은 [확장](#확장)에 있습니다.
+
+<table>
+<tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="300" alt="lit-pptx 상태 덱. KPI 행과 웨이브별 스위트 증가 막대 차트." /><br /><b>lit-pptx</b> · 덱</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="300" alt="예시 값으로 그린 작업 예제임을 밝힌 lit-schematic 차아염소산나트륨 도징 스키드 P&amp;ID." /><br /><b>lit-schematic</b> · 도면</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-frontend-page.png" width="300" alt="frontend-ui-ux 갤러리 페이지. 어두운 원장과 형광 악센트, 렌더마다 플레이트 하나, 휴대전화·태블릿·데스크톱 너비에서 확인." /><br /><b>frontend-ui-ux</b> · 페이지</td></tr>
+</table>
 ## 들어 있는 것
 
 세션을 돌리고 모델을 고르는 것은 여전히 Muse이고, LitMuse는 그 둘레에 일하는 방식을 더해 직접 읽을 수 있는 평범한 파일로 남깁니다. 실제 프로젝트에서 Muse Code를 쓰면서, 끝났다는 말보다 먼저 확인한 증거와 지난번에 멈춘 자리에서 이어지는 세션을 원하는 사람에게 맞습니다. 테스트를 곁들인 기능, 리팩터, 조사 질문처럼 한 번에 끝나지 않는 일에서 가장 쓸모가 있고, 굳은 한국어와 영어 글도 다듬으며, [확장](#확장)을 더하면 발표 슬라이드와 Word 보고서도 만듭니다.

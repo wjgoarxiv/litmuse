@@ -103,24 +103,69 @@ Headless runs work the same way: `muse exec --json "lit plan a tiny todo app" < 
 
 ## What you can make
 
-Four real outputs rendered on a Mac during the quality parity round, each opened, read, and fixed until it looked right. The deck, the P&ID and the page came from skills that are now LitFamily extensions; [Extensions](#extensions) says how to add them alongside LitMuse.
+LitMuse on its own makes no slides or reports. What it changes is what Muse Code does while it works for you, and what you
+find when you come back. Every picture below is real output of LitMuse's own code, captured from a throwaway project: the
+installer, the hooks, the LIT card and the lit-adhd collector. The two install pictures come from a test stand-in for Muse;
+no live Muse session was involved. Muse draws no hook text for you, so the hook pictures show what each hook hands the model,
+which then relays it.
 
-<p align="center"><img src="./docs/assets/parity/lit-adhd-brief.png" width="960" alt="Terminal card of litmuse rewind, the lit-adhd brief: a rainbow headline with 2 sessions and 0 waiting on you, a table of the two ended sessions in todo-app, the roadmap gauge for plans/todo-app.md at 1/2, and a boxed recommended next step to start the plan." /></p>
+### Install it, approve it once
 
-`lit-adhd` answers "so what do I do now?" in about six lines. It says what changed since you last looked, gives the one thing to do with the exact text to type, says why and what it costs to skip it, lists what else waits on you, and owns up to what it could not read. A fixed rule table picks that one action from records it can prove (a ticked plan row, a finished run, a commit), so a session that only claims to be done does not count, and a push always comes back as a question for you. `lit adhd detail` opens the KPI board with bars, milestones and reminders, plus the per-session brief pictured above. `lit adhd recap` is the per-session view that lit-recap used to give; the old `lit recap` keeps working and says where it moved.
+`npx @litfamily/litmuse install` asks one question: Muse runs plugin hooks and agents only after you approve them. Yes approves
+all of them at once; No prints the commands for later. The closing panel lists what was written and where.
 
-<p align="center"><img src="./docs/assets/parity/lit-pptx-deck.png" width="960" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /></p>
+<p align="center"><img src="./docs/assets/showcase/install-ask.webp" width="820" alt="The install question: Approvals [y/N] under a LIT 1/2 pill. Muse runs plugin hooks and agents only after you approve them; Yes approves these 21 (10 hooks, 11 agents) now, No prints the commands for later. Yes and No buttons, with No as the default." /></p>
 
-`lit-pptx` compiles real decks from data: this one charts the port's own test-suite growth, wave by wave.
+<p align="center"><img src="./docs/assets/showcase/install-done.webp" width="820" alt="The closing panel of the install: four folded steps (install steps, approvals, approved, rules file), then a panel listing the Muse plugin, the bundle, the plugin list, Muse's copy, Muse settings, the first-run note, the receipt, the rules file and approvals, and three next steps: restart, start, check." /></p>
 
-<p align="center"><img src="./docs/assets/parity/lit-schematic-pid.png" width="960" alt="A lit-schematic P&ID of a hypochlorite dosing skid, marked as a worked example with invented values: tank TK-101 with LT-101 and LIA-101, isolation valve HV-101 and strainer STR-101, duty and standby pumps P-101A and P-101B with check valves, PSV-101 set at 8 barg relieving back to the tank, PI-101 and FIT-101 on the discharge, line numbers, a legend, and title block EX-PID-001 rev B." /></p>
+### Watch a run
 
-`lit-schematic` draws QA-checked P&IDs: a dosing skid with real symbols, a drawn legend, line numbers and a title block, after seven look rounds until every label read cleanly.
+`litmuse status --card --watch` in a second pane draws the LIT card. It shows the stage map, the task count with the next row
+named, the lanes that are running, the skills in play, how full the context is and the branch, under a pixel sunset.
 
-<p align="center"><img src="./docs/assets/parity/lit-frontend-page.png" width="960" alt="A frontend-ui-ux gallery page: dark ledger, phosphor accents, one plate per render, checked at phone, tablet, and desktop widths." /></p>
+<p align="center"><img src="./docs/assets/showcase/card-work.webp" width="820" alt="The LIT card during start-work: interview and plan ticked, work current, task 2/4 with next row 3, Update the changelog, two lanes lit-executor and lit-verifier running, a start-work skill pill, context 13%, branch main and the plan file, with WORK on the top edge." /></p>
 
-`frontend-ui-ux` builds the page around them: one gallery, one plate per render, checked at phone, tablet, and desktop widths.
+<table>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-loop.webp" width="400" alt="The card for a lit-loop with a goal: the phase track at PIN, criterion 2/4 and the next criterion, C3 an unclosed quote raises a clear error." /><br /><b>lit-loop</b> · a goal with four criteria</td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The card when the run is done: all five stages ticked, DONE on the top edge, task 4/4, every row ticked, both lanes done." /><br /><b>start-work</b> · every row ticked</td></tr>
+</table>
 
+### Let it run, then answer once
+
+Start a plan with `lit start plans/<name>.md` and the run keeps going without you. A step that cannot be undone or leaves
+your machine, such as a version bump, a tag, a publish or a push, is parked instead of run. When the run has done what it
+can, you get one list and a few words that settle it.
+
+<p align="center"><img src="./docs/assets/showcase/activation-loop.webp" width="820" alt="What the prompt hook hands the model for lit loop make the CSV parser keep commas inside quoted fields: the LIT IGNITED line, the skill to load, the session ledger path and the goal question Set goal for this lit-loop, with yes or no." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="The end-of-run list from the Stop hook: WAITING-ON-USER, one waiting row, four parked steps npm version patch, git tag, npm publish --access public and git push origin main --tags, and the answers lit approve x, lit deny, lit skip-row and lit pause." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/done.webp" width="820" alt="The Stop hook once every row is ticked and node ok.mjs passed: plans/2026-11-30-quoted-commas.md is complete." /></p>
+
+### Come back after a break
+
+`litmuse rewind` (the lit-adhd collector) reads your Muse sessions, plans and Git and answers in about six lines: what changed
+since you last looked, the one thing to do now, and the text to type. It answers in Korean by default and in English with
+`--lang en`; `--detail` adds the per-session brief. Before Muse compacts a long session, the PreCompact hook leaves a short
+note, and the next SessionStart hands it back. A fixed rule table picks the one action from records it can prove (a ticked plan
+row, a finished run, a commit), so a session that only claims to be done does not count, and a push always comes back as a
+question for you. `lit adhd detail` opens the KPI board with bars, milestones and reminders, plus the per-session brief.
+
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: Since 05:03, 1 finished, 0 waiting on you; Do now, next item 4, Push the branch for review; Type, lit start plans/2026-11-30-quoted-commas.md; Why and If not; Read 2/2 sessions." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/adhd-brief.webp" width="820" alt="litmuse rewind --detail: the session brief with an Ended table, the roadmap gauge for the plan at 3/4, and a boxed recommended next step." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/handoff.webp" width="820" alt="cat .litmuse/handoff/latest.md: the LitMuse compaction snapshot with the route start-work, the plan with 3 ticked and 1 open, the next open row, and recent ledger lines." /></p>
+
+You get all of this with LitMuse alone. Slides, Word reports, figures, diagrams and films come from the LitFamily extensions;
+see [Extensions](#extensions).
+
+### Made with the extension pack
+
+These three files were made with the extension pack ([wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)), not with LitMuse alone. [Extensions](#extensions) says how to add the pack beside LitMuse.
+
+<table>
+<tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="300" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="300" alt="A lit-schematic P&amp;ID of a hypochlorite dosing skid, marked as a worked example with invented values." /><br /><b>lit-schematic</b> · a drawing</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-frontend-page.png" width="300" alt="A frontend-ui-ux gallery page: dark ledger, phosphor accents, one plate per render, checked at phone, tablet, and desktop widths." /><br /><b>frontend-ui-ux</b> · a page</td></tr>
+</table>
 ## What you get
 
 Muse still runs the session and picks the model; LitMuse adds the way of working around it, kept in plain files you can read. It suits people who run Muse Code on real projects and want proof before done and sessions that pick up where the last one stopped. It helps most on work longer than one sitting (a feature with tests, a refactor, a research question), and it also cleans up stiff Korean or English prose and, with [extensions](#extensions), builds slides and Word reports.
