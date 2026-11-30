@@ -60,8 +60,8 @@ test('README showcase: every picture a README shows exists, GitHub-only pictures
     for (const [, src] of text.matchAll(/(?:src|srcset)="\.\/(docs\/assets\/[^"]+)"/gu)) assert.ok(existsSync(join(ROOT, src)), `${readme}: ${src} exists`);
     assert.doesNotMatch(text, /lit-adhd-brief/u, `${readme}: the old brief picture is not shown`);
   }
-  // The 0.1.24 README on npm still shows this file by relative path, so it stays on main until the next release; remove it then.
-  assert.ok(existsSync(join(ROOT, 'docs/assets/parity/lit-adhd-brief.png')), 'the picture the released README shows stays until the next release');
+  // Only the 0.1.24 README on npm showed this file; 0.1.25 is published, so the picture is gone from the repo.
+  assert.ok(!existsSync(join(ROOT, 'docs/assets/parity/lit-adhd-brief.png')), 'the old brief picture is removed');
   assert.ok(existsSync(join(ROOT, 'docs/assets/social-preview.png')), 'social preview');
   for (const f of pinned) assert.doesNotMatch(f, /^docs\/assets\/(showcase|parity)\/|social-preview/u, `${f} is GitHub-only and stays out of the pack`);
 });
