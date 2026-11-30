@@ -155,6 +155,7 @@ Muse가 긴 세션을 압축하기 전에 PreCompact 훅이 짧은 메모를 남
 <table>
 <tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="300" alt="lit-pptx 상태 덱. KPI 행과 웨이브별 스위트 증가 막대 차트." /><br /><b>lit-pptx</b> · 덱</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="300" alt="예시 값으로 그린 작업 예제임을 밝힌 lit-schematic 차아염소산나트륨 도징 스키드 P&amp;ID." /><br /><b>lit-schematic</b> · 도면</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-frontend-page.png" width="300" alt="frontend-ui-ux 갤러리 페이지. 어두운 원장과 형광 악센트, 렌더마다 플레이트 하나, 휴대전화·태블릿·데스크톱 너비에서 확인." /><br /><b>frontend-ui-ux</b> · 페이지</td></tr>
 </table>
+
 ## 들어 있는 것
 
 세션을 돌리고 모델을 고르는 것은 여전히 Muse이고, LitMuse는 그 둘레에 일하는 방식을 더해 직접 읽을 수 있는 평범한 파일로 남깁니다. 실제 프로젝트에서 Muse Code를 쓰면서, 끝났다는 말보다 먼저 확인한 증거와 지난번에 멈춘 자리에서 이어지는 세션을 원하는 사람에게 맞습니다. 테스트를 곁들인 기능, 리팩터, 조사 질문처럼 한 번에 끝나지 않는 일에서 가장 쓸모가 있고, 굳은 한국어와 영어 글도 다듬으며, [확장](#확장)을 더하면 발표 슬라이드와 Word 보고서도 만듭니다.

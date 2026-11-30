@@ -51,7 +51,7 @@ test('no file in the pack is ignored by git', () => {
   assert.equal(r.stdout.trim(), '', `ignored by git: ${r.stdout.trim()}`);
 });
 
-test('README showcase: every picture a README shows exists, GitHub-only pictures stay out of the pack, the old brief picture is gone', () => {
+test('README showcase: every picture a README shows exists, GitHub-only pictures stay out of the pack, no README shows the old brief picture', () => {
   const pinned = JSON.parse(readFileSync(join(ROOT, 'skills.lock.json'), 'utf8')).pack;
   const showcase = ['install-ask', 'install-done', 'card-work', 'card-loop', 'card-done', 'activation-loop', 'inbox', 'done', 'adhd-brief', 'handoff'];
   for (const [readme, verdict] of [['README.md', 'adhd-verdict-en'], ['README_ko-KR.md', 'adhd-verdict-ko']]) {
@@ -60,12 +60,13 @@ test('README showcase: every picture a README shows exists, GitHub-only pictures
     for (const [, src] of text.matchAll(/(?:src|srcset)="\.\/(docs\/assets\/[^"]+)"/gu)) assert.ok(existsSync(join(ROOT, src)), `${readme}: ${src} exists`);
     assert.doesNotMatch(text, /lit-adhd-brief/u, `${readme}: the old brief picture is not shown`);
   }
-  assert.ok(!existsSync(join(ROOT, 'docs/assets/parity/lit-adhd-brief.png')), 'the old brief picture is deleted');
+  // The 0.1.24 README on npm still shows this file by relative path, so it stays on main until the next release; remove it then.
+  assert.ok(existsSync(join(ROOT, 'docs/assets/parity/lit-adhd-brief.png')), 'the picture the released README shows stays until the next release');
   assert.ok(existsSync(join(ROOT, 'docs/assets/social-preview.png')), 'social preview');
   for (const f of pinned) assert.doesNotMatch(f, /^docs\/assets\/(showcase|parity)\/|social-preview/u, `${f} is GitHub-only and stays out of the pack`);
 });
 
-test('README demo loops:animated WebP files under 2.5 MiB, each page plays its own, the Korean copy stays out of the pack', () => {
+test('README demo loops: animated WebP files under 2.5 MiB, each page plays its own, the Korean copy stays out of the pack', () => {
   const pinned = JSON.parse(readFileSync(join(ROOT, 'skills.lock.json'), 'utf8')).pack;
   for (const [readme, film] of [['README.md', 'docs/assets/readme/demo.webp'], ['README_ko-KR.md', 'docs/assets/readme/demo-ko.webp']]) {
     const bytes = readFileSync(join(ROOT, film));

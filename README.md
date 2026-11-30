@@ -150,7 +150,7 @@ note, and the next SessionStart hands it back. A fixed rule table picks the one 
 row, a finished run, a commit), so a session that only claims to be done does not count, and a push always comes back as a
 question for you. `lit adhd detail` opens the KPI board with bars, milestones and reminders, plus the per-session brief.
 
-<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: Since 05:03, 1 finished, 0 waiting on you; Do now, next item 4, Push the branch for review; Type, lit start plans/2026-11-30-quoted-commas.md; Why and If not; Read 2/2 sessions." /></p>
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: Since 05:07, 1 finished, 0 waiting on you; Do now, next item 4, Push the branch for review; Type, lit start plans/2026-11-30-quoted-commas.md; Why and If not; Read 2/2 sessions." /></p>
 
 <p align="center"><img src="./docs/assets/showcase/adhd-brief.webp" width="820" alt="litmuse rewind --detail: the session brief with an Ended table, the roadmap gauge for the plan at 3/4, and a boxed recommended next step." /></p>
 
@@ -166,6 +166,7 @@ These three files were made with the extension pack ([wjgoarxiv-skills](https://
 <table>
 <tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="300" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="300" alt="A lit-schematic P&amp;ID of a hypochlorite dosing skid, marked as a worked example with invented values." /><br /><b>lit-schematic</b> · a drawing</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-frontend-page.png" width="300" alt="A frontend-ui-ux gallery page: dark ledger, phosphor accents, one plate per render, checked at phone, tablet, and desktop widths." /><br /><b>frontend-ui-ux</b> · a page</td></tr>
 </table>
+
 ## What you get
 
 Muse still runs the session and picks the model; LitMuse adds the way of working around it, kept in plain files you can read. It suits people who run Muse Code on real projects and want proof before done and sessions that pick up where the last one stopped. It helps most on work longer than one sitting (a feature with tests, a refactor, a research question), and it also cleans up stiff Korean or English prose and, with [extensions](#extensions), builds slides and Word reports.
