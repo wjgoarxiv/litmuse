@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.25 — 2026-12-01
+
+- No hook changed, so Muse does not ask you to approve the hooks again after this update.
+- The framed status card now also draws in a terminal with 256 colours, not only in a truecolor one. It is the same card in the nearest palette colours, under the same rule as before: a dark background and at least 64 columns.
+- macOS Terminal.app (256 colours, light by default, no hint about its background) keeps the plain card. If your Terminal.app profile is dark, set `COLORFGBG=15;0` or `LITMUSE_CARD=framed` to get the framed card. `LITMUSE_CARD=plain` turns the frame off in any terminal.
+- No row of the card is wider than your terminal any more. A row that has to be cut ends in `…`.
+- `litmuse status` prints one new line, `card: framed` or `card: plain, <the reason>`, so a plain card never has to be guessed at.
+- The README shows real LitMuse output: the install question, the LIT card, the end-of-run list and the lit-adhd verdict. The route words listed in the Quick start are now `lit adhd` and `lit humanize`.
+- For maintainers, not packed: `npm run qa:host` runs the seven `lit` scenarios and the status card against a signed-in Muse. `--dry` is free and does not start Muse.
+
 ## 0.1.24 — 2026-11-30
 
 - Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).
