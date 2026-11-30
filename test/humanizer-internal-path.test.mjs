@@ -63,6 +63,42 @@ test('a loose file with no .git above it is judged by its whole path, as before'
   }
 });
 
+// The command line and stdin carry names that are not absolute paths: they are judged as written, never against the shell folder.
+test('detect.mjs run from a project\'s plans, evidence or state folder still reports stdin and a relative file', () => {
+  const { base, proj } = trees();
+  try {
+    for (const folder of ['plans', 'evidence', '.litmuse']) {
+      const cwd = join(proj, folder);
+      put(join(cwd, 'draft.md'));
+      const detect = (...args) => {
+        const r = spawnSync(process.execPath, [join(ROOT, 'plugin', 'skills', 'lit-humanizer', 'scripts', 'detect.mjs'), '--json', ...args], { input: TEXT, cwd, encoding: 'utf8' });
+        return JSON.parse(r.stdout).findings;
+      };
+      assert.ok(detect('-').length > 0, `stdin from ${folder}/`);
+      assert.ok(detect().length > 0, `stdin without a name from ${folder}/`);
+      assert.ok(detect('draft.md').length > 0, `a relative name from ${folder}/`);
+      assert.deepEqual(detect(join(cwd, 'draft.md')), [], `the absolute name of the same file is still internal (${folder}/)`);
+    }
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('a .git inside an internal folder does not make that folder the project root', () => {
+  const { base, proj } = trees();
+  try {
+    mkdirSync(join(proj, 'plans', '.git'), { recursive: true });
+    assert.deepEqual(scanText(TEXT, rules, put(join(proj, 'plans', 'a.md'))), [], 'plans/.git inside a project: plans/a.md stays skipped');
+    assert.deepEqual(scanText(TEXT, rules, put(join(proj, 'plans', 'docs', 'a.md'))), [], 'plans/docs/a.md stays skipped');
+    mkdirSync(join(base, 'plans', 'solo', '.git'), { recursive: true });
+    mkdirSync(join(base, 'plans', '.git'), { recursive: true });
+    assert.deepEqual(scanText(TEXT, rules, put(join(base, 'plans', 'docs', 'b.md'))), [], 'plans/.git with no outer project: the whole path counts');
+    assert.ok(scanText(TEXT, rules, put(join(base, 'plans', 'solo', 'docs', 'c.md'))).length > 0, 'a project folder with an ordinary name under plans is a root');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('post-tool-use reports on prose written by absolute path inside a project that lives under a plans folder', () => {
   const { base, proj } = trees();
   const dataHome = mkdtempSync(join(tmpdir(), 'litmuse-intpath-state-'));
