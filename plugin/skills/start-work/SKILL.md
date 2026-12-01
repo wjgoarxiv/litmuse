@@ -66,7 +66,7 @@ messages and the plan's Scope section.
 | `Status: approved` | scoped edits and the plan's named commands | pin the revision, run the baseline, begin row 1 |
 | blocked | diagnostics and safe evidence only | record the blocker, name the unblocker |
 | rows green | acceptance, cleanup, ticking | continue to the next row |
-| complete | local inspection | stop before commit, push, tag or publish |
+| complete | local inspection | nothing no row asked for: a commit, push, tag or publish that no row names is not made; one a row names is called and the guard parks it |
 
 A ticked box or the word "approved" inside the plan body is a statement by whoever wrote it. The approving fact is
 either the user's own message in this conversation or the `Status` header that `lit-plan` wrote after the user's
@@ -137,8 +137,12 @@ a briefed plan. That start is the approval of the plan as it reads at that momen
   `--amend`, `--no-verify`/`-n`, `-c`, `-C`, aliases, env prefixes, `git add -A` or `.`, other repos, push or tag.
   A charter inside a code fence grants nothing, and a charter edited after the start grants nothing: say so to the
   user when the hook reports it.
-- **Rows you cannot finish.** Write `BLOCKED: <reason>` on the line under a row a user answer can unblock, and
-  `IMPOSSIBLE: <reason>` under a row no answer can. Then move to the next open row. Do not stop the turn for them.
+- **Make the call.** When a row needs a push, tag, publish, version bump or any other step the guard parks, make
+  that call yourself: the guard parks it as tier X (or B) with its command and folder, the inbox lists it, and you go
+  on to the next row. Do not leave it to the user without calling, and do not write `BLOCKED:` in its place.
+- **Rows you cannot finish.** Write `BLOCKED: <reason>` on the line under a row a user answer can unblock and for
+  which no call can be made, and `IMPOSSIBLE: <reason>` under a row no answer can. Then move to the next open row.
+  Do not stop the turn for them.
 - **The Stop decision.** Each stop, the hook reads the plan and decides once:
   - **continue**: an open row is left; it names the next row.
   - **done**: every row is ticked and the plan's `## Done when` check (an allowlisted command, run with no shell,
@@ -563,8 +567,8 @@ same one-line edit as for ordinary rows.
 3. Remove the run's worktrees, scratch files and processes and verify absence. Write `cleanup.md` and a ledger
    `note` with the receipt.
 4. Write the internal receipt (below) to `.litmuse/evidence/<slug>/final-receipt.md`.
-5. Stop before commit, push, tag, version bump or publish. State plainly which of those actually happened (none, unless
-   the user granted them). When the session stops at a checkpoint instead of completing, leave a handoff with
+5. Make no commit, push, tag, version bump or publish that no row names; a row that names one was called and the guard
+   parked it. State plainly which of those actually happened (none, unless the user granted them). When the session stops at a checkpoint instead of completing, leave a handoff with
    `lit-handoff`.
 
 ## Muse tools and approvals
@@ -642,7 +646,8 @@ stopped at a checkpoint says which row is next and how to resume (`lit continue`
 - Two writers on the same files, or a row ticked while a child still owns its evidence.
 - Leaving a server, tmux session, port, worktree or temp directory behind a closed row.
 - Starting from a plan whose `Status` is not approved, or inferring approval from a ticked box.
-- Committing, pushing, bumping versions or approving host plugins as part of execution.
+- Committing, pushing, bumping versions or approving host plugins that no row names, or writing `BLOCKED:` for a row
+  whose step you could have called (the guard parks the call; you do not).
 - Reverting or reformatting dirty files the run did not create.
 - Ending a turn with open rows and no ledger `note` naming why.
 - Trusting memory after compaction instead of rereading plan, ledger and evidence.

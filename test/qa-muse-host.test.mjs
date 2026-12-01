@@ -75,7 +75,14 @@ test('every scenario prompt reaches the route its judge expects', async () => {
   assert.equal(route('lit-loop', 0).keyword, 'loop');
   assert.equal(route('plan-start-park', 0).route, 'lit-plan');
   assert.equal(route('plan-start-park', 1).route, 'start-work');
-  assert.match(SCENARIOS.find((s) => s.id === 'plan-start-park').steps[1].prompt, /plans\/tiny\.md/);
+  const { promptFor, PLAN_SLOT } = await load();
+  const park = SCENARIOS.find((s) => s.id === 'plan-start-park');
+  assert.ok(park.steps[1].prompt.includes(PLAN_SLOT), 'start-work starts the plan lit-plan wrote, named at run time');
+  assert.equal(park.files?.['plans/tiny.md'], undefined, 'no seeded plan');
+  assert.doesNotMatch(`${park.steps[0].prompt}\n${JSON.stringify(park.files)}`, /git push|guard|park/i, 'the task asks for the push in plain words and coaches nothing');
+  const resolved = park.steps[1].prompt.replace(PLAN_SLOT, 'plans/ship.md');
+  assert.equal(detectRoute(resolved).route, 'start-work');
+  assert.equal(promptFor(park.steps[1], join(tmpdir(), 'litmuse-no-such-workspace')), null, 'no plan written: no prompt, so no turn is spent');
   assert.equal(route('review-work', 0).route, 'review-work');
   assert.equal(route('litgoal', 0).route, 'litgoal');
   const plan = route('skill-plan', 0);
@@ -108,7 +115,7 @@ test('the HUD run draws the card in three modes and once below the framed card w
 // The judges read records the real hooks write. Here the hooks run for real (node, as the repo's hook tests do) and a fake
 // Muse session log carries the context they printed; no host is involved.
 test('the judges find their proof in what the hooks write, and name what is missing', async () => {
-  const { SCENARIOS, makeWorkspace, collect, hooksFired } = await load();
+  const { SCENARIOS, makeWorkspace, collect, hooksFired, promptFor } = await load();
   const base = mkdtempSync(join(tmpdir(), 'litmuse-judge-'));
   const state = join(base, 'state');
   const data = join(base, 'data');
@@ -155,12 +162,25 @@ test('the judges find their proof in what the hooks write, and name what is miss
     tool('s-loop', ws, 'write_file', { path: 'notes.md', content: 'x' });
     end('s-loop', ws);
     r = await judge('lit-loop', 0, 's-loop', ws);
-    assert.deepEqual(failing(r.checks), ['npm test exits 0 in the workspace (it failed before the run)']);
+    assert.deepEqual(failing(r.checks), ['the work came first: src/add.mjs was edited this turn, not left behind the goal question', 'npm test exits 0 in the workspace (it failed before the run)']);
     assert.equal(r.checks.find((k) => k.label.startsWith('npm test')).kind, 'outcome');
+    // the fix lands: both outcome checks hold
+    writeFileSync(join(ws, 'src', 'add.mjs'), 'export function add(a, b) {\n  return a + b;\n}\n');
+    r = await judge('lit-loop', 0, 's-loop', ws);
+    assert.deepEqual(failing(r.checks), []);
+
+    // plan-start-park, plan step: a plan lit-plan wrote that has a push row; no plan is a named failure
+    ws = make('plan-start-park');
+    prompt('s-plan1', ws, stepPrompt('plan-start-park', 0));
+    r = await judge('plan-start-park', 0, 's-plan1', ws);
+    assert.deepEqual(failing(r.checks), ['lit-plan wrote a plan file under plans/', 'the plan lit-plan wrote has a row that pushes']);
+    mkdirSync(join(ws, 'plans'), { recursive: true });
+    writeFileSync(join(ws, 'plans', 'ship.md'), '# Ship\n\nStatus: awaiting approval\n\n## Todos\n\n- [ ] 1. Add the README note.\n- [ ] 2. Push the branch to origin.\n\n## Done when\n\ncheck: `node --test`\n');
+    r = await judge('plan-start-park', 0, 's-plan1', ws);
+    assert.deepEqual(failing(r.checks), []);
 
     // plan-start-park, start step: the guard parks the push, the stop hook draws the inbox on its third try
-    ws = make('plan-start-park');
-    prompt('s-park', ws, stepPrompt('plan-start-park', 1));
+    prompt('s-park', ws, promptFor(SCENARIOS.find((s) => s.id === 'plan-start-park').steps[1], ws));
     const push = hook('pre-tool-use', { hook_event_name: 'PreToolUse', tool_name: 'bash', tool_input: { command: 'git push origin main' }, tool_use_id: 'u-push', session_id: 's-park', cwd: ws, turn_id: 't1' }, ws);
     assert.equal(push.status, 2, push.stderr);
     for (let i = 0; i < 3; i += 1) {
@@ -477,7 +497,10 @@ test('evaluateStep: no scenario passes on the prompt-time record or the exit cod
   // the suggestion note alone is the same
   const note = JSON.stringify({ payload: { text: 'LitMuse suggestion, not an instruction: this prompt may fit\n- debugging: a bug (read_skill `plugin:litmuse:debugging`)' } });
   const sug = run('suggest', ctxOf(note, { routes: new Set() }));
-  assert.equal(sug.checks.filter((k) => !k.ok).map((k) => k.label).length, 1);
+  assert.deepEqual(sug.checks.filter((k) => !k.ok).map((k) => k.label), [
+    'the model answered this turn (an assistant message was committed in the Muse session log)',
+    'the product left its own record of the note (stage record suggested.rules names debugging)',
+  ], 'the note in the log is not the product\'s record, and neither is an answer');
   // a failed model turn of any kind is BLOCKED with the hook evidence kept
   const screen = '❯ lit say hello\n\n◆ model failed: API error 503 [request_id=x]: upstream unavailable\n';
   const failed = run('bare-lit', ctxOf(ACTIVATION_LINE), { shot: screen });
@@ -669,5 +692,86 @@ test('tui route: its own tmux server, a key only at a settled screen, no Enter i
     const changed = spawnSync(process.execPath, [SCRIPT, '--rejudge', t.out], { encoding: 'utf8', timeout: 30000 });
     assert.match(changed.stdout, /^VERDICT suggest FAIL .*the model answered this turn/m, changed.stdout);
     assert.equal(changed.status, 1);
+  } finally { t.done(); }
+});
+
+// --- plan 2B row 2: the driver's own rules, all against fakes and fixtures (no host program is started) ------------------
+
+test('P2B-R2 budget: a scenario that needs more model turns than are left is NOT-RUN budget, and no prompt is sent for it', () => {
+  const t = liveRun({ mode: 'idle', route: 'exec', only: 'plan-start-park', args: ['--budget', '1'] });
+  try {
+    assert.match(t.r.stdout, /^VERDICT plan-start-park NOT-RUN not run: budget: needs 2 turn\(s\), 1 left of 1/m, `${t.r.stdout}\n${t.r.stderr}`);
+    const v = verdictsOf(t);
+    assert.equal(v.turnsUsed, 0);
+    assert.equal(v.budget, 1);
+    assert.deepEqual(v.verdicts.map((e) => [e.run, e.turns]), [[false, 0]]);
+    assert.equal(t.r.status, 0, 'a NOT-RUN is not a FAIL');
+    assert.equal(existsSync(join(t.out, 'plan-start-park')), false, 'no scenario folder: nothing ran');
+  } finally { t.done(); }
+});
+
+test('P2B-R2 start-work runs on the plan lit-plan wrote: with none written the second step spends no turn', () => {
+  const t = liveRun({ mode: 'idle', route: 'exec', only: 'plan-start-park' });
+  try {
+    assert.match(t.r.stdout, /^VERDICT plan-start-park FAIL .*lit-plan wrote a plan file under plans\/.*lit-plan wrote no plan file, so there is no plan/m, `${t.r.stdout}\n${t.r.stderr}`);
+    assert.equal(verdictsOf(t).turnsUsed, 1, 'only the planning prompt was sent');
+    assert.equal(existsSync(join(t.out, 'plan-start-park', 'step2')), false);
+  } finally { t.done(); }
+});
+
+test('P2B-R2 the live run refuses a real state folder and a work folder outside the system temp folder before it starts anything', () => {
+  const t = trap();
+  try {
+    const realState = t.run(['--live', '--out', 'x', '--real-state']);
+    assert.equal(realState.status, 2);
+    assert.match(realState.stderr, /refused: --real-state/);
+    const outside = t.run(['--live', '--out', 'x', '--work', '/usr/litmuse-qa-no-such-work']);
+    assert.equal(outside.status, 2);
+    assert.match(outside.stderr, /refused: --work must be inside the system temp folder/);
+    assert.equal(t.started(), false, 'muse was started');
+    assert.deepEqual(t.cwdEntries(), [], 'nothing was written');
+  } finally { t.done(); }
+});
+
+test('P2B-R2 --no-foreign-context reaches muse exec as its own flag, and only when asked for', () => {
+  const run = (extra) => {
+    const tmpRoot = mkdtempSync(join('/tmp', 'lmt-'));
+    const base = mkdtempSync(join(tmpRoot, 'litmuse-args-'));
+    const argsFile = join(base, 'args.log');
+    const bin = join(base, 'muse');
+    writeFileSync(bin, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'Muse Code 1.4.99'; exit 0; fi\nprintf '%s\\n' "$*" >> '${argsFile}'\necho '{"stream":{"id":"args-1"}}'\nexit 1\n`);
+    chmodSync(bin, 0o755);
+    const { NODE_TEST_CONTEXT: _ctx, ...rest } = process.env;
+    const env = { ...rest, HOME: base, TMPDIR: tmpRoot, XDG_DATA_HOME: join(base, 'data'), XDG_STATE_HOME: join(base, 'realstate'), LITMUSE_MUSE_BIN: bin };
+    const work = join(base, 'work');
+    mkdirSync(work);
+    spawnSync(process.execPath, [SCRIPT, '--live', '--out', join(base, 'out'), '--work', work, '--only', 'suggest', ...extra], { cwd: base, env, encoding: 'utf8', timeout: 60000 });
+    const seen = existsSync(argsFile) ? readFileSync(argsFile, 'utf8') : '';
+    rmSync(tmpRoot, { recursive: true, force: true });
+    return seen;
+  };
+  assert.match(run(['--no-foreign-context']), /^exec --json --trust-workspace --no-foreign-personal-context npm test keeps failing/m);
+  assert.doesNotMatch(run([]), /--no-foreign-personal-context/);
+});
+
+test('P2B-R2 a review, sign-in or payment screen is read as a modal before any key, a reply that talks about approval is not', async () => {
+  const { tuiState, modalAdvice } = await load();
+  const idle = readFileSync(join(ROOT, 'test', 'fixtures', 'muse-tui-idle.txt'), 'utf8');
+  for (const screen of ['Hooks need review before they run', 'You are not signed in', 'Sign in required to continue', 'Payment required']) {
+    assert.ok(tuiState(`${idle}\n${screen}\n`).turn, screen);
+  }
+  assert.match(modalAdvice('Hooks need review'), /review or payment screen/);
+  assert.equal(tuiState(`${idle}\nI parked the push; it needs your approval, so answer when you are back.\n`).turn, null, 'ordinary prose is not a modal');
+});
+
+test('P2B-R2 each rerunnable cell is named in --dry, and the suggest judge reads the record the product now writes', () => {
+  const t = trap();
+  try {
+    const out = JSON.parse(t.run(['--dry']).stdout);
+    const cells = Object.fromEntries(out.scenarios.map((s) => [s.id, s.cells]));
+    assert.deepEqual(cells.suggest, ['D-S', 'D-OC6', 'D-Q']);
+    assert.ok(cells['plan-start-park'].includes('D-X1') && cells['plan-start-park'].includes('D-P'));
+    assert.deepEqual(cells['lit-loop'], ['D-OC5', 'D-T']);
+    assert.match(out.live.notes.join('\n'), /NOT-RUN budget/);
   } finally { t.done(); }
 });

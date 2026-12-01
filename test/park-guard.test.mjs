@@ -513,3 +513,55 @@ test('RF-G a workspace glob with no match, or with a bracket class the guard doe
   expectAll(ctx, ['cat .en[[:alpha:]]', 'cat .en[[=v=]]', 'cat .en[[.v.]]', 'cat *.nomatch', 'cat src/*.none'], 'held');
   expectAll(ctx, ['cat src/*.mjs', 'cat ok.m[j]s'], 'allow');
 });
+
+test('P2B-2 the plugin\'s own helper scripts run during a run; no other script outside the workspace does', () => {
+  const { ctx, ws, out } = project();
+  const skills = new URL('../plugin/skills/', import.meta.url).pathname.replace(/\/$/, '');
+  expectAll(ctx, [
+    `node ${skills}/start-work/scripts/next-row.mjs plans/p.md --json`,
+    `node ${skills}/start-work/scripts/ledger-append.mjs --session s1 --kind note --text "BLOCKED at row 4: needs a token" --path plans/p.md`,
+    `node ${skills}/start-work/../lit-plan/scripts/check-plan.mjs --check plans/p.md`,
+    `node ${skills}/litgoal/scripts/check-goal.mjs .litmuse/goals/x.json --json`,
+    `node ${skills}/review-work/scripts/check-lanes.mjs .litmuse/evidence/x/packet.json`,
+  ], 'allow');
+  expectAll(ctx, [
+    `node ${skills}/lit-team/scripts/team.mjs start`,
+    `node ${skills}/lit-hijack/scripts/hijack.mjs`,
+    `node ${skills}/start-work/scripts/other.mjs`,
+    `node ${skills}/start-work/SKILL.md`,
+    `node ${out}/skills/start-work/scripts/ledger-append.mjs --session s1 --kind note --text x`,
+  ], 'X');
+  writeFileSync(join(ws, 'start-work.mjs'), 'x');
+  assert.equal(verdict(ctx, 'node start-work.mjs'), 'allow', 'a script inside the workspace still runs');
+});
+
+test('P2B-2 review: a helper never runs in a folder the run may not write, and no node flag runs code the guard cannot read', () => {
+  const { ctx, ws, out, shared } = project();
+  const skills = new URL('../plugin/skills/', import.meta.url).pathname.replace(/\/$/, '');
+  const ledger = `node ${skills}/start-work/scripts/ledger-append.mjs --session s --kind note --text x`;
+  assert.equal(verdict(ctx, ledger), 'allow', 'in the workspace it appends its one line');
+  assert.equal(verdict({ ...ctx, cwd: out }, ledger), 'X', 'a tool workdir outside every root');
+  assert.equal(verdict({ ...ctx, cwd: homedir() }, ledger), 'X', 'the real home as the run folder');
+  assert.equal(verdict(ctx, `cd ${shared} && ${ledger}`), 'X', 'a cd into a Scope root the plan grants for reading only');
+  assert.equal(verdict(ctx, `cd ${out} && ${ledger}`), 'X', 'a cd out of every root');
+  assert.equal(verdict({ ...ctx, roots: [{ path: shared, write: true }] }, `cd ${shared} && ${ledger}`), 'allow', 'a root the plan grants for writing');
+  const next = `${skills}/start-work/scripts/next-row.mjs plans/p.md`;
+  expectAll(ctx, [`node --no-warnings ${next}`, `node --max-old-space-size=64 ${next}`], 'X');
+  expectAll(ctx, [`node --require=${out}/x.js ${next}`, `node --import=data:text/javascript,x ${next}`, `node --loader=${out}/l.mjs ${next}`,
+    `node --experimental-loader=${out}/l.mjs ${next}`, `node -r ${out}/x.js ${next}`, `node --require ${out}/x.js ${next}`, `node --import ${out}/x.mjs ${next}`], 'held');
+  expectAll(ctx, ['node --eval="process.exit(0)"', 'node --eval=1', 'node --print=1', 'node -pe 1', 'node -pe "1+1"', 'node -ep 1', 'node -e 1', 'node -p 1',
+    'node --require=./pre.js ok.mjs', 'node -r ./pre.js ok.mjs', 'node --import=./pre.mjs ok.mjs', 'node --loader=./l.mjs ok.mjs', 'node --experimental-loader=./l.mjs ok.mjs',
+    'node -i', 'node --interactive'], 'held');
+  expectAll(ctx, ['node ok.mjs --write x', 'node --test', 'node --check ok.mjs', 'node ok.mjs'], 'allow');
+});
+
+test('P2B-2 review round 2: an interpreter with no script word reads its code from stdin, so only version, help and test forms pass', () => {
+  const { ctx, out } = project();
+  expectAll(ctx, ['echo "console.log(1)" | node', "printf '%s' \"console.log(1)\" | node -", 'node < ok.mjs', 'node', 'node -',
+    'python3', 'python3 -', 'python3 < ok.mjs', 'echo "print(1)" | python3 -', 'python', 'python -', 'perl', 'perl -', 'ruby', 'ruby -', 'php', 'tsx', 'tsx -', 'ts-node', 'ts-node -'], 'held');
+  assert.notEqual(verdict(ctx, `node < ${out}/x.js`), 'allow', 'stdin from a file outside the roots');
+  expectAll(ctx, ['perl -ne 1', 'perl -pe 1', 'perl -lne 1', 'ruby -ne 1', 'ruby -pe 1', 'tsx -e 1', 'tsx --eval=1', 'ts-node -pe 1', 'tsx --print=1'], 'held');
+  for (const c of ['deno run -', 'bun run -', 'echo 1 | deno', 'echo 1 | bun']) assert.notEqual(verdict(ctx, c), 'allow', c);
+  expectAll(ctx, ['node --version', 'node -v', 'node --help', 'node -h', 'node --test', 'python3 --version', 'python3 -V', 'python3 -h', 'ruby -v', 'ruby --version', 'perl -v', 'php -v', 'tsx --version', 'ts-node --help'], 'allow');
+  expectAll(ctx, ['python3 -m pytest', 'python3 ok.mjs', 'node ok.mjs'], 'allow');
+});

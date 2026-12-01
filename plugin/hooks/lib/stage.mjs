@@ -109,6 +109,16 @@ export function recordRoute(payload, { route, keyword = null, kind, plan = null,
   }, env);
 }
 
+// The one record a fired suggestion note leaves: the rule ids and when, newest only. It is no route, and it never
+// moves the pointer to the session the card follows.
+export function recordSuggestion(payload, rules, env = process.env) {
+  return updateStage(payload, (rec, now) => {
+    if (!('route' in rec)) rec.route = null;
+    rec.suggested = { rules: rules.slice(0, 5).map((id) => String(id).slice(0, MAX_TEXT)), at: now };
+    return rec;
+  }, env, { pointer: false });
+}
+
 function laneId(payload) {
   for (const k of ['agent_id', 'subagent_id', 'child_session_id', 'tool_use_id']) {
     const id = safeId(payload[k]);

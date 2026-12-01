@@ -1,7 +1,7 @@
-import { run, emitContext, readSession, writeSession, safeId, sessionPath, workspaceOf, PLUGIN_ROOT } from './lib/common.mjs';
+import { run, emitContext, readSession, writeSession, safeId, sessionPath, workspaceOf, projectOf, PLUGIN_ROOT } from './lib/common.mjs';
 import { detectRoute } from './lib/routes.mjs';
 import { liveRoute, resumablePlan } from './lib/reentry.mjs';
-import { readLiveness, readStage, recordRoute, recordWaiting, stageFile, stageRoot, workspaceHash } from './lib/stage.mjs';
+import { readLiveness, readStage, recordRoute, recordSuggestion, recordWaiting, stageFile, stageRoot, workspaceHash } from './lib/stage.mjs';
 import { movedActivation } from './lib/moved.mjs';
 import { applyStackEvent, readStack, writeStack, resolveProjectStateRoot, READ_ONLY_DISCIPLINES } from './lib/workflow-stack.mjs';
 import { isGoPrompt, takeNextStep } from './lib/next-step.mjs';
@@ -9,7 +9,7 @@ import { ROUTE_INTENTS } from './lib/routes.mjs';
 import { buildSkillPlan, matchedSkills, parseSkillHatch, planRecord, skillPlanContext, skillPlanIds } from './lib/skill-plan.mjs';
 import { GOAL_STATUS, buildLoopConsent, conditionHash, consentAnswer, consentIsLive, detectCheck, dropGoalRecord, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { answerPrompt, startNote, startRun } from './lib/autopilot.mjs';
-import { hasSlash, stripRelayed, suggestionNote } from './lib/suggest.mjs';
+import { firedRules, hasSlash, stripRelayed, suggestionNote } from './lib/suggest.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
@@ -215,7 +215,7 @@ function startRefusal(payload, plan) {
   const cwd = workspaceOf(payload);
   let text;
   try {
-    text = readFileSync(resolve(cwd, plan), 'utf8');
+    text = readFileSync(resolve(projectOf(payload), plan), 'utf8');
   } catch {
     return `${plan} was not found`;
   }
@@ -335,7 +335,7 @@ function loopGoalAnswer(payload, root, consent, answer) {
 
 // A run route's first activation asks one goal question when the prompt names an objective (the words before a closing
 // activation word count as one), and no goal of this session is open and no question is pending. With a test command the hook records the question itself (no test run here) and tells the
-// model to end its first reply with it: Muse shows no hook text, so this is advisory. Without one, the model asks it after
+// model to end the reply that closes the turn's work with it, never to ask it in place of the work: Muse shows no hook text, so this is advisory. Without one, the model asks it after
 // its RED check through goal-propose --loop, which dry-runs and refuses a check that already passes.
 const RUN_GOAL_ROUTES = new Set(['lit-loop', 'litwork']);
 function loopGoalNote(hit, payload) {
@@ -356,7 +356,7 @@ function loopGoalNote(hit, payload) {
     const offer = buildLoopConsent({ cwd, check, objective, falsifyNow: false, sessionId: payload.session_id });
     if (!offer.consent) return null;
     writeGoalRecord(root, 'consent', offer.consent);
-    return `Native goal: LitMuse recorded one goal question for this run. End your first reply with exactly this line, asked once, and under it this answer guide as Markdown, its descriptions in the user's language and the answer words in English:\n${offer.line}\n\n${offer.guide}\nNever type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then keep the ledger authoritative.`;
+    return `Native goal: LitMuse recorded one goal question for this run. Do the work of this run first: the question never replaces it. End the reply that closes this turn's work with exactly this line, asked once, and under it this answer guide as Markdown, its descriptions in the user's language and the answer words in English:\n${offer.line}\n\n${offer.guide}\nNever type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then keep the ledger authoritative.`;
   } catch {
     return null;
   }
@@ -465,7 +465,7 @@ run((input) => {
     }
     if (step.kind === 'start-plan') {
       const plan = isTypedPlan(step.target?.plan) ? step.target.plan : null;
-      if (!plan || !planHasOpenRows(workspaceOf(payload), plan)) {
+      if (!plan || !planHasOpenRows(projectOf(payload), plan)) {
         emitContext('UserPromptSubmit', goHint('its plan has no open row'));
         return;
       }
@@ -491,6 +491,8 @@ run((input) => {
     // a slash command is the user's own route and gets none.
     const text = String(payload.prompt ?? '');
     const suggestion = text.trim() && !hasSlash(text) ? suggestionNote(text, SKILL_ROUTES) : null;
+    const fired = suggestion ? firedRules(text) : [];
+    if (fired.length) recordSuggestion(payload, fired);
     if (previous && previous.route) {
       writeSession(payload, { ...previous, route: null, turnId: payload.turn_id ?? null, pauseRequested });
       recordRoute(payload, { route: null, kind: 'clear' });
@@ -529,7 +531,7 @@ run((input) => {
   const named = hit.route === 'start-work' ? typedPlan(payload.prompt) : null;
   // The run record always names its plan, so a reader can tell a finished run by that plan's rows: the typed one, else
   // the one open plan start-work would pick. The context's approval line stays for a typed plan only.
-  const runPlan = hit.route === 'start-work' ? named ?? soleOpenPlan(workspaceOf(payload)) : null;
+  const runPlan = hit.route === 'start-work' ? named ?? soleOpenPlan(projectOf(payload)) : null;
   const skillPlan = skillPlanFor(hit, hatch);
   // A start-work start gets a run record; any other route keeps a run this session already has, so a side route
   // (a review, a debug) does not drop the parked queue.

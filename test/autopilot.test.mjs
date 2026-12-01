@@ -1202,3 +1202,52 @@ test('RF-S the native search tool over a folder that holds a protected place is 
   writeFileSync(sessionPath(ws, 'rfs', ENV), '{ not json');
   assert.equal(tool(ws, 'rfs', 'search', { pattern: 'KEY', directory: process.env.HOME }).code, 2, 'a damaged state file too');
 });
+
+// --- plan 2B group 1: one behaviour for a risky step (the model makes the call, the guard parks it, the inbox lists it) ---
+
+test('P2B-1 a push row is called and parked, never written off: the skill, the start note and the Stop nudge say one thing', () => {
+  const skill = readFileSync(new URL('../plugin/skills/start-work/SKILL.md', import.meta.url), 'utf8');
+  assert.match(skill, /\*\*Make the call\.\*\*/, 'the autopilot section tells the model to call a step the guard parks');
+  for (const old of [
+    '| complete | local inspection | stop before commit, push, tag or publish |',
+    '5. Stop before commit, push, tag, version bump or publish. State plainly',
+    '- Committing, pushing, bumping versions or approving host plugins as part of execution.',
+  ]) assert.ok(!skill.includes(old), `still says: ${old}`);
+  const ws = workspace({ rows: '- [ ] 1. Ship it\n- [ ] 2. Docs\n' });
+  const note = start(ws, 'p2b1').ctx;
+  assert.match(note, /make the call even for a push, tag, publish or version bump/);
+  assert.match(note, /parks it as tier X with its command and folder/);
+  assert.match(note, /only when no call can be made/);
+  assert.match(stop(ws, 'p2b1').stderr, /Make the call a row needs, even a push \(the guard parks it\)/);
+  assert.equal(bash(ws, 'p2b1', 'git push origin main').code, 2);
+  assert.match(wrapUp(ws, 'p2b1').stderr, /^1\. \[X\] `git push origin main`$/m);
+});
+
+test('P2B-8 the run guard knows the tools start-work prescribes: a child message, a progress note, and a monitor that carries no unchecked command', () => {
+  const ws = workspace();
+  start(ws, 'p2b8');
+  assert.equal(tool(ws, 'p2b8', 'subagent_send_message', { id: 'lane-1', message: 'TASK STILL ACTIVE: return the packet' }).code, 0);
+  assert.equal(tool(ws, 'p2b8', 'report_progress', { message: 'row 2 of 5' }).code, 0);
+  assert.equal(tool(ws, 'p2b8', 'monitor', { job: 'job-12' }).code, 0, 'following an existing job');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'node check.mjs' }).code, 0, 'a command the shell guard lets through');
+  assert.equal(state(ws, 'p2b8').run.parked.length, 0);
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'git push origin main' }).code, 2, 'a monitor never carries a step past the shell guard');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'npm run dev' }).code, 2);
+  assert.equal(tool(ws, 'p2b8', 'monitor', { watch: 'git push origin main' }).code, 2, 'a value that is not a plain id is parked');
+  assert.equal(tool(ws, 'p2b8', 'work_stop', { id: 'job-12' }).code, 2, 'ending background work stays with the user');
+  // review: a second command key, and a key the repo does not know, carry a program the guard has not read
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'ls', script: 'git push origin main' }).code, 2, 'two command keys');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { cmd: 'ls', command: 'ls' }).code, 2, 'two command keys, even the same text');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { program: 'deploy' }).code, 2, 'an unknown key with one plain word');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { run: 'make:release' }).code, 2);
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'node check.mjs', run: 'git push origin main' }).code, 2, 'an unknown key beside a checked command');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { id: 'job-12', timeout_ms: 5000 }).code, 0, 'the job id and a timeout');
+  assert.equal(tool(ws, 'p2b8', 'monitor', { command: 'node check.mjs', workdir: 'src' }).code, 0, 'a checked command with its folder');
+  // review: the helper runs in the folder the tool names, so a workdir outside the roots parks it
+  const away = outside();
+  const helper = new URL('../plugin/skills/start-work/scripts/ledger-append.mjs', import.meta.url).pathname;
+  const ledgerCmd = `node ${helper} --session s --kind note --text x`;
+  assert.equal(hook('pre-tool-use', { tool_name: 'bash', tool_input: { command: ledgerCmd }, session_id: 'p2b8', cwd: ws }, ws).code, 0, 'in the workspace');
+  assert.equal(hook('pre-tool-use', { tool_name: 'bash', tool_input: { command: ledgerCmd, workdir: away }, session_id: 'p2b8', cwd: ws }, ws).code, 2, 'a workdir outside every root');
+  assert.equal(tool(ws, 'p2b8', 'future_tool', { id: 'x' }).code, 2);
+});

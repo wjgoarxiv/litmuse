@@ -202,3 +202,18 @@ test('PostToolUse stamps the asking session on the question goal-propose just wr
   assert.doesNotMatch(prompt(ws, 'yes', 'someone-else'), /LIT IGNITED · start-work/);
   assert.match(prompt(ws, 'yes', 'planner'), /LIT IGNITED · start-work/);
 });
+
+test('P2B-5 a yes, a typed start and a bare start typed from a sub folder find the plan at the project root', () => {
+  const ws = project();
+  mkdirSync(join(ws, '.git'));
+  const sub = join(ws, 'src');
+  mkdirSync(sub);
+  proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'sub1' });
+  const yes = prompt(sub, 'yes', 'sub1');
+  assert.doesNotMatch(yes, /was not found/, yes);
+  assert.match(yes, /LIT IGNITED · start-work/);
+  const typed = prompt(sub, 'lit start plans/flag.md', 'sub2');
+  assert.match(typed, /Plan: plans\/flag\.md\. The typed command is the approval/);
+  assert.match(typed, /LitMuse start-work run: plans\/flag\.md\./);
+  assert.match(prompt(sub, 'lit start', 'sub3'), /LitMuse start-work run: plans\/flag\.md\./, 'the one open plan is found from the sub folder');
+});

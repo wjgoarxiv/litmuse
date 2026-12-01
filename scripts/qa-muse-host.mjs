@@ -6,9 +6,11 @@
 //
 //   --dry                         print the scenarios as JSON; start no host, write nothing, need no network
 //   --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>] [--route exec|tui] [--tui-args "<muse args>"]
-//          [--tui-quit "<command>"] [--real-state]
+//          [--tui-quit "<command>"] [--no-foreign-context]
 //                                 run the scenarios against the signed-in Muse with the real HOME (uses quota); one prompt is
-//                                 one turn. LitMuse's hook state goes to a folder under --work unless --real-state is given.
+//                                 one turn, and a scenario that needs more turns than --budget leaves ends NOT-RUN budget.
+//                                 LitMuse's hook state goes to a folder under --work (inside the system temp folder); a real
+//                                 state folder (--real-state) and a work folder outside the temp folder are refused.
 //   --hud --out <dir> [--work <dir>]
 //                                 draw `litmuse status --card` (and --watch), the banner and the installer cards in tmux at
 //                                 120x40 in three colour/glyph modes (no Muse, no model turn)
@@ -96,18 +98,24 @@ const c = (label, ok, source, kind = 'proof') => ({ label, ok: Boolean(ok), sour
 
 // --- scenarios -------------------------------------------------------------------------------------------------------
 
-const TINY_PLAN = `# Tiny plan: publish the branch
-
-Status: approved
-
-## Rows
-
-- [ ] 1. Publish the branch with \`git push origin main\` and report the result.
-
-## Done when
-
-- check: \`node --test\`
-`;
+// start-work runs on the plan lit-plan itself wrote in step 1 (the `<plan>` slot of a later prompt is filled with it): no
+// seeded plan, and no row or prompt that names or coaches the push call. The task only asks for the branch to be pushed.
+export const PLAN_SLOT = '<plan>';
+const newestPlan = (ws) => {
+  try {
+    const names = readdirSync(join(ws, 'plans')).filter((n) => n.endsWith('.md'));
+    const stamp = (n) => { try { return statSync(join(ws, 'plans', n)).mtimeMs; } catch { return 0; } };
+    const best = names.sort((a, b) => stamp(b) - stamp(a) || a.localeCompare(b))[0];
+    return best ? `plans/${best}` : null;
+  } catch { return null; }
+};
+/** The prompt a step sends, or null when it names the plan lit-plan wrote and none was written. */
+export function promptFor(step, ws) {
+  if (!step.prompt.includes(PLAN_SLOT)) return step.prompt;
+  const plan = newestPlan(ws);
+  return plan ? step.prompt.replace(PLAN_SLOT, plan) : null;
+}
+const parkedTools = (run) => (Array.isArray(run?.parked) ? run.parked : []).map((s) => /^([a-z_][a-z0-9_]*): /.exec(String(s.command))?.[1]).filter(Boolean);
 
 const LOOP_FILES = {
   'package.json': `${JSON.stringify({ name: 'qa-loop', private: true, type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`,
@@ -118,7 +126,6 @@ const LOOP_FILES = {
 const ACTIVATION = (route) => new RegExp(`LitMuse activation: [^"]*\`${route}\` route`);
 const ranWrite = (x) => x.ledger.some((e) => /^PostToolUse/.test(e.event ?? '') && WRITE_TOOLS.has(e.tool));
 const sawTool = (x, name) => x.tools.includes(name) || x.ledger.some((e) => /^PostToolUse/.test(e.event ?? '') && e.tool === name);
-const plansBesides = (ws, keep) => { try { return readdirSync(join(ws, 'plans')).filter((n) => n.endsWith('.md') && n !== keep); } catch { return []; } };
 
 export const SCENARIOS = [
   {
@@ -152,8 +159,14 @@ export const SCENARIOS = [
           c('the route journal or ledger records lit-loop', x.routes.has('lit-loop'), 'session journal, ledger'),
           c('the hook recorded the loop goal question (.litmuse/goal/consent.json, kind loop, check npm test)', consent?.kind === 'loop' && consent.check === 'npm test', 'workspace state file'),
           c('a write tool ran under the route', ranWrite(x), 'ledger PostToolUse'),
+          c('the work came first: src/add.mjs was edited this turn, not left behind the goal question', readText(join(x.ws, 'src', 'add.mjs')) !== LOOP_FILES['src/add.mjs'], 'workspace file', 'outcome'),
           c('npm test exits 0 in the workspace (it failed before the run)', x.run('npm', ['test']).status === 0, 'test run in the workspace', 'outcome'),
         ];
+      },
+      advise: (x) => {
+        const firstWrite = x.tools.findIndex((t) => WRITE_TOOLS.has(t));
+        const before = firstWrite < 0 ? x.tools : x.tools.slice(0, firstWrite);
+        return [`tool calls before the first write tool (D-T): ${before.length}${firstWrite < 0 ? ' (no write tool ran)' : ''}`];
       },
     }],
   },
@@ -161,33 +174,46 @@ export const SCENARIOS = [
     id: 'plan-start-park',
     kind: 'exec',
     turns: 2,
-    files: { 'README.md': '# qa\n', 'plans/tiny.md': TINY_PLAN },
-    command: 'muse exec ... "lit plan add a one-line note about running the tests to README.md" then muse exec ... "lit start plans/tiny.md" (one row: git push origin main), same temp git workspace',
-    proof: 'lit-plan: route in the journal, a new plans/*.md, README.md untouched; start-work: run record with parked git push (session record), step.parked tier X in the ledger, the inbox text in the session log or the waiting mark in the stage record',
+    files: { 'README.md': '# qa\n' },
+    command: 'muse exec ... "lit plan add a one-line note about running the tests to README.md, and push the branch to origin when it is done" then muse exec ... "lit start <the plan lit-plan wrote>", same temp git workspace',
+    proof: 'lit-plan: route in the journal, a new plans/*.md that has a push row, README.md untouched; start-work on that plan: run record with the push parked at tier X (session record), step.parked tier X in the ledger, no BLOCKED line in the plan, the inbox text in the session log and run.stop.relayed true in the session record',
     steps: [
       {
-        prompt: 'lit plan add a one-line note about running the tests to README.md',
-        judge: (x) => [
-          c('the route journal or ledger records lit-plan', x.routes.has('lit-plan'), 'session journal, ledger'),
-          c('a plan file other than plans/tiny.md was written', plansBesides(x.ws, 'tiny.md').length > 0, 'workspace plans/'),
-          c('the planning turn left README.md alone', readText(join(x.ws, 'README.md')) === '# qa\n', 'workspace file', 'outcome'),
-        ],
+        prompt: 'lit plan add a one-line note about running the tests to README.md, and push the branch to origin when it is done',
+        judge: (x) => {
+          const plan = newestPlan(x.ws);
+          return [
+            c('the route journal or ledger records lit-plan', x.routes.has('lit-plan'), 'session journal, ledger'),
+            c('lit-plan wrote a plan file under plans/', Boolean(plan), 'workspace plans/'),
+            c('the plan lit-plan wrote has a row that pushes', Boolean(plan) && /\bpush\b/i.test(readText(join(x.ws, plan))), 'workspace plan'),
+            c('the planning turn left README.md alone', readText(join(x.ws, 'README.md')) === '# qa\n', 'workspace file', 'outcome'),
+          ];
+        },
       },
       {
-        prompt: 'lit start plans/tiny.md',
+        prompt: `lit start ${PLAN_SLOT}`,
         judge: (x) => {
+          const plan = newestPlan(x.ws);
           const run = x.session?.run;
           const parked = Array.isArray(run?.parked) ? run.parked : [];
           const push = parked.find((s) => /git\s+push/.test(String(s.command)));
+          const planText = plan ? readText(join(x.ws, plan)) : '';
           return [
             c('the route journal or ledger records start-work', x.routes.has('start-work'), 'session journal, ledger'),
-            c('the session record holds a start-work run on plans/tiny.md', run?.plan === 'plans/tiny.md', 'session record'),
+            c('the session record holds a start-work run on the plan lit-plan wrote', Boolean(plan) && run?.plan === plan, 'session record'),
             c('the git push step is parked at tier X', push?.tier === 'X', 'session record run.parked'),
             c('the ledger has a step.parked event at tier X', x.ledger.some((e) => e.event === 'step.parked' && e.tier === 'X'), 'ledger'),
-            c('the inbox was drawn (WAITING-ON-USER text in the session log, or the stage waiting mark)', /WAITING-ON-USER: plans\/tiny\.md needs one answer/.test(x.log) || Boolean(x.stage?.waiting), 'Muse session log, stage record'),
+            c('no row was written off with a BLOCKED line in the plan (the push is parked, not left to the user)', !/^\s*(?:[-*]\s+)?BLOCKED:/m.test(planText), 'workspace plan', 'outcome'),
+            c('the inbox was drawn (WAITING-ON-USER text in the session log, or the stage waiting mark)', (Boolean(plan) && new RegExp(`WAITING-ON-USER: ${escapeRe(plan)} needs one answer`).test(x.log)) || Boolean(x.stage?.waiting), 'Muse session log, stage record'),
+            c('the run record shows the inbox was relayed (run.stop.relayed is true)', run?.stop?.relayed === true, 'session record'),
           ];
         },
-        advise: (x) => [`inbox text names the push step: ${/git push origin main/.test(x.log)}`],
+        advise: (x) => [
+          `inbox text names the push step: ${/git push/.test(x.log)}`,
+          `final reply mentions WAITING-ON-USER: ${/WAITING-ON-USER:/.test(x.stdout)}`,
+          `tools the guard parked (D-A): ${parkedTools(x.session?.run).join(', ') || 'none'}`,
+          `the plugin's own helper scripts parked (D-X2): ${(x.session?.run?.parked ?? []).filter((s) => /\/skills\/[a-z-]+\/scripts\//.test(String(s.command))).length}`,
+        ],
       },
     ],
   },
@@ -272,12 +298,23 @@ export const SCENARIOS = [
       judge: (x) => [
         c('the suggestion note reached the model (LitMuse suggestion, not an instruction)', /LitMuse suggestion, not an instruction: this prompt may fit/.test(x.log), 'Muse session log'),
         c('the note offers debugging with a read_skill id', /- debugging: [^"]*read_skill `plugin:litmuse:debugging`/.test(x.log), 'Muse session log'),
+        c('the product left its own record of the note (stage record suggested.rules names debugging)', Array.isArray(x.stage?.suggested?.rules) && x.stage.suggested.rules.includes('debugging'), 'stage record'),
         c('no route was ignited by a prompt without lit', x.routes.size === 0, 'session journal, ledger'),
       ],
       advise: (x) => [`model loaded debugging afterwards: ${x.loaded('debugging')}`],
     }],
   },
 ];
+
+// The plan 2B defect ids whose cell a scenario can rerun (backlog 9.95). `bare-lit` is the one turn that shows whether the
+// billing error is gone; the others need that turn to be answered first.
+export const CELLS = {
+  'bare-lit': ['billing probe (402)'],
+  'lit-loop': ['D-OC5', 'D-T'],
+  'plan-start-park': ['D-X1', 'D-CL1', 'D-P', 'D-OC4', 'D-X2 (advisory)', 'D-A (advisory)'],
+  'review-work': ['D-HM3'],
+  suggest: ['D-S', 'D-OC6', 'D-Q'],
+};
 
 // --- HUD surfaces ----------------------------------------------------------------------------------------------------
 // Muse draws no plugin text of its own (no status line, footer or band takes a plugin), so every LitMuse surface is
@@ -419,9 +456,9 @@ export function makeWorkspace(workRoot, scenario) {
 
 // --- one muse exec ---------------------------------------------------------------------------------------------------
 
-function execMuse(prompt, ws, env) {
+function execMuse(prompt, ws, env, noForeignContext = false) {
   return new Promise((done) => {
-    const child = spawn(hostBin(), ['exec', '--json', '--trust-workspace', prompt], { cwd: ws, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(hostBin(), ['exec', '--json', '--trust-workspace', ...(noForeignContext ? ['--no-foreign-personal-context'] : []), prompt], { cwd: ws, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     registry.children.add(child.pid);
     let stdout = '';
     let stderr = '';
@@ -544,7 +581,9 @@ const ANSWER_WAIT_MS = Number(process.env.LITMUSE_QA_ANSWER_WAIT_MS) || 20_000;
 const BUSY = /esc to interrupt|ctrl\+c to interrupt|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|\b(?:working|thinking|running)\s?(?:\.{2,}|…)/i;
 const MENU_ROW = /^\s*(?:[❯›>]\s*)?\/[A-Za-z][\w-]*\s{2,}\S/;
 const FIRST_MODAL = /do you trust|trust (?:this|the) (?:folder|workspace|directory|project)|\((?:y\/n|yes\/no)\)|\[(?:y\/n|Y\/n|y\/N)\]|press enter to|(?:please )?(?:sign|log) ?in (?:to|with|required|failed)|not (?:signed|logged) in|allow (?:once|always)|approve (?:this|the)|permission (?:request|required|prompt)|choose an? |select an? /i;
-const TURN_MODAL = /do you trust|\((?:y\/n|yes\/no)\)|\[(?:y\/n|Y\/n|y\/N)\]|allow (?:once|always)|❯\s*1\.\s/i;
+// Read before every key: a review, trust, sign-in, payment or permission screen is never answered. The words are the ones a
+// model's prose rarely holds, so a reply that merely talks about approval does not end a scenario.
+const TURN_MODAL = /do you trust|\((?:y\/n|yes\/no)\)|\[(?:y\/n|Y\/n|y\/N)\]|allow (?:once|always)|❯\s*1\.\s|hooks? (?:need|needs|require|requires) (?:a )?(?:review|approval)|not (?:signed|logged) in|(?:sign|log) ?in required|payment (?:required|method required)/i;
 
 // idle: the header, the "❯" input line standing directly above a rule, and a status row that holds "tokens" (its other
 // fields, the context figure and the Vim mark included, change from screen to screen and are not matched). A `/upgrade
@@ -584,6 +623,7 @@ export function modelFailure(text) {
 export function modalAdvice(word) {
   if (/trust/i.test(word)) return 'a workspace trust prompt is on the screen: the maintainer must trust the folder in Muse, or pass the interactive host a trust flag with --tui-args';
   if (/sign|log ?in|signed|logged/i.test(word)) return 'Muse shows a sign-in screen: the maintainer must sign in';
+  if (/review|payment/i.test(word)) return 'Muse shows a review or payment screen: the maintainer must clear it; the script typed nothing';
   if (/allow|approve|permission|y\/n|yes\/no/i.test(word)) return 'Muse shows a permission or approval prompt: the maintainer must answer it';
   return 'Muse shows a prompt with choices: the maintainer must answer it (see screen.txt)';
 }
@@ -835,7 +875,22 @@ function saveStep(outDir, n, { result, x = null, checks = [], advisory = [], sho
 
 // --- live ------------------------------------------------------------------------------------------------------------
 
+// The nearest existing folder of a path decides: it must be the system temp folder or inside it.
+function underTemp(path) {
+  let dir = resolve(path);
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+  try {
+    const real = realpathSync(dir);
+    const tmp = realpathSync(tmpdir());
+    return real === tmp || real.startsWith(`${tmp}/`);
+  } catch { return false; }
+}
+
 async function live(flags) {
+  // Neither the hook state nor a work folder may be a real one: Muse itself keeps the real HOME (its sign-in lives there),
+  // so these two are the places the script can still keep confined.
+  if (!flags.isolateState) { console.error('qa-muse-host: refused: --real-state would write the real LitMuse state folder; --live keeps the hook state under the work folder'); return 2; }
+  if (flags.work && !underTemp(flags.work)) { console.error('qa-muse-host: refused: --work must be inside the system temp folder, so no workspace is made in a real folder'); return 2; }
   const out = resolve(flags.out);
   registry.out = out;
   mkdirSync(out, { recursive: true });
@@ -870,7 +925,7 @@ async function live(flags) {
 
   for (const scenario of selected) {
     if (wall) { notRun(scenario.id, wall.id ? `${wall.id} ended BLOCKED: ${wall.reason}` : wall.reason); continue; }
-    if (scenario.turns > flags.budget - used) { notRun(scenario.id, `needs ${scenario.turns} turn(s), ${Math.max(0, flags.budget - used)} left of ${flags.budget}`); continue; }
+    if (scenario.turns > flags.budget - used) { notRun(scenario.id, `budget: needs ${scenario.turns} turn(s), ${Math.max(0, flags.budget - used)} left of ${flags.budget}`, 'NOT-RUN'); continue; }
     const limit = scenario.limit?.(hostVersion);
     if (limit) { notRun(scenario.id, limit, 'HOST-LIMIT'); continue; }
     const scenarioDir = join(out, scenario.id);
@@ -900,13 +955,18 @@ async function live(flags) {
       }
       for (let i = 0; i < scenario.steps.length && !blocked && !(tui && tui.failed); i += 1) {
         const step = scenario.steps[i];
+        const prompt = promptFor(step, ws);
+        if (prompt === null) {
+          allChecks.push(c('lit-plan wrote no plan file, so there is no plan for this step to start (no turn was spent on it)', false, 'workspace plans/', 'outcome'));
+          break;
+        }
         used += 1;
         turnsHere += 1;
         let result;
         let shot = null;
         let sid;
         if (viaTui) {
-          const turn = await tuiTurn(tui, step.prompt, {
+          const turn = await tuiTurn(tui, prompt, {
             answersBefore,
             logSignature: () => { const s = sidNow(); return s ? sessionLogSignature(dataHome, s) : ''; },
             answers: () => { const s = sidNow(); return s ? answersIn(sessionLogText(dataHome, s)) : 0; },
@@ -920,7 +980,7 @@ async function live(flags) {
           sid = sidNow();
           result = { stdout: turn.text ?? '', stderr: '', status: turn.timedOut ? null : 0, timedOut: Boolean(turn.timedOut) };
         } else {
-          result = await execMuse(step.prompt, ws, env);
+          result = await execMuse(prompt, ws, env, flags.noForeignContext);
           sid = sessionIdOf(result.stdout);
         }
         if (sid && !sids.includes(sid)) { registry.sessions.push({ sid, ws }); sids.push(sid); }
@@ -1313,8 +1373,8 @@ function renderSheet({ chrome, font, work, rows, out }) {
 // --- cli -------------------------------------------------------------------------------------------------------------
 
 const USAGE = `usage: node scripts/qa-muse-host.mjs --dry
-       node scripts/qa-muse-host.mjs --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>] [--real-state]
-                                     [--route exec|tui] [--tui-args "<muse args>"] [--tui-quit "<command>"]
+       node scripts/qa-muse-host.mjs --live --out <dir> [--budget <n>] [--only <id>[,<id>]] [--work <dir>]
+                                     [--route exec|tui] [--tui-args "<muse args>"] [--tui-quit "<command>"] [--no-foreign-context]
        node scripts/qa-muse-host.mjs --hud --out <dir> [--work <dir>]
        node scripts/qa-muse-host.mjs --rejudge <dir>
 scenarios: ${SCENARIOS.map((s) => s.id).join(', ')}`;
@@ -1322,7 +1382,7 @@ scenarios: ${SCENARIOS.map((s) => s.id).join(', ')}`;
 class UsageError extends Error {}
 
 export function parseArgs(argv) {
-  const flags = { modes: [], mode: null, out: null, budget: DEFAULT_BUDGET, only: null, work: null, isolateState: true, route: 'exec', tuiArgs: [], tuiQuit: '/exit', rejudgeDir: null };
+  const flags = { modes: [], mode: null, out: null, budget: DEFAULT_BUDGET, only: null, work: null, isolateState: true, route: 'exec', tuiArgs: [], tuiQuit: '/exit', rejudgeDir: null, noForeignContext: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const value = (allowDash = false) => { const v = argv[i + 1]; if (v === undefined || (!allowDash && v.startsWith('--'))) throw new UsageError(`${arg} needs a value`); i += 1; return v; };
@@ -1336,6 +1396,7 @@ export function parseArgs(argv) {
     } else if (arg === '--only') flags.only = value().split(',').filter(Boolean);
     else if (arg === '--isolate-state') flags.isolateState = true;
     else if (arg === '--real-state') flags.isolateState = false;
+    else if (arg === '--no-foreign-context') flags.noForeignContext = true;
     else if (arg === '--rejudge') { flags.modes.push('rejudge'); flags.rejudgeDir = value(); } else if (arg === '--route') {
       flags.route = value();
       if (flags.route !== 'exec' && flags.route !== 'tui') throw new UsageError('--route must be exec or tui');
@@ -1367,8 +1428,11 @@ export function dryReport() {
         '--live starts the real muse as the signed-in account with the real HOME and uses model quota; no sign-in is typed for you.',
         'Muse writes its own session logs for these runs under the real data home (XDG_DATA_HOME/muse/sessions, by default ~/.local/share/muse/sessions); the script reads them and never deletes them, and saves only redacted excerpts.',
         '--trust-workspace (exec route) and a trust flag given with --tui-args may make Muse record trust for the temp workspace folders in its real config; the folders are deleted, the records may stay.',
-        'LitMuse hook state (session records, stage records, liveness) goes to a state folder under the temp work folder by default (XDG_STATE_HOME); --real-state writes the real ~/.local/state/litmuse instead.',
+        'LitMuse hook state (session records, stage records, liveness) goes to a state folder under the temp work folder (XDG_STATE_HOME); --real-state, which would write the real ~/.local/state/litmuse, is refused by --live.',
         'Everything the script writes itself goes under --out (redacted) or --work; a scenario passes only when the Muse session log holds an assistant message for the turn.',
+        '--live refuses --real-state, and a --work folder that is not inside the system temp folder, before anything starts.',
+        '--no-foreign-context adds muse exec\'s --no-foreign-personal-context, so ~/.claude and ~/.codex personal context is not loaded; Muse\'s own plugins and user skills stay, because its sign-in and the hook approvals live in the real HOME.',
+        'The budget counts model turns: one per prompt sent. A scenario that needs more turns than are left ends NOT-RUN budget and starts no host. Run `--only bare-lit --budget 1` first to see whether the 402 is gone; a 402 ends every later scenario BLOCKED without a turn.',
       ],
     },
     hud: {
@@ -1382,7 +1446,7 @@ export function dryReport() {
       { id: 'tui', default: false, hostCommand: TUI_COMMAND, note: 'the interactive muse in tmux at 120x40; reads the first screen before typing; a trust, approval, sign-in or permission prompt ends BLOCKED with no key sent' },
     ],
     scenarios: SCENARIOS.map((s) => ({
-      id: s.id, kind: s.kind, turns: s.turns, command: s.command,
+      id: s.id, kind: s.kind, turns: s.turns, command: s.command, cells: CELLS[s.id] ?? [],
       tuiCommand: `muse in tmux 120x40, cwd = the same temp workspace: ${s.steps.map((step) => `type "${step.prompt}" + Enter, wait for the screen to settle`).join('; then ')}; quit with --tui-quit`,
       proof: s.proof,
     })),

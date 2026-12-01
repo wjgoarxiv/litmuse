@@ -78,6 +78,24 @@ test('S-B-03 a prompt with no fitting rule gets only the compact catalog line', 
   for (const id of CATALOG_SKILLS) assert.ok(existsSkill(id), `${id} is a LitMuse skill`);
 });
 
+test('P2B-6 a fired suggestion leaves one record in the session\'s stage file; a catalog line, a lit prompt and a slash prompt leave none', () => {
+  const stageOf = (id) => {
+    try { return JSON.parse(readFileSync(join(STATE_HOME, 'litmuse', 'stage', `${id}.json`), 'utf8')); } catch { return null; }
+  };
+  const ctx = submit('plot this csv');
+  assert.match(ctx, /LitMuse suggestion/);
+  const rec = stageOf(`s${n}`);
+  assert.deepEqual(rec?.suggested?.rules, ['lit-scientific-visualization']);
+  assert.equal(typeof rec.suggested.at, 'number');
+  assert.equal(rec.route, null, 'it is a record of a note, not a route');
+  const latest = (() => { try { return JSON.parse(readFileSync(join(STATE_HOME, 'litmuse', 'stage', 'latest.json'), 'utf8')); } catch { return {}; } })();
+  assert.ok(!Object.values(latest).some((v) => v.session === `s${n}`), 'a suggestion does not make this the session the card follows');
+  for (const text of ['thanks', 'lit plot this csv', '/help plot this csv']) {
+    submit(text);
+    assert.equal(stageOf(`s${n}`)?.suggested, undefined, text);
+  }
+});
+
 test('S-B-04 lit prompts and slash commands never get a suggestion', () => {
   assert.doesNotMatch(submit('lit plot this csv'), /LitMuse suggestion/);
   assert.doesNotMatch(submit('/help plot this csv'), /LitMuse suggestion|LitMuse skills/);

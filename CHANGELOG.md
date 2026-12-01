@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).
+- During a start-work run, a row that needs a push, tag, publish or version bump is now called, not written off. The guard parks the call with its command and folder, the end-of-run list shows it, and the run goes on. `BLOCKED:` is kept for a row no call can finish. The skill text and the hook messages now say the same thing.
+- The plugin's own helper scripts that the skills tell the model to run (`next-row`, `ledger-append`, `check-plan`, `check-goal`, `check-lanes`) now run during a start-work run instead of parking as a script outside the workspace. A helper runs only in a folder the run may write, and only as the first word after `node`. Any other script outside the workspace still parks. During a run, `node` with `--eval=`, `--print=`, `-pe`, `--require`, `-r`, `--import`, `--loader` or `--experimental-loader` before the script is now held, in both the `--flag value` and the `--flag=value` form. An interpreter (`node`, `python3`, `perl`, `ruby`, `php`, `tsx`) with no script word, which reads its code from a pipe, `<` or `-`, is held, except the version, help and `node --test` forms.
+- `yes`, `lit start plans/<name>.md` and a bare `lit start` typed from a sub folder of the project now find the plan at the project root. Before, `yes` answered "was not found".
+- A suggestion note that fires leaves one record in the session's stage file (`suggested.rules` and `suggested.at`), so a test or a QA script can read that it fired. A catalog line, a `lit` prompt and a slash command leave none.
+- The start-work guard now lets `subagent_send_message` and `report_progress` through. `monitor` is checked as a shell step when it carries exactly one command key, and passes when it only names a job (`id`, `job`, `job_id`, `task_id`, `timeout`, `timeout_ms`); two command keys or any other key park it, and `work_stop` still parks.
+- A lit-loop with a test command now does its work first. The goal question comes at the end of that turn's work, not instead of it, so a one-shot run still edits the file.
+
 ## 0.1.26 — 2026-12-01
 
 - Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).

@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir, tmpdir, userInfo } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 // The start-work run guard reads one shell command and says what happens to it while a run is active:
 //   allow   ordinary local work in the workspace or in a plan `Scope roots:` folder granted `write`
@@ -210,7 +211,10 @@ const OPAQUE = new Set(['pushd', 'popd', 'builtin', 'command', 'exec', 'eval', '
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish']);
 const RUNNERS = new Set(['node', 'python', 'python3', 'perl', 'ruby', 'php', 'tsx', 'ts-node', ...SHELLS]);
-const INLINE_FLAG = /^(?:-e|-p|-c|-lc|-ic|-[a-z]*c|--eval|--print|-E|-r)$/;
+const EVAL_CLUSTER = /^-[A-Za-z]*[eE][A-Za-z]*$/;
+const VERSION_HELP = new Set(['--version', '-v', '-V', '--help', '-h']);
+const NODE_CODE_FLAG =/^(?:-[A-Za-z]*[epi][A-Za-z]*|-r.*|--(?:eval|print|require|import|loader|experimental-loader|interactive)(?:=.*)?)$/;
+const INLINE_FLAG =/^(?:-e|-p|-c|-lc|-ic|-[a-z]*c|--eval|--print|-E|-r)$/;
 const NETWORK = new Set(['curl', 'wget', 'ssh', 'scp', 'sftp', 'rsync', 'ftp', 'nc', 'ncat', 'telnet', 'docker', 'podman', 'aws',
   'gcloud', 'az', 'kubectl', 'helm', 'terraform', 'gh', 'npx', 'bunx', 'pipx', 'vercel', 'netlify', 'fly', 'flyctl', 'heroku',
   'firebase', 'twine', 'gsutil', 's3cmd', 'muse']);
@@ -1038,6 +1042,16 @@ function deleter(st, ctx, paths, label) {
   return { level: 'X', reason: `\`${label}\` cannot be undone` };
 }
 
+// The plugin's own helper scripts the skills tell the model to run during a run. Each only reads, or appends one line
+// under `.litmuse/` in the current folder; any other script in the plugin folder stays a script outside the workspace.
+const OWN_HELPERS = [
+  ['start-work', 'next-row.mjs'],
+  ['start-work', 'ledger-append.mjs'],
+  ['lit-plan', 'check-plan.mjs'],
+  ['litgoal', 'check-goal.mjs'],
+  ['review-work', 'check-lanes.mjs'],
+].map(([skill, file]) => realOr(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', skill, 'scripts', file)));
+
 function runner(st, ctx, verb, args) {
   if (verb.includes('/')) {
     const f = pathFacts(st, ctx, verb);
@@ -1049,13 +1063,30 @@ function runner(st, ctx, verb, args) {
   if (args.some((a) => INLINE_FLAG.test(a)) && (verb !== 'node' || args.some((a) => /^(?:-e|-p|--eval|--print)$/.test(a)))) {
     return { level: 'held', reason: `inline code (\`${verb} ${flag}\`)` };
   }
+  const codeFlag = ['node', 'tsx', 'ts-node'].includes(verb) ? NODE_CODE_FLAG : ['perl', 'ruby'].includes(verb) ? EVAL_CLUSTER : null;
+  if (codeFlag) {
+    // Flags before the script run code the guard cannot read: inline code (also `--eval=`, `-pe`, perl's `-ne`), a preload
+    // (`--require`, `-r`, `--import`) or a loader, in both the `--flag value` and the `--flag=value` form, and the
+    // interactive prompt.
+    const at = args.findIndex((a) => !a.startsWith('-'));
+    const bad = (at < 0 ? args : args.slice(0, at)).find((a) => codeFlag.test(a));
+    if (bad) return { level: 'held', reason: `\`${verb} ${bad}\` runs code the guard cannot read` };
+  }
   if (SHELLS.has(verb) && (!script || firstIsFlag)) return { level: 'held', reason: `\`${verb}\` reading commands the guard cannot see` };
-  if (!script) return { level: 'allow' };
+  if (!script) {
+    // With no script word an interpreter reads its code from stdin (a pipe, `<`, a lone `-`, or nothing): only the
+    // version, help and `node --test` forms, which run no code of the model's, pass.
+    const plain = args.length > 0 && (args.every((a) => VERSION_HELP.has(a)) || (verb === 'node' && args.includes('--test')));
+    return plain ? { level: 'allow' } : { level: 'held', reason: `\`${verb}\` with no script reads its code from stdin, which the guard cannot see` };
+  }
   if ((verb === 'python' || verb === 'python3') && args[0] === '-m') {
     return /^(?:pytest|unittest)$/.test(args[1] ?? '') ? { level: 'allow' } : { level: 'X', reason: `\`${verb} -m ${args[1] ?? ''}\` runs a module that is not the project's test runner` };
   }
   const f = pathFacts(st, ctx, script);
-  if (!f.writable) return { level: 'X', reason: `a script outside the workspace (${f.abs})` };
+  // A helper is the first word after `node` (no flag before it) and runs only where the run may write: ledger-append
+  // appends under the current folder, so a folder outside the roots, a read-only Scope root or a home folder parks it.
+  const ownHelper = verb === 'node' && f.exists && OWN_HELPERS.includes(f.real) && args[0] === script && pathFacts(st, ctx, '.').writable;
+  if (!f.writable && !ownHelper) return { level: 'X', reason: `a script outside the workspace (${f.abs})` };
   return { level: 'allow' };
 }
 

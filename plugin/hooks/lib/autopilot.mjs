@@ -158,7 +158,7 @@ export function startNote(run, short = false) {
   const intact = run.consentHash === null || run.consentHash === run.planHash;
   if (run.charter.length && intact) lines.push(`Run charter in force (granted by this start): ${run.charter.map((c) => `commit on ${c.branch} in ${c.repo}`).join('; ')}. Say this charter in one line of your first reply; it never covers push, tag, publish, reset or a version bump.`);
   if (!intact) lines.push('The plan\'s Run charter or Scope roots lines changed after the approval question, so this run has project grants only. Say so to the user in one line of your first reply.');
-  lines.push('A step the guard parks is set aside for the user\'s one wrap-up answer: continue with the next row instead of stopping to ask. Write `BLOCKED: <reason>` under a row a user answer can unblock and `IMPOSSIBLE: <reason>` under one no answer can, then move on.');
+  lines.push('A step the guard parks is set aside for the user\'s one wrap-up answer: continue with the next row instead of stopping to ask. When a row needs one, make the call even for a push, tag, publish or version bump: the guard parks it as tier X with its command and folder and the inbox lists it. Write `BLOCKED: <reason>` under a row a user answer can unblock and `IMPOSSIBLE: <reason>` under one no answer can, only when no call can be made for it, then move on.');
   if (run.goalNative) lines.push(`This plan opts in to a native goal (\`goal: native\`): its objective must end with "${GOAL_SELF_END}".`);
   else if (run.goalByConsent) lines.push(`The user's \`yes goal\` armed a native goal for this run: its objective must end with "${GOAL_SELF_END}".`);
   else lines.push('This plan has no `goal: native` line: do not create a native goal; the start-work hooks drive the run.');
@@ -455,7 +455,7 @@ export function driveStop(payload, state) {
     budget.blocks += 1;
     save();
     const same = !fresh || budget.lastRows === budget.rows ? ' No row changed since the last stop.' : '';
-    return { block: `LitMuse start-work: ${text}${same} Keep going without asking; write BLOCKED: or IMPOSSIBLE: under a row you cannot finish and move to the next.` };
+    return { block: `LitMuse start-work: ${text}${same} Keep going without asking. Make the call a row needs, even a push (the guard parks it); write BLOCKED: or IMPOSSIBLE: only under a row no call can finish, and move to the next.` };
   };
 
   const open = plan.rows.filter((r) => !r.done);

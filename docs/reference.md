@@ -192,7 +192,7 @@ the model once to run the check and close the goal on exit 0; `lit cancel` close
 
 A lit-loop or litwork run with no plan gets one question of its own. When the project has a test command (`npm test`,
 `pytest`, `cargo test`, `go test ./...`) and the prompt names an objective, the prompt hook records the question at the
-run's first activation, without running any test, and tells the model to end its first reply with
+run's first activation, without running any test, and tells the model to do the run's work first and end the reply that closes it with
 ``Set goal for this lit-loop: /goal `npm test` exits 0 and this is done: <objective> [lit:4c7a9a52]? (yes / no)``. Muse shows no
 hook text, so the question depends on the model repeating it, together with the answer guide the hook hands over (`yes`
 sets the goal and the loop goes on, `no` goes on without one). An exact `yes` from the asking session, on the next prompt

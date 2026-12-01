@@ -126,7 +126,21 @@ const PLAN_HINT = 'Write the plan under plans/ with write_file; implementation w
 const READ_PATH_TOOLS = new Set(['read_file', 'search']);
 // Tools a run may call without parking: reads, the run's own goal and todo bookkeeping, and child agents (a child
 // is bound to the run's guard at SubagentStart).
-const RUN_KNOWN_TOOLS = new Set([...READ_ONLY_TOOLS, 'subagent_spawn', 'update_goal', 'write_todos', 'write_memory']);
+const RUN_KNOWN_TOOLS = new Set([...READ_ONLY_TOOLS, 'subagent_spawn', 'subagent_send_message', 'report_progress', 'update_goal', 'write_todos', 'write_memory']);
+
+// `monitor` follows a job or starts one (start-work SKILL.md: "follows servers and long jobs"). The repo knows no schema
+// for it, so only these keys are read: one command key (checked by the shell guard like a `bash` call, with the same
+// folder keys) or a job id and a time limit. A second command key or any other key parks the call, because an unknown
+// key may carry a program the guard has not read.
+const MONITOR_COMMAND_KEYS = ['command', 'cmd', 'script'];
+const MONITOR_DIR_KEYS = ['workdir', 'cwd', 'working_directory'];
+const MONITOR_JOB_KEYS = ['id', 'job', 'job_id', 'task_id', 'timeout', 'timeout_ms'];
+const PLAIN_ID = /^[A-Za-z0-9_.:-]{1,80}$/u;
+const monitorKeysKnown = (input) => Object.keys(input).every((k) => [...MONITOR_COMMAND_KEYS, ...MONITOR_DIR_KEYS, ...MONITOR_JOB_KEYS].includes(k));
+const monitorCommands = (input) => MONITOR_COMMAND_KEYS.filter((k) => input[k] !== undefined).length;
+const monitorHasCommand = (tool, input) => tool === 'monitor' && monitorKeysKnown(input) && monitorCommands(input) === 1;
+const monitorIsPlain = (tool, input) => tool === 'monitor' && monitorKeysKnown(input) && monitorCommands(input) === 0
+  && Object.values(input).every((v) => v === null || ['number', 'boolean'].includes(typeof v) || (typeof v === 'string' && PLAIN_ID.test(v)));
 
 // During a start-work run (a child lane uses its parent's run): steps that need the user's word are parked for the
 // one wrap-up answer, secrets and host homes are refused, and a native goal is armed only on a `goal: native` plan.
@@ -148,7 +162,7 @@ function startWorkGuard(payload, state, tool, input, cwd) {
   const stop = (message) => block(onPurpose(message));
   if (tool === 'bash_input') {
     stop(park(owner.payload, owner.state, { command: `bash_input: ${String(input.input ?? input.text ?? input.chars ?? '')}`, cwd, tier: 'X', held: 'input to a running shell cannot be checked', reason: 'input to a running shell' }));
-  } else if (SHELL_TOOLS.has(tool)) {
+  } else if (SHELL_TOOLS.has(tool) || monitorHasCommand(tool, input)) {
     let command = input.command ?? input.cmd ?? input.script;
     if (Array.isArray(command)) command = command.join(' ');
     const dir = [input.workdir, input.cwd, input.working_directory].find((d) => typeof d === 'string' && d);
@@ -166,7 +180,7 @@ function startWorkGuard(payload, state, tool, input, cwd) {
     // BLOCKED host fact: Muse is not known to name the child session in SubagentStart, so a working child could act
     // outside the run guard. Only read-only litmuse/* agents start during a run.
     stop(park(owner.payload, owner.state, { command: `subagent_spawn: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: 'a working child agent runs outside the run guard', reason: `a ${input.subagent_type ?? 'general-purpose'} child agent` }));
-  } else if (!RUN_KNOWN_TOOLS.has(tool) && tool !== 'create_goal') {
+  } else if (!RUN_KNOWN_TOOLS.has(tool) && tool !== 'create_goal' && !monitorIsPlain(tool, input)) {
     // Any other tool (cron, MCP servers, tools a later Muse adds) may run code or reach outside where the guard cannot
     // look, so it is held for the user's own decision and never replayed.
     stop(park(owner.payload, owner.state, { command: `${tool}: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: `the ${tool} tool may run code the run guard cannot check`, reason: `the ${tool} tool` }));
