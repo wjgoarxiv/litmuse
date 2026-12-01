@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`litmuse install` offers it, or `muse plugins approve litmuse:hook:<id>`).
+- The one-shot record behind `go` is now claimed by one hook only. Before, two hooks running at the same moment could both take it.
+- The prose check now judges a file by its path inside the project. Before, a project kept under a folder named `plans`, `evidence` or a dot folder had every file skipped.
+
 ## 0.1.25 — 2026-12-01
 
 - No hook changed, so Muse does not ask you to approve the hooks again after this update.
