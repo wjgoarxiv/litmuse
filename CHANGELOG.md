@@ -9,6 +9,7 @@
 - A suggestion note that fires leaves one record in the session's stage file (`suggested.rules` and `suggested.at`), so a test or a QA script can read that it fired. A catalog line, a `lit` prompt and a slash command leave none.
 - The start-work guard now lets `subagent_send_message` and `report_progress` through. `monitor` is checked as a shell step when it carries exactly one command key, and passes when it only names a job (`id`, `job`, `job_id`, `task_id`, `timeout`, `timeout_ms`); two command keys or any other key park it, and `work_stop` still parks.
 - A lit-loop with a test command now does its work first. The goal question comes at the end of that turn's work, not instead of it, so a one-shot run still edits the file.
+- `litmuse doctor` now says in its closing line that Muse does not run the hooks and agents that still wait for approval, and that an update asks again for every hook whose code changed. The README says the same for hooks, not only agents.
 
 ## 0.1.26 — 2026-12-01
 

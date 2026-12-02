@@ -29,6 +29,15 @@ test('unapproved capabilities read "approval needed", never PASS', async () => {
   assert.doesNotMatch(out.text(), /LitMuse doctor: PASS/);
 });
 
+test('after an update that left hooks unapproved, doctor says plainly that Muse does not run them yet', async () => {
+  const { env } = sandbox();
+  await install({ env, flags: { yes: true }, interactive: false, print: quiet });
+  const out = collect();
+  await doctor({ env, flags: {}, print: out.print });
+  assert.match(out.text(), /installed, 21 approvals needed\. Muse does not run [^\n]*hooks[^\n]*until [^\n]*approved/);
+  assert.match(out.text(), /The person who uses Muse runs the commands above\./);
+});
+
 test('after the approvals doctor passes and lists every skill and the catalog bytes', async () => {
   const { env } = sandbox();
   await install({ env, flags: { yes: true, approve: true }, interactive: false, print: quiet });
