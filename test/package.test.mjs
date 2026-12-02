@@ -26,7 +26,7 @@ test('READMEs: both languages, the packed motion cover with its reduced-motion s
     assert.match(text, /<source media="\(prefers-reduced-motion: reduce\)" srcset="\.\/docs\/assets\/cover-motion-still\.webp" \/><img src="\.\/docs\/assets\/cover-motion\.webp"/, `${f}: cover`);
     assert.match(text, /seven|일곱/, `${f}: seven-member family`);
     assert.match(text, /docs\/hud-preset\.md/, `${f}: hud preset link`);
-    assert.match(text, /npx @litfamily\/litmuse install/, `${f}: install line`);
+    assert.match(text, /npx @litfamily\/litmuse@latest install/, `${f}: install line`);
     assert.doesNotMatch(text, /\b\w+, not \w+/, `${f}: X, not Y pair`);
   }
   for (const asset of ['docs/assets/cover-motion.webp', 'docs/assets/cover-motion-still.webp']) {

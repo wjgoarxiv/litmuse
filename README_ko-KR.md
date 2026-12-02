@@ -43,7 +43,7 @@ Muse가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고치�
 설치는 한 줄입니다. 그다음 프로젝트에서 Muse를 여세요(처음 써 보는 전체 과정은 [빠른 시작](#빠른-시작)에 있습니다).
 
 ```bash
-npx @litfamily/litmuse install
+npx @litfamily/litmuse@latest install
 ```
 
 ## 길 고르기
@@ -72,8 +72,8 @@ Node.js 20 이상과, 한 번 로그인해 둔 Muse Code가 필요합니다.
 아무 폴더에서 실행합니다.
 
 ```bash
-npx @litfamily/litmuse install
-npx @litfamily/litmuse doctor
+npx @litfamily/litmuse@latest install
+npx @litfamily/litmuse@latest doctor
 ```
 
 세 줄로 줄이면 계획 세션은 이렇게 흘러갑니다.
@@ -101,7 +101,7 @@ lit-adhd 수집기. 설치 그림 두 장은 실제 Muse 세션이 아니라 Mus
 
 ### 설치하고 한 번 승인하기
 
-`npx @litfamily/litmuse install`은 질문을 하나 합니다. Muse는 플러그인 훅과 에이전트를 승인한 뒤에야 실행합니다. 예를 고르면
+`npx @litfamily/litmuse@latest install`은 질문을 하나 합니다. Muse는 플러그인 훅과 에이전트를 승인한 뒤에야 실행합니다. 예를 고르면
 전부 한 번에 승인하고, 아니요를 고르면 나중에 쓸 명령을 출력합니다. 마지막 패널은 무엇을 어디에 썼는지 알려 줍니다.
 
 <p align="center"><img src="./docs/assets/showcase/install-ask.webp" width="820" alt="설치 질문: LIT 1/2 알약 아래의 Approvals [y/N]. Muse는 플러그인 훅과 에이전트를 승인한 뒤에야 실행합니다. Yes는 21개(훅 10개, 에이전트 11개)를 지금 승인하고, No는 나중에 쓸 명령을 출력합니다. Yes와 No 버튼이 있고 No가 기본값입니다." /></p>
@@ -484,10 +484,10 @@ npx @litfamily/litmuse extensions prune-backups --older-than 30 --yes
 
 | 작업 | 명령 |
 | --- | --- |
-| 설치 | `npx @litfamily/litmuse install` |
-| 미리 보기 | `npx @litfamily/litmuse install --dry-run` |
+| 설치 | `npx @litfamily/litmuse@latest install` |
+| 미리 보기 | `npx @litfamily/litmuse@latest install --dry-run` |
 | 업데이트 | `npx @litfamily/litmuse@latest update` |
-| 확인 | `npx @litfamily/litmuse doctor` |
+| 확인 | `npx @litfamily/litmuse@latest doctor` |
 | 제거 | `npx @litfamily/litmuse uninstall` |
 
 ## 문제 해결

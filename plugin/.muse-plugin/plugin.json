@@ -256,7 +256,7 @@
           "node",
           "hooks/session-start.mjs",
           "--digest",
-          "1e2fdd912be6528e"
+          "ad643e60da7f9e8c"
         ],
         "timeoutMs": 5000
       },
@@ -267,7 +267,7 @@
           "node",
           "hooks/user-prompt-submit.mjs",
           "--digest",
-          "0c2c54743f6576e5"
+          "1e87b81e08a7fff6"
         ],
         "timeoutMs": 110000,
         "statusMessage": "LitMuse route check"
@@ -279,7 +279,7 @@
           "node",
           "hooks/pre-tool-use.mjs",
           "--digest",
-          "a2d0c2114a35b740"
+          "bfab01eed3bda77e"
         ],
         "timeoutMs": 5000
       },
@@ -290,7 +290,7 @@
           "node",
           "hooks/post-tool-use.mjs",
           "--digest",
-          "bb6c3698dee9fe0c"
+          "381e724a4e5bfe3d"
         ],
         "timeoutMs": 5000
       },
@@ -301,7 +301,7 @@
           "node",
           "hooks/post-tool-use-failure.mjs",
           "--digest",
-          "5094c955866c5e9f"
+          "3ce25e2b22fbd007"
         ],
         "timeoutMs": 5000
       },
@@ -312,7 +312,7 @@
           "node",
           "hooks/stop.mjs",
           "--digest",
-          "f87e3f27afd7801e"
+          "555e7a7637ba3d2f"
         ],
         "timeoutMs": 100000
       },
@@ -323,7 +323,7 @@
           "node",
           "hooks/subagent-start.mjs",
           "--digest",
-          "05c9923bef28af6a"
+          "2536fa7bcafd4678"
         ],
         "timeoutMs": 5000
       },
@@ -334,7 +334,7 @@
           "node",
           "hooks/subagent-stop.mjs",
           "--digest",
-          "9b796ce26c482a87"
+          "d0e98de5db93167f"
         ],
         "timeoutMs": 5000
       },
@@ -345,7 +345,7 @@
           "node",
           "hooks/session-end.mjs",
           "--digest",
-          "1ed17d5c82e0c3c7"
+          "676c9379d4a6ca04"
         ],
         "timeoutMs": 5000
       },
@@ -356,7 +356,7 @@
           "node",
           "hooks/pre-compact.mjs",
           "--digest",
-          "db83e9ce9dd70157"
+          "89746097cdee5dc9"
         ],
         "timeoutMs": 5000
       }

@@ -52,7 +52,7 @@ and you can skip any step you do not need.
 Install with one line, then open Muse in your project ([Quick start](#quick-start) has the full first run):
 
 ```bash
-npx @litfamily/litmuse install
+npx @litfamily/litmuse@latest install
 ```
 
 ## Pick your path
@@ -81,8 +81,8 @@ You need Node.js 20 or newer and Muse Code, signed in once.
 Run from any folder:
 
 ```bash
-npx @litfamily/litmuse install
-npx @litfamily/litmuse doctor
+npx @litfamily/litmuse@latest install
+npx @litfamily/litmuse@latest doctor
 ```
 
 Stripped to three lines, a planning session goes like this:
@@ -111,7 +111,7 @@ which then relays it.
 
 ### Install it, approve it once
 
-`npx @litfamily/litmuse install` asks one question: Muse runs plugin hooks and agents only after you approve them. Yes approves
+`npx @litfamily/litmuse@latest install` asks one question: Muse runs plugin hooks and agents only after you approve them. Yes approves
 all of them at once; No prints the commands for later. The closing panel lists what was written and where.
 
 <p align="center"><img src="./docs/assets/showcase/install-ask.webp" width="820" alt="The install question: Approvals [y/N] under a LIT 1/2 pill. Muse runs plugin hooks and agents only after you approve them; Yes approves these 21 (10 hooks, 11 agents) now, No prints the commands for later. Yes and No buttons, with No as the default." /></p>
@@ -495,10 +495,10 @@ To update, run the install line again; the ends you chose stay. To remove everyt
 
 | Task | Command |
 | --- | --- |
-| Install | `npx @litfamily/litmuse install` |
-| Preview first | `npx @litfamily/litmuse install --dry-run` |
+| Install | `npx @litfamily/litmuse@latest install` |
+| Preview first | `npx @litfamily/litmuse@latest install --dry-run` |
 | Update | `npx @litfamily/litmuse@latest update` |
-| Check | `npx @litfamily/litmuse doctor` |
+| Check | `npx @litfamily/litmuse@latest doctor` |
 | Remove | `npx @litfamily/litmuse uninstall` |
 
 ## Troubleshooting

@@ -9,7 +9,7 @@ import { models } from '../lib/models.mjs';
 import { packageVersion, PACKAGE_ROOT, stageState } from '../lib/bundle.mjs';
 import { paths } from '../lib/paths.mjs';
 import { installedPlugin, museVersion } from '../lib/muse.mjs';
-import { LATEST_UPDATE, checkUpdate } from '../lib/update-check.mjs';
+import { LATEST_DOCTOR, LATEST_INSTALL, LATEST_UPDATE, checkUpdate } from '../lib/update-check.mjs';
 import { newerThan } from '../plugin/hooks/lib/common.mjs';
 import { agentFileState, configCommand, readAgentFileSetting } from '../lib/agent-file.mjs';
 import { buildCard } from '../lib/stage-card.mjs';
@@ -116,6 +116,11 @@ async function main() {
           else note(`update: did not check the registry (${u.error ?? (u.skipped ? 'checks are off' : 'no published version')}); updating with the LitMuse ${own} this command carries.`);
         }
       }
+      // `install` goes on with the copy it carries, but a person who typed the plain npx line may be on an older one.
+      if (command === 'install' && !flags.offline && !flags.json) {
+        const u = await checkUpdate(env);
+        if (u.latest && newerThan(u.latest, packageVersion())) print(`update: ${u.latest} available (${LATEST_INSTALL})`);
+      }
       return install({ env, flags, interactive, ask: cards?.ask ?? ask, print, cards });
     }
     case 'uninstall':
@@ -153,13 +158,13 @@ async function main() {
       print(`bundle ${st.state}${st.version ? ` (${st.version})` : ''} · Muse plugin ${plugin ? `installed ${plugin.version ?? ''}`.trim() : 'not installed'}`);
       if (!flags.offline) {
         const u = await checkUpdate(env);
-        if (u.latest && u.latest !== packageVersion()) print(`update: ${u.latest} available (npx @litfamily/litmuse@latest install)`);
+        if (u.latest && u.latest !== packageVersion()) print(`update: ${u.latest} available (${LATEST_INSTALL})`);
       }
       print(`agent file ${readAgentFileSetting(env).mode === 'off' ? 'off' : agentFileState({ path: paths(env).museRules, version: packageVersion() })}`);
       // One line on the status card of this terminal, so a card that is plain or missing is never a silent fallback.
       const why = cardReason({ env, stream: process.stdout });
       print(`card: ${why ? `plain, ${why}` : 'framed'}`);
-      print('Run `npx @litfamily/litmuse doctor` for every check.');
+      print(`Run \`${LATEST_DOCTOR}\` for every check.`);
       return 0;
     }
     default:

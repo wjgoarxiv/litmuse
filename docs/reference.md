@@ -86,7 +86,9 @@ stdout is not a terminal, `--watch` prints the card once.
 
 A start-work run that the user started with `yes`, `lit start plans/<f>.md` or `go` aims to finish with nobody at the
 keyboard. The start approves the plan as it reads then; its `Run charter:` and `Scope roots:` lines are bound by hash,
-so an edit after the start grants nothing.
+so an edit after the start grants nothing. The consent binds those grant lines only: the rows and the Done-when check
+stay free to change while the run ticks them, and a plan with no such line stores the digest of empty text on purpose
+(a charter line added later then changes it, and the run drops to project grants).
 
 - **Parked steps.** PreToolUse sorts each shell step, and the default is to park. Only these run: readers in their
   read-only forms, the plan's own Done-when check, the repo's own test and check commands (`npm test`, `npm run
@@ -192,7 +194,9 @@ the model once to run the check and close the goal on exit 0; `lit cancel` close
 
 A lit-loop or litwork run with no plan gets one question of its own. When the project has a test command (`npm test`,
 `pytest`, `cargo test`, `go test ./...`) and the prompt names an objective, the prompt hook records the question at the
-run's first activation, without running any test, and tells the model to do the run's work first and end the reply that closes it with
+run's first activation, without running any test, and tells the model to do the run's work first, then run `goal-propose.mjs --loop`
+once (it runs the check again, and a check that already passes means the work is finished: it drops the question) and, only when
+that still prints the question, end the reply that closes the work with
 ``Set goal for this lit-loop: /goal `npm test` exits 0 and this is done: <objective> [lit:4c7a9a52]? (yes / no)``. Muse shows no
 hook text, so the question depends on the model repeating it, together with the answer guide the hook hands over (`yes`
 sets the goal and the loop goes on, `no` goes on without one). An exact `yes` from the asking session, on the next prompt

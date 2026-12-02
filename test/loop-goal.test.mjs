@@ -98,7 +98,7 @@ test('the first lit-loop or litwork activation with an objective and a test comm
   assert.ok(match, ctx);
   assert.equal(match[1], 'fix the parser');
   assert.match(ctx, /LIT IGNITED · lit-loop/);
-  assert.match(ctx, /Do the work of this run first: the question never replaces it\. End the reply that closes this turn's work with exactly this line, asked once, and under it this answer guide as Markdown[^\n]*:\nSet goal for this lit-loop/);
+  assert.match(ctx, /Do the work of this run first: the question never replaces it\. [^\n]*Otherwise end the reply that closes this turn's work with the line the script prints \(it is this line, built from the same objective\), asked once, and under it this answer guide as Markdown[^\n]*:\nSet goal for this lit-loop/);
   assert.doesNotMatch(ctx, /End your first reply/);
   const skill = readFileSync(join(HERE, '..', 'plugin', 'skills', 'lit-loop', 'SKILL.md'), 'utf8');
   assert.match(skill, /Do the work first: the question never replaces it/, 'the loop text says the same');
@@ -114,6 +114,39 @@ test('the first lit-loop or litwork activation with an objective and a test comm
   const work = project();
   assert.match(prompt(work, 'lit work add a --json flag', 'L2'), QUESTION);
   assert.match(prompt(project(), 'lit tidy the readme and fix the bug', 'L3'), /LIT IGNITED · lit-loop[\s\S]*Set goal for this lit-loop/, 'a plain `lit <task>` runs lit-loop');
+});
+
+// D-GV3: the recorded question is written before any work, so it cannot know whether the check still fails at the end.
+// The model re-asks through goal-propose --loop, which dry-runs the check; a finished run asks nothing and arms nothing.
+test('D-GV3 the hook and the skill send the end of the work through goal-propose --loop, which drops a stale question', () => {
+  const ws = project();
+  const ctx = prompt(ws, 'lit loop fix the parser', 'GV3');
+  assert.ok(ctx.includes(`When that work is done, run \`node ${PROPOSE} --loop --check "npm test" 'fix the parser'\` once`), ctx);
+  assert.doesNotMatch(ctx, /<objective>/, 'the hook names the real objective, not a placeholder');
+  assert.match(ctx, /a check that already passes \(the work is finished\) prints `No goal set: <reason>` and drops the recorded question: then ask nothing/);
+  const skill = readFileSync(join(HERE, '..', 'plugin', 'skills', 'lit-loop', 'SKILL.md'), 'utf8');
+  assert.match(skill, /When that work is done, run `node <skill-dir-of-lit-plan>\/scripts\/goal-propose\.mjs --loop --check "<check>" <objective>` once/);
+  assert.match(skill, /a check that already passes[^\n]*prints `No goal set: <reason>` and drops the recorded question/);
+  assert.match(skill, /end the reply that closes this turn's work with the line the script prints/);
+  assert.match(ctx, /end the reply that closes this turn's work with the line the script prints/);
+
+  mkdirSync(join(ws, 'scripts'));
+  writeFileSync(join(ws, 'scripts', 'green.mjs'), 'process.exit(0);\n');
+  assert.equal(readGoalRecord(ws, 'consent').kind, 'loop', 'the hook recorded the question first');
+  const done = spawnSync(process.execPath, [PROPOSE, '--loop', '--check', 'node scripts/green.mjs', 'fix', 'the', 'parser'], { cwd: ws, encoding: 'utf8', env });
+  assert.match(done.stdout, /^No goal set: `node scripts\/green\.mjs` already passes/);
+  assert.equal(readGoalRecord(ws, 'consent'), null, 'a yes on the finished work arms nothing');
+});
+
+test('D-GV3 the command the hook prints, run as printed, asks the question the hook recorded', () => {
+  const ws = project();
+  const ctx = prompt(ws, "lit loop fix the parser's $HOME \"quote\" bug", 'GV3b');
+  const recorded = readGoalRecord(ws, 'consent');
+  const command = ctx.match(/run `node [^`]*goal-propose\.mjs( --loop --check "npm test" '[^`]*)` once/)?.[1];
+  assert.ok(command, ctx);
+  const out = spawnSync('sh', ['-c', `"${process.execPath}" "${PROPOSE}"${command}`], { cwd: ws, encoding: 'utf8', env });
+  assert.equal(out.stdout.split('\n')[0], `Set goal for this lit-loop: /goal ${recorded.condition}? (yes / no)`, out.stderr);
+  assert.equal(readGoalRecord(ws, 'consent').id, recorded.id, 'the script arms the id the hook showed');
 });
 
 test('no question for a repeat, litgoal, a plan, a bare lit, or a goal already open or pending', () => {

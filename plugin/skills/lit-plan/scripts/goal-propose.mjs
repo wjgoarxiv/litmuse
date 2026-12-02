@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GOAL_STATUS, answerGuide, buildLoopConsent, compileCondition, conditionHash, consentKey, falsify, lintCondition, parseDoneWhen, writeGoalRecord } from '../../../hooks/lib/goal.mjs';
+import { GOAL_STATUS, answerGuide, buildLoopConsent, compileCondition, conditionHash, consentKey, dropGoalRecord, falsify, lintCondition, parseDoneWhen, readGoalRecord, writeGoalRecord } from '../../../hooks/lib/goal.mjs';
 import { resolveProjectStateRoot } from '../../../hooks/lib/workflow-stack.mjs';
 import { parsePlan } from '../../../hooks/lib/autopilot.mjs';
 
@@ -65,7 +65,10 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run, se
 
 export function proposeLoopGoal({ cwd, check, objective, now = Date.now(), timeoutMs, run, sessionId = null } = {}) {
   const proposed = buildLoopConsent({ cwd, check, objective, now, timeoutMs, run, sessionId });
-  if (proposed.consent) writeGoalRecord(resolveProjectStateRoot(cwd), 'consent', proposed.consent);
+  const root = resolveProjectStateRoot(cwd);
+  if (proposed.consent) writeGoalRecord(root, 'consent', proposed.consent);
+  // A refusal also drops the question the prompt hook recorded before the work, so a `yes` cannot arm a goal for work that is done.
+  else if (readGoalRecord(root, 'consent')?.kind === 'loop') dropGoalRecord(root, 'consent');
   return proposed;
 }
 

@@ -168,7 +168,8 @@ export function falsifyLoop({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = 
 /**
  * The lit-loop question and its consent record (kind "loop", no plan), or the one `No goal set: <reason>` line.
  * Pure: the caller writes the record. falsifyNow: false skips the dry run (the prompt hook cannot wait on a test run);
- * the objective clause still keeps such a goal false until the work is done.
+ * the objective clause still keeps such a goal false until the work is done. The model re-asks through goal-propose
+ * --loop when the work ends, and that dry run refuses a check that already passes.
  */
 export function buildLoopConsent({ cwd, check, objective, now = Date.now(), timeoutMs, run, falsifyNow = true, sessionId = null } = {}) {
   const goal = normalizeLoopObjective(String(objective ?? ''));

@@ -58,6 +58,7 @@ export { GOAL_SELF_END };
 
 const PLAN_ROW = /^- \[( |x|X)\] (\d+|F\d+)\. ?(.*)$/;
 const ROW_NOTE = /^\s+(?:[-*]\s+)?(BLOCKED|IMPOSSIBLE):\s*(.+)$/;
+const SKIP_NOTE_LINE = /^\s+(?:[-*]\s+)?SKIPPED \(lit skip-row\):/;
 const CHARTER = /^Run charter:[ \t]*commit on (\S+) in (\S+?)[ \t]*$/;
 const SCOPE_ROOT = /^Scope roots?:[ \t]*(\S+)[ \t]*\(([a-z, -]+)\)[ \t]*$/;
 const GOAL_NATIVE = /^goal:[ \t]*native[ \t]*$/;
@@ -72,6 +73,7 @@ export function parsePlan(text) {
   let fenced = false;
   let check = null;
   let inDone = false;
+  let inRow = false;
   for (const line of String(text).split('\n')) {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; continue; }
     if (fenced) continue;
@@ -79,9 +81,13 @@ export function parsePlan(text) {
     const done = inDone && /^\s*(?:[-*]\s+)?check:\s*`([^`\n]+)`\s*$/.exec(line);
     if (done && check === null) check = done[1].trim();
     const row = PLAN_ROW.exec(line);
-    if (row) { rows.push({ done: row[1] !== ' ', id: row[2], title: row[3].trim(), blocked: null, impossible: null }); continue; }
+    if (row) { rows.push({ done: row[1] !== ' ', id: row[2], title: row[3].trim(), blocked: null, impossible: null, skipped: false, depends: [] }); inRow = true; continue; }
+    if (/^#{1,6}\s/.test(line)) inRow = false;
     const note = ROW_NOTE.exec(line);
     if (note && rows.length && !rows[rows.length - 1].done) rows[rows.length - 1][note[1] === 'BLOCKED' ? 'blocked' : 'impossible'] = note[2].trim();
+    if (rows.length && SKIP_NOTE_LINE.test(line)) rows[rows.length - 1].skipped = true;
+    const dep = inRow ?/^\s+(?:[-*]\s+)?Depends on\s*:\s*(.+)$/i.exec(line) : null;
+    if (dep) rows[rows.length - 1].depends = [...dep[1].matchAll(/\d+/g)].map((x) => x[0]);
     const c = CHARTER.exec(line);
     if (c) { charter.push({ branch: c[1], repo: c[2].replace(/^`|`$/g, '') }); consentLines.push(line.trim()); }
     const s = SCOPE_ROOT.exec(line);
@@ -187,10 +193,21 @@ export function guardContext(payload, run) {
   };
 }
 
+// The row a parked step belongs to: the one the last `next-row.mjs` call printed while it is still open, else the first open row.
 function nextOpenRow(payload, run) {
   const p = run.plan ? readPlan(projectOf(payload), run.plan) : null;
-  const row = p ? parsePlan(p.text).rows.find((r) => !r.done) : null;
-  return row?.id ?? null;
+  const open = p ? parsePlan(p.text).rows.filter((r) => !r.done) : [];
+  return (open.find((r) => r.id === run.workRow) ?? open[0])?.id ?? null;
+}
+
+const heldUnder = (run, id) => run.parked.some((s) => s.row === id) || run.paths.some((b) => b.row === id);
+
+// What `next-row.mjs` prints as the next row: the first open numbered row whose Depends on rows are all ticked.
+function readyRow(payload, run) {
+  const p = run.plan ? readPlan(projectOf(payload), run.plan) : null;
+  const rows = p ? parsePlan(p.text).rows.filter((r) => /^\d+$/.test(r.id)) : [];
+  const ticked = new Set(rows.filter((r) => r.done).map((r) => r.id));
+  return rows.find((r) => !r.done && r.depends.every((d) => ticked.has(d)))?.id ?? null;
 }
 
 /** Records a refused step and returns the message for the model. */
@@ -243,9 +260,12 @@ export function guardShell(payload, state, command, cwd) {
   if (v.action === 'allow') {
     // The same step in the same folder now runs (a grant or a charter let it), so it no longer waits for an answer.
     const kept = state.run.parked.filter((s) => !(s.command === command && s.cwd === here));
-    if (kept.length !== state.run.parked.length) {
+    const worked = /\bnext-row\.mjs\b/.test(command) ? readyRow(payload, state.run) : null;
+    const dropped = kept.length !== state.run.parked.length;
+    if (dropped || (worked && worked !== state.run.workRow)) {
       state.run.parked = kept;
-      delete state.run.full;
+      if (worked) state.run.workRow = worked;
+      if (dropped) delete state.run.full;
       writeSession(payload, state);
     }
     return null;
@@ -497,6 +517,11 @@ export function driveStop(payload, state) {
   if (cleared.length) {
     return nudge(`the step parked under row ${cleared[0].id} (${cleared[0].title}) ran after the user's answer; remove its BLOCKED: line, finish and tick the row, then go on with the next open row.`);
   }
+  // A row ticked while a step the guard held is still parked under it was not finished: send it back (or the user skips it).
+  const early = plan.rows.find((r) => r.done && !r.skipped && heldUnder(run, r.id));
+  if (early) {
+    return nudge(`row ${early.id} (${early.title}) is ticked, but a step parked under it is still waiting for the user's answer, so its work is not done. Untick it and write BLOCKED: <reason> under it (the user can answer \`lit skip-row ${early.id}\`), then go on with the next open row.`);
+  }
   const workable = open.filter((r) => !r.blocked && !r.impossible);
   if (!workable.length) {
     if (open.every((r) => r.impossible) && !run.parked.length && !run.paths.length) {
@@ -603,7 +628,7 @@ function editPlanRows(cwd, file, ids) {
   for (let i = 0; i < lines.length; i += 1) {
     if (/^\s*(```|~~~)/.test(lines[i])) { fenced = !fenced; continue; }
     const m = !fenced && PLAN_ROW.exec(lines[i]);
-    if (!m || m[1] !== ' ' || !ids.includes(m[2])) continue;
+    if (!m || !ids.includes(m[2])) continue;
     lines[i] = lines[i].replace('- [ ]', '- [x]');
     lines.splice(i + 1, 0, `  ${SKIP_NOTE} skipped by the user`);
     skipped.push(m[2]);
@@ -683,7 +708,8 @@ export function answerPrompt(payload, state) {
     run.snapshot = null;
     delete run.full;
   } else if (hit.word === 'skip-row') {
-    const targets = rows.filter((r) => !r.done && (hit.row ? r.id === hit.row : (r.blocked || r.impossible))).map((r) => r.id);
+    // A named row may also be one ticked while a step is still parked under it (it gets the note, no second tick).
+    const targets = rows.filter((r) => (hit.row ? r.id === hit.row && (!r.done || (!r.skipped && heldUnder(run, r.id))) : !r.done && (r.blocked || r.impossible))).map((r) => r.id);
     const skipped = run.plan ? editPlanRows(cwd, run.plan, targets) : [];
     const before = run.parked.length;
     run.parked = run.parked.filter((s) => !s.row || !skipped.includes(s.row));

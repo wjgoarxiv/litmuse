@@ -335,8 +335,9 @@ function loopGoalAnswer(payload, root, consent, answer) {
 
 // A run route's first activation asks one goal question when the prompt names an objective (the words before a closing
 // activation word count as one), and no goal of this session is open and no question is pending. With a test command the hook records the question itself (no test run here) and tells the
-// model to end the reply that closes the turn's work with it, never to ask it in place of the work: Muse shows no hook text, so this is advisory. Without one, the model asks it after
-// its RED check through goal-propose --loop, which dry-runs and refuses a check that already passes.
+// model to run goal-propose --loop when the work is done: that dry-runs the check, so finished work drops the question, and only an unfinished one ends the reply
+// with it, never in place of the work (Muse shows no hook text, so this is advisory). Without a test command, the model asks it after
+// its RED check through the same script, which dry-runs and refuses a check that already passes.
 const RUN_GOAL_ROUTES = new Set(['lit-loop', 'litwork']);
 function loopGoalNote(hit, payload) {
   try {
@@ -356,7 +357,9 @@ function loopGoalNote(hit, payload) {
     const offer = buildLoopConsent({ cwd, check, objective, falsifyNow: false, sessionId: payload.session_id });
     if (!offer.consent) return null;
     writeGoalRecord(root, 'consent', offer.consent);
-    return `Native goal: LitMuse recorded one goal question for this run. Do the work of this run first: the question never replaces it. End the reply that closes this turn's work with exactly this line, asked once, and under it this answer guide as Markdown, its descriptions in the user's language and the answer words in English:\n${offer.line}\n\n${offer.guide}\nNever type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then keep the ledger authoritative.`;
+    const propose = join(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs');
+    const quoted = `'${objective.replaceAll("'", "'\\''")}'`;
+    return `Native goal: LitMuse recorded one goal question for this run. Do the work of this run first: the question never replaces it. When that work is done, run \`node ${propose} --loop --check "${check}" ${quoted}\` once: it runs the check again, and a check that already passes (the work is finished) prints \`No goal set: <reason>\` and drops the recorded question: then ask nothing and set no goal. Otherwise end the reply that closes this turn's work with the line the script prints (it is this line, built from the same objective), asked once, and under it this answer guide as Markdown, its descriptions in the user's language and the answer words in English:\n${offer.line}\n\n${offer.guide}\nNever type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then keep the ledger authoritative.`;
   } catch {
     return null;
   }
