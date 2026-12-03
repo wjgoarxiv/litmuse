@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpat
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { parseDoneWhen } from './goal.mjs';
 
 // The start-work run guard reads one shell command and says what happens to it while a run is active:
 //   allow   ordinary local work in the workspace or in a plan `Scope roots:` folder granted `write`
@@ -364,16 +365,21 @@ export function classifyCommand(command, ctx) {
   const st = { here: ctx.cwd, root: ctx.root, env };
   let verdict = { level: 'allow' };
   let bShaped = true;
+  let looks = 0;
+  let lookShaped = true;
   for (const seg of tok.segments) {
     const v = classifySegment(seg, st, ctx);
     if (v.level === 'refuse') return { action: 'refuse', reason: v.reason };
     if (!v.bVerb) bShaped = false;
-    if (seg.sep && seg.sep !== '&&') bShaped = false;
+    if (seg.sep && seg.sep !== '&&') { bShaped = false; lookShaped = false; }
+    if (v.netRead) looks += 1;
+    else if (!plainReadStep(seg, v)) lookShaped = false;
     verdict = worse(verdict, v);
   }
   if (verdict.level === 'allow') return { action: 'allow' };
   if (verdict.level === 'held') return { action: 'park', tier: 'X', held: verdict.reason, reason: `cannot check this command: ${verdict.reason}` };
   if (verdict.level === 'B' && bShaped) return { action: 'park', tier: 'B', reason: verdict.reason };
+  if (verdict.level === 'B' && looks && lookShaped) return { action: 'park', tier: 'B', reason: NETWORK_READ_WHY };
   return { action: 'park', tier: 'X', reason: verdict.reason };
 }
 
@@ -1052,6 +1058,30 @@ const OWN_HELPERS = [
   ['review-work', 'check-lanes.mjs'],
 ].map(([skill, file]) => realOr(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', skill, 'scripts', file)));
 
+// goal-propose writes only `.litmuse/goal/consent.json`, so a run may call it on one plain plan path; every other
+// form (`--loop`, a flag, a second word, a path off `plans/`) parks like any script outside the workspace.
+const GOAL_PROPOSE = realOr(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs'));
+const PLAN_PATH = /^plans\/[A-Za-z0-9._-]+\.md$/u;
+
+// goal-propose also runs the plan's `## Done when` check once, and a plan is text the model may have just written. So the
+// call is allowed only when the plan is a plain file inside the workspace (no link anywhere on its path) whose check
+// would itself be `allow` here; a plan that names no check runs nothing. The check is not asked about a nested propose.
+function planCheckAllowed(st, ctx, plan) {
+  if (ctx.noPropose) return false;
+  const abs = resolve(st.here, plan);
+  const at = locate(abs);
+  if (!at.exists || at.dangling || at.real !== abs || !within(st.root, abs)) return false;
+  let text;
+  try {
+    if (!lstatSync(abs).isFile()) return false;
+    text = readFileSync(abs, 'utf8');
+  } catch {
+    return false;
+  }
+  const done = parseDoneWhen(text);
+  return !done.ok || classifyCommand(done.check, { ...ctx, cwd: st.here, noPropose: true }).action === 'allow';
+}
+
 function runner(st, ctx, verb, args) {
   if (verb.includes('/')) {
     const f = pathFacts(st, ctx, verb);
@@ -1085,7 +1115,8 @@ function runner(st, ctx, verb, args) {
   const f = pathFacts(st, ctx, script);
   // A helper is the first word after `node` (no flag before it) and runs only where the run may write: ledger-append
   // appends under the current folder, so a folder outside the roots, a read-only Scope root or a home folder parks it.
-  const ownHelper = verb === 'node' && f.exists && OWN_HELPERS.includes(f.real) && args[0] === script && pathFacts(st, ctx, '.').writable;
+  const proposeOnly = f.real === GOAL_PROPOSE && args.length === 2 && PLAN_PATH.test(args[1]) && !args[1].includes('..') && planCheckAllowed(st, ctx, args[1]);
+  const ownHelper = verb === 'node' && f.exists && (OWN_HELPERS.includes(f.real) || proposeOnly) && args[0] === script && pathFacts(st, ctx, '.').writable;
   if (!f.writable && !ownHelper) return { level: 'X', reason: `a script outside the workspace (${f.abs})` };
   return { level: 'allow' };
 }
@@ -1109,6 +1140,28 @@ function gitRead(sub, rest) {
   if ((sub === 'worktree' || sub === 'stash') && rest[0] === 'list') return true;
   // `git remote`, `-v` and `get-url` read the local config; `show`, `update` and the rest reach or change a remote.
   return sub === 'remote' && (!rest.length || (rest.length === 1 && /^(?:-v|--verbose)$/.test(rest[0])) || (rest[0] === 'get-url' && rest.slice(1).every((a) => /^(?:--push|--all|[\w.-]+)$/.test(a))));
+}
+
+// `git ls-remote <name>` only asks a configured remote what refs it holds. Parked as tier B (not an outward X) when the
+// whole step is that look plus reads; a URL, a second operand, `--upload-pack` or any other flag keeps it X.
+export const NETWORK_READ_WHY = 'a look at the remote (`git ls-remote`) that only reads its refs';
+const LS_REMOTE_FLAGS = /^(?:--heads|--tags|--refs|-q|--quiet|--exit-code)$/;
+const REMOTE_NAME = /^[A-Za-z0-9_][\w.-]*$/;
+function lsRemoteOnly(rest) {
+  const flags = rest.filter((a) => a.startsWith('-'));
+  const operands = rest.filter((a) => !a.startsWith('-'));
+  return flags.every((a) => LS_REMOTE_FLAGS.test(a)) && operands.length === 1 && REMOTE_NAME.test(operands[0]);
+}
+
+// A segment of a network-read chain that is not itself the look: a git read or an echo label, nothing else.
+function plainReadStep(seg, v) {
+  if (v.level !== 'allow' || seg.redirects.length || seg.words.some((w) => w.glob)) return false;
+  const [verb, ...args] = seg.words.map((w) => w.text);
+  if (verb === 'echo') return !args.some((a) => /^-[neE]+$/.test(a));
+  if (verb !== 'git') return false;
+  let j = 0;
+  while (j < args.length && args[j].startsWith('-')) j += args[j] === '-C' ? 2 : 1;
+  return args[j] !== undefined && gitRead(args[j], args.slice(j + 1));
 }
 
 function gitSegment(st, ctx, args) {
@@ -1138,6 +1191,7 @@ function gitSegment(st, ctx, args) {
   }
   if (read) return { level: 'allow' };
   if (away) return { level: 'X', reason: '`git -C` names a folder outside the workspace' };
+  if (sub === 'ls-remote' && lsRemoteOnly(rest)) return { level: 'B', reason: NETWORK_READ_WHY, netRead: true };
   if (sub === 'add') {
     const added = gitAdd({ ...st, here }, ctx, rest);
     return added.level === 'allow' && !ctx.charter?.length ? { level: 'B', reason: '`git add` stages files for a commit the plan has no `Run charter:` for', bVerb: true } : added;

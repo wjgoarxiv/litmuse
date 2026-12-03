@@ -1163,6 +1163,68 @@ test('R11 read-only git remote forms run and never keep a finished run open; git
   assert.match(stop(ws3, 'r11c').stderr, /WAITING-ON-USER/);
 });
 
+const git = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...args], { cwd, encoding: 'utf8' });
+const LIVE_CHAIN = "git status --porcelain && echo '---BRANCH---' && git rev-parse --abbrev-ref HEAD && git remote get-url origin && git ls-remote origin && git rev-parse HEAD";
+
+test('G154-a the plugin\'s own goal-propose on a plan path runs during a run; its other forms park', () => {
+  const ws = workspace();
+  start(ws, 'g1');
+  const propose = `node ${join(HOOKS, '..', 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs')}`;
+  assert.equal(bash(ws, 'g1', `${propose} plans/p.md`).code, 0, 'the one plain plan path runs');
+  assert.equal(bash(ws, 'g1', `${propose} --loop --check "node check.mjs" finish the work`).code, 2);
+  assert.equal(bash(ws, 'g1', `${propose} plans/p.md extra`).code, 2);
+  assert.equal(state(ws, 'g1').run.parked.length, 2, 'only the two other forms are parked');
+  for (const [name, check] of [['evil', 'node ../outside.mjs'], ['deploy', 'npm run deploy']]) {
+    writeFileSync(join(ws, 'plans', `${name}.md`), `# Plan\n\nStatus: approved\n\n## Todos\n\n- [ ] 1. Build\n\n## Done when\n\ncheck: \`${check}\`\n`);
+    assert.equal(bash(ws, 'g1', `${propose} plans/${name}.md`).code, 2, `a plan whose check is \`${check}\` parks`);
+  }
+});
+
+test('G154-b a chain of git reads with ls-remote parks as B, tells the model to go on to the push, and does not hold a finished run open', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'g2');
+  const r = bash(ws, 'g2', LIVE_CHAIN);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /parked this step as tier B/);
+  assert.match(r.stderr, /go on with the next step of the row now \(for example the push\)/);
+  assert.doesNotMatch(r.stderr, /Continue with the next row/);
+  const parked = state(ws, 'g2').run.parked;
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0].tier, 'B');
+  const p = bash(ws, 'g2', 'git push origin feat/qa');
+  assert.equal(p.code, 2);
+  assert.match(p.stderr, /parked this step as tier X/);
+  assert.doesNotMatch(p.stderr, /go on with the next step of the row now/);
+  assert.match(stop(ws, 'g2').stderr, /WAITING-ON-USER/, 'the parked push (X) still keeps the run open');
+
+  const ws2 = workspace({ rows: TICKED });
+  start(ws2, 'g3');
+  assert.equal(bash(ws2, 'g3', LIVE_CHAIN).code, 2);
+  const done = stop(ws2, 'g3').stderr;
+  assert.match(done, /is complete/, 'a B look at the remote alone does not keep a finished run open');
+  assert.doesNotMatch(done, /WAITING-ON-USER/);
+});
+
+test('G154-c lit approve replays exactly the chain it showed: the look at the remote runs, the push is not part of it', () => {
+  const ws = workspace();
+  const remote = outside();
+  git(remote, 'init', '-q', '--bare');
+  git(ws, 'init', '-q');
+  git(ws, 'add', 'src/a.mjs');
+  assert.equal(git(ws, 'commit', '-q', '-m', 'seed').status, 0);
+  git(ws, 'remote', 'add', 'origin', remote);
+  start(ws, 'g4');
+  assert.equal(bash(ws, 'g4', 'git remote get-url origin').code, 0, 'get-url runs at once');
+  assert.equal(bash(ws, 'g4', LIVE_CHAIN).code, 2);
+  assert.equal(bash(ws, 'g4', 'git push origin HEAD').code, 2);
+  wrapUp(ws, 'g4');
+  const r = prompt(ws, 'g4', 'lit approve');
+  assert.match(r.ctx, /Replayed the \[B\] steps/);
+  assert.match(r.ctx, /---BRANCH---/, 'the chain ran');
+  assert.deepEqual(state(ws, 'g4').run.parked.map((s) => s.tier), ['X'], 'only the push is left waiting');
+  assert.equal(git(remote, 'rev-parse', '--verify', '-q', 'HEAD').status, 1, 'nothing was pushed to the remote');
+});
+
 // --- review-final --------------------------------------------------------------------------------------------
 
 test('RF-M a corrupt run record still refuses protected reads; lit cancel ends the damaged run', () => {

@@ -565,3 +565,112 @@ test('P2B-2 review round 2: an interpreter with no script word reads its code fr
   expectAll(ctx, ['node --version', 'node -v', 'node --help', 'node -h', 'node --test', 'python3 --version', 'python3 -V', 'python3 -h', 'ruby -v', 'ruby --version', 'perl -v', 'php -v', 'tsx --version', 'ts-node --help'], 'allow');
   expectAll(ctx, ['python3 -m pytest', 'python3 ok.mjs', 'node ok.mjs'], 'allow');
 });
+
+const planWith = (check) => `# Plan\n\nStatus: approved\n\n## Todos\n\n- [ ] 1. Build\n${check === null ? '' : `\n## Done when\n\ncheck: \`${check}\`\n`}`;
+function withPlans(ws, plans) {
+  mkdirSync(join(ws, 'plans'), { recursive: true });
+  for (const [name, check] of Object.entries(plans)) writeFileSync(join(ws, 'plans', name), planWith(check));
+}
+
+test('G154-a the plugin\'s own goal-propose runs during a run on one plain plan path, and on nothing else', () => {
+  const { ctx, ws, out } = project();
+  withPlans(ws, { 'p.md': 'node ok.mjs', 'publish-this-repo-s-main-branch-to-its-origin-in-one-row-ref.md': 'node ok.mjs' });
+  const skills = new URL('../plugin/skills/', import.meta.url).pathname.replace(/\/$/, '');
+  const propose = `node ${skills}/lit-plan/scripts/goal-propose.mjs`;
+  expectAll(ctx, [`${propose} plans/p.md`, `${propose} plans/publish-this-repo-s-main-branch-to-its-origin-in-one-row-ref.md`], 'allow');
+  expectAll(ctx, [
+    `${propose}`,
+    `${propose} --loop --check "node check.mjs" finish the work`,
+    `${propose} plans/p.md extra`,
+    `${propose} plans/p.md --loop`,
+    `${propose} plans/../p.md`,
+    `${propose} plans/sub/p.md`,
+    `${propose} /etc/passwd`,
+    `${propose} ${out}/plans/p.md`,
+    `${propose} p.md`,
+    `${propose} plans/p.txt`,
+    `node --no-warnings ${skills}/lit-plan/scripts/goal-propose.mjs plans/p.md`,
+    `${propose} plans/p.md > plans/q.md`,
+  ], 'X');
+  assert.equal(verdict({ ...ctx, cwd: out }, `${propose} plans/p.md`), 'X', 'a folder the run may not write');
+});
+
+test('G154-e goal-propose runs the plan\'s Done-when check, so the call is allowed only when that check is allowed too', () => {
+  const { ctx, ws, out } = project();
+  const skills = new URL('../plugin/skills/', import.meta.url).pathname.replace(/\/$/, '');
+  const propose = `node ${skills}/lit-plan/scripts/goal-propose.mjs`;
+  withPlans(ws, {
+    'good.md': 'node ok.mjs',
+    'none.md': null,
+    'outside.md': 'node ../x.mjs',
+    'deploy.md': 'npm run deploy',
+    'again.md': `${propose} plans/again.md`,
+    'push.md': 'git push origin main',
+  });
+  writeFileSync(join(out, 'plan-elsewhere.md'), planWith('node ok.mjs'));
+  symlinkSync(join(out, 'plan-elsewhere.md'), join(ws, 'plans', 'linked.md'));
+  symlinkSync(join(ws, 'plans', 'good.md'), join(ws, 'plans', 'alias.md'));
+  expectAll(ctx, [`${propose} plans/good.md`, `${propose} plans/none.md`], 'allow');
+  expectAll(ctx, [
+    `${propose} plans/outside.md`,
+    `${propose} plans/deploy.md`,
+    `${propose} plans/again.md`,
+    `${propose} plans/push.md`,
+    `${propose} plans/linked.md`,
+    `${propose} plans/alias.md`,
+    `${propose} plans/missing.md`,
+  ], 'X');
+  mkdirSync(join(out, 'plans'));
+  writeFileSync(join(out, 'plans', 'good.md'), planWith('node ok.mjs'));
+  const other = realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-sec-linkdir-')));
+  symlinkSync(join(out, 'plans'), join(other, 'plans'));
+  assert.equal(verdict({ ...ctx, cwd: other, root: other }, `${propose} plans/good.md`), 'X', 'a plans folder that is a link');
+});
+
+test('G154-b a chain of reads with one git ls-remote parks as B, and a push, or any other step in the chain, keeps tier X', () => {
+  const { ctx } = project();
+  const chain = "git status --porcelain && echo '---BRANCH---' && git rev-parse --abbrev-ref HEAD && git remote get-url origin && git ls-remote origin && git rev-parse HEAD";
+  const b = classifyCommand(chain, ctx);
+  assert.equal(b.action, 'park');
+  assert.equal(b.tier, 'B', 'a look at the remote is not an outward step');
+  assert.match(b.reason, /remote/);
+  expectAll(ctx, ['git ls-remote origin', 'git ls-remote --heads origin', 'git ls-remote --tags origin', 'git ls-remote --refs origin', 'git ls-remote -q origin',
+    'git ls-remote --exit-code origin', 'git ls-remote --exit-code --heads upstream', 'git status && git ls-remote origin', 'git remote -v && git ls-remote origin && git branch --show-current'], 'B');
+  // the same chain with a step that is not a read keeps today's verdict
+  expectAll(ctx, [
+    'git push origin main',
+    `${chain} && git push origin main`,
+    'git ls-remote origin && git push origin main',
+    'git ls-remote origin && touch x.txt',
+    'git ls-remote origin && git add src/a.mjs',
+    'git ls-remote origin && git fetch origin',
+    'git ls-remote origin && echo -n hi',
+    'git ls-remote origin ; git status',
+    'git ls-remote origin || git status',
+    'git ls-remote origin | cat',
+    'git ls-remote origin > refs.txt',
+    'git ls-remote ext::sh origin',
+    "git ls-remote 'ext::sh -c x'",
+    'git ls-remote --upload-pack=x origin',
+    'git ls-remote --upload-pack x origin',
+    'git -c protocol.ext.allow=always ls-remote origin',
+    'git ls-remote origin main',
+    'git ls-remote',
+    'git ls-remote --get-url origin',
+    'git ls-remote https://example.com/x.git',
+    'git ls-remote -- origin',
+    'git -C .. ls-remote origin',
+  ], 'X');
+  assert.equal(classifyCommand('git push origin main', ctx).tier, 'X');
+});
+
+test('G154-c git remote get-url and -v are plain reads: they run at once', () => {
+  const { ctx } = project();
+  expectAll(ctx, ['git remote get-url origin', 'git remote get-url --push origin', 'git remote -v', 'git remote'], 'allow');
+  expectAll(ctx, ['git remote show origin', 'git remote add x https://example.com/x.git', 'git remote set-url origin https://example.com/y.git'], 'X');
+});
+
+test('G154-d a held step that names git ls-remote is still outward at wrap-up text level (heldIsOutward is unchanged)', () => {
+  assert.equal(heldIsOutward('git ls-remote origin $X', { cwd: '/w', root: '/w' }), true);
+  assert.equal(heldIsOutward('git push origin $X', { cwd: '/w', root: '/w' }), true);
+});

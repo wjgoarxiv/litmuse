@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, safeId, workspaceOf, writeSession } from './common.mjs';
 import { readStage, recordWaiting, stageFile } from './stage.mjs';
 import { GOAL_SELF_END } from './goal.mjs';
-import { classifyCommand, classifyWrite, heldIsOutward, within } from './shell-verdict.mjs';
+import { NETWORK_READ_WHY, classifyCommand, classifyWrite, heldIsOutward, within } from './shell-verdict.mjs';
 
 // A start-work run in LitMuse. The run record lives in the session's route state (outside the workspace, where no
 // tool may write); PreToolUse parks the steps that need the user's word, Stop drives the run to its end, and the
@@ -264,7 +264,10 @@ export function park(payload, state, step) {
   writeSession(payload, state);
   appendLedger(payload, { kind: 'event', event: 'step.parked', tier: step.tier, held: Boolean(step.held) });
   const what = step.held ? `held (it cannot be checked: ${step.held}; it is listed for the user and never replayed)` : `as tier ${step.tier} (${step.reason})`;
-  return `LitMuse start-work parked this step ${what}: ${clip(step.command)}. The user answers parked steps once at wrap-up. Continue with the next row; do not retry it or end the turn to ask.${stepNote(entry)}`;
+  const onward = step.reason === NETWORK_READ_WHY
+    ? 'It was only a look at the remote, so go on with the next step of the row now (for example the push); do not retry it or end the turn to ask.'
+    : 'Continue with the next row; do not retry it or end the turn to ask.';
+  return `LitMuse start-work parked this step ${what}: ${clip(step.command)}. The user answers parked steps once at wrap-up. ${onward}${stepNote(entry)}`;
 }
 
 /** PreToolUse entry for a shell command during a run: null allows it, `{ message }` denies it. */
