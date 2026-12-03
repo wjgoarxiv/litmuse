@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { argv, cwd, exit, kill, pid, stderr, stdout } from "node:process";
+import { inOwnFolder } from "../../../hooks/lib/workflow-stack.mjs";
 
 const SCHEMA = "litmuse.wikify-claim.v1";
 const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
@@ -176,6 +177,7 @@ const storeDir = (base, create) => {
   const wiki = join(base, "wiki");
   const dir = join(wiki, ".knowledge");
   if (create) {
+    if (inOwnFolder(base)) throw new KnowledgeError("refused to write knowledge state inside LitMuse's own install folder; run from your project folder", 65);
     if (!existsSync(base)) mkdirSync(base, { recursive: true, mode: 0o700 });
     for (const p of [base, wiki, dir]) ensureDir(p);
   } else {

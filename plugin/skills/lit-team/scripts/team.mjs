@@ -42,7 +42,7 @@ import { pathToFileURL } from "node:url";
 
 import { acquireOwnerLock, OwnerLockError, releaseOwnerLock } from "./owner-lock.mjs";
 import { pathIdentity, samePathIdentity } from "./secure-path.mjs";
-import { ensureStateDirIgnored, PROJECT_STATE_DIR, resolveProjectStateRoot } from "./state-root.mjs";
+import { ensureStateDirIgnored, inOwnFolder, PROJECT_STATE_DIR, resolveProjectStateRoot } from "./state-root.mjs";
 
 const MIN_MEMBERS = 2;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/u;
@@ -114,6 +114,7 @@ const isSameOrChildPath = (parentPath, childPath) => {
 
 const safeDirectory = (cwd, components, { create }) => {
   const root = resolveProjectStateRoot(cwd);
+  if (create && inOwnFolder(root)) throw new TeamError("refused to write team state inside LitMuse's own install folder; run from your project folder", 65);
   const rootStats = lstatSync(root);
   if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) throw new TeamError("workspace root is not a safe directory", 65);
   const realRoot = realpathSync.native(root);

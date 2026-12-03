@@ -10,6 +10,7 @@
 //   5. otherwise                                  -> none
 import { closeSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { inOwnFolder } from '../../hooks/lib/workflow-stack.mjs';
 
 export const chooseNextStep = (data, sessionId) => {
   const lanes = data.lanes?.count > 0;
@@ -88,6 +89,7 @@ const writeStaging = (staging, text) => {
  */
 export const writeNextStep = (stateRoot, sessionId, step, now = new Date()) => {
   const path = nextStepPath(stateRoot, sessionId);
+  if (inOwnFolder(stateRoot)) throw new Error(`refusing to write inside LitMuse's own install folder: ${dirname(path)}`);
   if (!dirOk(stateRoot, dirname(path))) throw new Error(`refusing to write through a linked state dir: ${dirname(path)}`);
   const staging = `${path}.${process.pid}.tmp`;
   writeStaging(staging, `${JSON.stringify({ kind: step.kind, target: step.target, at: now.toISOString() })}\n`);

@@ -9,6 +9,7 @@
 
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { inOwnFolder } from '../../../hooks/lib/workflow-stack.mjs';
 
 const KINDS = new Set(['note', 'evidence', 'decision']);
 const flags = new Map();
@@ -39,6 +40,11 @@ if (!text || text.length > 4000) {
 
 const entry = { ts: new Date().toISOString(), kind, text };
 if (flags.has('path')) entry.path = flags.get('path');
+
+if (inOwnFolder(process.cwd())) {
+  process.stderr.write("this folder is inside LitMuse's own install folder; run from your project folder, so the install is not left changed\n");
+  process.exit(2);
+}
 
 const dir = join(process.cwd(), '.litmuse', 'ledger');
 mkdirSync(dir, { recursive: true });

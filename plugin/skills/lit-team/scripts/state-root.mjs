@@ -6,7 +6,7 @@
 import { closeSync, constants, lstatSync, openSync, writeSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-export { resolveProjectStateRoot } from "../../../hooks/lib/workflow-stack.mjs";
+export { inOwnFolder, resolveProjectStateRoot } from "../../../hooks/lib/workflow-stack.mjs";
 
 export const PROJECT_STATE_DIR = ".litmuse";
 

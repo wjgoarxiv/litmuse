@@ -9,6 +9,7 @@ import { request as httpsRequest } from "node:https";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inOwnFolder } from "../../../hooks/lib/workflow-stack.mjs";
 import { readCapped } from "../../../lib/capped-fetch.mjs";
 import { checkHop, pinnedSend } from "../../../lib/pinned-fetch.mjs";
 
@@ -619,7 +620,11 @@ export const repoSubpath = (repoDir, subpath) => {
   if (parts.includes('..')) throw new Error(`refusing a repository subpath that escapes the clone: ${subpath}`);
   return join(repoDir, ...parts);
 };
+const refuseOwnFolder = (run) => {
+  if (inOwnFolder(run)) throw new Error(`refusing to write a run inside LitMuse's own install folder: ${run}`);
+};
 export const captureSource = async (run, input, options = {}) => {
+  refuseOwnFolder(run);
   const ledger = loadLedger(run);
   ledger.sources ??= [];
   const id = `S${ledger.sources.length + 1}`;
@@ -730,6 +735,7 @@ export const applyLicenceTable = (run, overrides = {}) => {
 };
 
 export const initRun = (run, { target, kind = "existing", baseRef, title } = {}) => {
+  refuseOwnFolder(run);
   if (!target) throw new Error("init needs --target <project root>");
   const root = resolve(target);
   if (!existsSync(root)) throw new Error(`target ${root} does not exist`);
