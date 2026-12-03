@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, readdirSync, lstatSync, mkdirSync, renameS
 import { join } from 'node:path';
 import { activeRoute, workspaceOf, safeId } from './common.mjs';
 import { clip } from './redact.mjs';
+import { inOwnFolder } from './workflow-stack.mjs';
 
 const KEEP = 5;
 const LEDGER_TAIL = 8;
@@ -128,6 +129,7 @@ const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace('.', '
 // Returns the written path, or null when the workspace state directory is unsafe.
 export function writeSnapshot(payload) {
   const cwd = workspaceOf(payload);
+  if (inOwnFolder(cwd)) return null;
   const top = join(cwd, '.litmuse');
   const dir = join(top, 'handoff');
   for (const p of [top, dir]) if (kind(p) && kind(p) !== 'dir') return null;

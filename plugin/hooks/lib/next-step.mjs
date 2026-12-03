@@ -8,7 +8,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFi
 import { dirname, join } from 'node:path';
 
 import { workspaceOf } from './common.mjs';
-import { resolveProjectStateRoot } from './workflow-stack.mjs';
+import { inOwnFolder, resolveProjectStateRoot } from './workflow-stack.mjs';
 
 // The whole prompt, nothing more: `go`, `lit go`, `ㄱㄱ`, `고` or `진행`, with trailing punctuation.
 const GO_PROMPT = /^\s*(?:(?:lit\s+)?go|ㄱㄱ|고|진행)[\s.!?]*$/iu;
@@ -27,6 +27,7 @@ const PLAN_NAME = /^plans\/[A-Za-z0-9._-]+\.md$/u;
 // `.litmuse` and `.litmuse/adhd` must be real folders (or not there yet): a linked one would carry
 // the record out of the project.
 const realDirs = (root, dir) => {
+  if (inOwnFolder(root)) return false;
   for (const part of [join(root, '.litmuse'), dir]) {
     try {
       if (!lstatSync(part).isDirectory()) return false;

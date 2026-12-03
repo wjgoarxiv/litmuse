@@ -9,7 +9,9 @@
 // keep skills, stages and counts only; never a prompt, a command or a path other than a
 // project-relative plan name.
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, writeFileSync, existsSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const MAX_FRAMES = 3;
 export const MAX_HISTORY = 20;
@@ -260,6 +262,32 @@ export const resolveProjectStateRoot = (startDir = process.cwd()) => {
   }
 };
 
+// A folder that is, or sits inside, one of LitMuse's own install folders: the stage folder and its data folder, Muse's
+// plugin cache, and the plugin folder these hooks run from. State written there would be an extra file under the
+// installed bundle, which the installer reads as an edit by hand and then refuses to update. Every writer of `.litmuse`
+// checks this first, so a session opened in such a folder writes nothing. Links are resolved on the nearest folder that exists.
+const realish = (p) => {
+  let rest = '';
+  for (let cur = resolve(p); ; cur = dirname(cur)) {
+    try {
+      return join(realpathSync(cur), rest);
+    } catch {
+      if (dirname(cur) === cur) return resolve(p);
+      rest = join(basename(cur), rest);
+    }
+  }
+};
+
+export const inOwnFolder = (dir, env = process.env) => {
+  const dataHome = isAbsolute(env.XDG_DATA_HOME ?? '') ? env.XDG_DATA_HOME : join(env.HOME || homedir(), '.local', 'share');
+  const own = [join(dataHome, 'litmuse'), join(dataHome, 'muse', 'plugins', 'cache'), join(dirname(fileURLToPath(import.meta.url)), '..', '..')];
+  const here = realish(dir);
+  return own.some((root) => {
+    const r = realish(root);
+    return here === r || here.startsWith(r + sep);
+  });
+};
+
 // The project a recorded cwd belongs to, for comparing records: links resolved first, so a session
 // that reached the project through a symlinked path (`/var` vs `/private/var`) is the same project.
 export const projectKey = (dir) => {
@@ -325,7 +353,7 @@ export const readStack = (cwd, sessionId) => {
 export const writeStack = (cwd, sessionId, stack) => {
   const root = resolveProjectStateRoot(cwd);
   const path = stackPath(cwd, sessionId);
-  if (!stateDirOk(root, dirname(path))) return stack;
+  if (inOwnFolder(root) || !stateDirOk(root, dirname(path))) return stack;
   try {
     writeFileSync(join(dirname(dirname(path)), '.gitignore'), STATE_GITIGNORE, { flag: 'wx' });
   } catch { /* an existing ignore file stays as it is */ }

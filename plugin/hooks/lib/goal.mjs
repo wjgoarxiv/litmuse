@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clip } from './redact.mjs';
+import { inOwnFolder } from './workflow-stack.mjs';
 
 export const GOAL_DIR = join('.litmuse', 'goal');
 export const GOAL_MAX_CHARS = 500;
@@ -243,6 +244,7 @@ export function readGoalRecord(root, name) {
 
 /** Whole-file write through a temporary file. */
 export function writeGoalRecord(root, name, value) {
+  if (inOwnFolder(root)) return;
   const file = goalFile(root, name);
   mkdirSync(join(root, GOAL_DIR), { recursive: true });
   const staging = `${file}.${process.pid}.tmp`;

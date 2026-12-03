@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { digestMismatch } from './digest.mjs';
-import { resolveProjectStateRoot } from './workflow-stack.mjs';
+import { inOwnFolder, resolveProjectStateRoot } from './workflow-stack.mjs';
 
 export const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STDIN_LIMIT = 256 * 1024;
@@ -75,6 +75,7 @@ function isLink(p) {
 }
 
 function realStateDir(payload, sub) {
+  if (inOwnFolder(workspaceOf(payload))) return null;
   const top = join(workspaceOf(payload), '.litmuse');
   for (const dir of [top, join(top, sub)]) {
     try {
