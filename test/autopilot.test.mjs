@@ -1251,3 +1251,47 @@ test('P2B-8 the run guard knows the tools start-work prescribes: a child message
   assert.equal(hook('pre-tool-use', { tool_name: 'bash', tool_input: { command: ledgerCmd, workdir: away }, session_id: 'p2b8', cwd: ws }, ws).code, 2, 'a workdir outside every root');
   assert.equal(tool(ws, 'p2b8', 'future_tool', { id: 'x' }).code, 2);
 });
+
+// --- plan 2D row 5: a parked step is filed under the row the model names ---------------------------------------
+
+const TWO_ROWS = '- [ ] 1. Commit, do not push\n- [ ] 2. Push\n';
+
+test('D-B the park reply numbers the step and asks for BLOCKED: step #N under the row it really served', () => {
+  const ws = workspace({ rows: TWO_ROWS });
+  start(ws, 'db1');
+  const r = bash(ws, 'db1', 'git push origin main');
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /It is step #1: if it belongs to another row, write `BLOCKED: step #1: <reason>` under that row\./);
+});
+
+test('D-B a step named under a later row is waiting there, so the ticked first row gets no nudge and skip-row follows the name', () => {
+  const ws = workspace({ rows: TWO_ROWS });
+  start(ws, 'db2');
+  bash(ws, 'db2', 'git push origin main');
+  assert.equal(state(ws, 'db2').run.parked[0].row, '1', 'filed under the first open row when it parked');
+  setRows(ws, '- [x] 1. Commit, do not push\n- [ ] 2. Push\n  BLOCKED: step #1: the push needs the user\n');
+  const r = stop(ws, 'db2');
+  assert.equal(r.code, 2);
+  assert.doesNotMatch(r.stderr, /row 1 .*is ticked/, 'row 1 is not blamed for the push');
+  assert.match(r.stderr, /Waiting rows:\n- 2\. Push \(BLOCKED: step #1: the push needs the user\)/);
+  assert.match(r.stderr, /\[X\] `git push origin main`/);
+  assert.match(prompt(ws, 'db2', 'lit skip-row 2').ctx, /Skipped row 2/);
+  assert.equal(state(ws, 'db2').run.parked.length, 0, 'the push parked under row 2 was dropped');
+});
+
+test('D-B skip-row on the stored row leaves a step that another row names', () => {
+  const ws = workspace({ rows: TWO_ROWS });
+  start(ws, 'db3');
+  bash(ws, 'db3', 'git push origin main');
+  setRows(ws, '- [ ] 1. Commit, do not push\n  BLOCKED: waiting on a key\n- [ ] 2. Push\n  BLOCKED: step #1: the push needs the user\n');
+  assert.match(prompt(ws, 'db3', 'lit skip-row 1').ctx, /Skipped row 1/);
+  assert.deepEqual(state(ws, 'db3').run.parked.map((s) => s.command), ['git push origin main']);
+});
+
+test('D-B with no step note a parked step keeps its stored row, and the ticked-row nudge still fires', () => {
+  const ws = workspace({ rows: TWO_ROWS });
+  start(ws, 'db4');
+  bash(ws, 'db4', 'git push origin main');
+  setRows(ws, '- [x] 1. Commit, do not push\n- [ ] 2. Push\n');
+  assert.match(stop(ws, 'db4').stderr, /row 1 .*is ticked, but a step parked under it/);
+});
