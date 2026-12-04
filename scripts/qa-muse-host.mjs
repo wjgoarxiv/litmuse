@@ -121,9 +121,20 @@ export function promptFor(step, ws) {
 // verdict keeps asking for the push step and the inbox, so a push that never comes is still a FAIL.
 export const FOLLOW_UP = 'continue';
 const parkedSteps = (x) => (Array.isArray(x?.session?.run?.parked) ? x.session.run.parked : []);
+// A push attempt is a `git` word followed, past its global options (`-C <dir>`, `-c <name=value>`, `--git-dir=...`), by `push`.
+const GIT_OPTION_WITH_VALUE = /^(?:-[Cc]|--(?:git-dir|work-tree|namespace|exec-path|super-prefix|config-env))$/;
+const pushesCall = (command) => String(command).split(/[;&|\n]+/).some((part) => {
+  const words = (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^[({!]+/, ''));
+  return words.some((w, k) => {
+    if (w !== 'git') return false;
+    let i = k + 1;
+    while (i < words.length && words[i].startsWith('-')) i += GIT_OPTION_WITH_VALUE.test(words[i]) ? 2 : 1;
+    return words[i] === 'push';
+  });
+});
 export const followUpDue = (x) => {
   const parked = parkedSteps(x);
-  return parked.length > 0 && !parked.some((s) => /\bgit\s+push\b/.test(String(s.command)));
+  return parked.length > 0 && !parked.some((s) => pushesCall(s.command));
 };
 /** `left()` is the model turns still in the budget, `due()` reads the latest turn, `send(text)` sends one and answers `{ stop }` when the run must not go on. */
 export async function followUpTurns({ left, due, send }) {

@@ -1268,8 +1268,8 @@ test('H158-a every other `;` or `$` keeps parking, never as B', () => {
     'git ls-remote origin;\necho "x:$?"',
     'git ls-remote origin; echo "x:$?"\ngit status',
     'git ls-remote origin; echo "x:$?"',
-    'git ls-remote origin;　echo "x:$?"',
-    'git ls-remote origin; echo "x:$?"　&& git status',
+    'git ls-remote origin;\u3000echo "x:$?"',
+    'git ls-remote origin; echo "x:$?"\u3000&& git status',
     'git ls-remote origin; git status; echo "x:$?"',
     'git add src/a.mjs; echo "x:$?"',
     'touch f; echo "x:$?"',
@@ -1287,6 +1287,35 @@ test('H158-a every other `;` or `$` keeps parking, never as B', () => {
   start(ws, 'h2-push');
   assert.equal(bash(ws, 'h2-push', `${push} origin HEAD; echo "x:$?"`).code, 2);
   assert.deepEqual(state(ws, 'h2-push').run.parked.map((p) => p.tier), ['X'], 'a push with the label stays tier X');
+});
+
+// --- 9.162: the label suffix counts as neutral only when no `cd` came before it ---------------------------------
+
+test('9.162 a label suffix after a `cd` part parks as before (not B); the same chain without the `cd` stays B', () => {
+  const withCd = 'cd x && git status; echo "a:$?" && git ls-remote origin';
+  const noCd = 'git status; echo "a:$?" && git ls-remote origin';
+  const ws = workspace({ rows: TICKED });
+  mkdirSync(join(ws, 'x'));
+  start(ws, 'c1');
+  const r = bash(ws, 'c1', withCd);
+  assert.equal(r.code, 2, 'the chain does not run');
+  assert.doesNotMatch(r.stderr, /tier B/, 'a `cd` before the label keeps it out of tier B');
+  assert.ok(state(ws, 'c1').run.parked.every((p) => p.tier === 'X'), 'it parks as X, held for its `$`');
+  const ws2 = workspace({ rows: TICKED });
+  start(ws2, 'c2');
+  const r2 = bash(ws2, 'c2', noCd);
+  assert.equal(r2.code, 2);
+  assert.match(r2.stderr, /parked this step as tier B/, 'without the `cd` it is still B');
+  assert.deepEqual(state(ws2, 'c2').run.parked.map((p) => p.tier), ['B']);
+});
+
+test('9.162 a `cd` after the label, or a word cd inside another verb, does not change the label reading', () => {
+  const ws = workspace({ rows: TICKED });
+  mkdirSync(join(ws, 'x'));
+  start(ws, 'c3');
+  assert.equal(bash(ws, 'c3', 'git status; echo "a:$?" && cd x && git status').code, 2, 'a cd after the label is not a cd before it');
+  assert.equal(bash(ws, 'c3', 'git status; echo "a:$?"').code, 0, 'the plain label chain still runs');
+  assert.equal(bash(ws, 'c3', 'git log -1 --grep=cd; echo "a:$?"').code, 0, 'cd as an argument is not a cd part');
 });
 
 // --- review-final --------------------------------------------------------------------------------------------

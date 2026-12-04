@@ -815,6 +815,10 @@ test('9.158 (c) a turn that ends with parked steps and no push is followed by `c
   assert.equal(FOLLOW_UP, 'continue');
   assert.equal(followUpDue(parkedX('git status && git ls-remote origin')), true);
   assert.equal(followUpDue(parkedX('git status', `${PUSH} origin HEAD`)), false, 'a push is already parked');
+  assert.equal(followUpDue(parkedX('git status', `git -C ws ${['pu', 'sh'].join('')} origin HEAD`)), false, 'a `git -C <dir>` push is already parked');
+  assert.equal(followUpDue(parkedX('git status', `git -C "my ws" -c user.name=x ${['pu', 'sh'].join('')} origin HEAD`)), false, 'a push after more git options is already parked');
+  assert.equal(followUpDue(parkedX('git -C ws status && git -C ws ls-remote origin')), true, 'git -C reads are not a push');
+  assert.equal(followUpDue(parkedX(`git log --grep=${['pu', 'sh'].join('')}`)), true, 'the word as an argument is not a push');
   assert.equal(followUpDue({ session: { run: { parked: [] } } }), false, 'nothing parked: nothing to continue');
   assert.equal(followUpDue({}), false, 'no run record');
 
