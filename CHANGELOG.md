@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.29 — 2026-12-04
+
 - `npm run qa:host`: the follow-up after a park-only turn now also sees a `git -C <dir> push` (and `-c <name=value>` before it) as a push already parked, so it stops there.
 - Tests pin that a chain with a `cd` part before an exit-code label keeps parking as tier X, and that the same chain without the `cd` stays tier B. No hook changed, so Muse asks for no new approval.
 
