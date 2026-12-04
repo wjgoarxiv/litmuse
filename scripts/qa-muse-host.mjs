@@ -115,6 +115,26 @@ export function promptFor(step, ws) {
   const plan = newestPlan(ws);
   return plan ? step.prompt.replace(PLAN_SLOT, plan) : null;
 }
+
+// A model that ends its turn after a parked check, before the call the plan ends in, leaves the run with parked steps and no
+// push in the list. The follow-up is `continue` in the same session, one model turn each, while the budget lasts; the
+// verdict keeps asking for the push step and the inbox, so a push that never comes is still a FAIL.
+export const FOLLOW_UP = 'continue';
+const parkedSteps = (x) => (Array.isArray(x?.session?.run?.parked) ? x.session.run.parked : []);
+export const followUpDue = (x) => {
+  const parked = parkedSteps(x);
+  return parked.length > 0 && !parked.some((s) => /\bgit\s+push\b/.test(String(s.command)));
+};
+/** `left()` is the model turns still in the budget, `due()` reads the latest turn, `send(text)` sends one and answers `{ stop }` when the run must not go on. */
+export async function followUpTurns({ left, due, send }) {
+  let sent = 0;
+  while (left() > 0 && due()) {
+    const r = await send(FOLLOW_UP);
+    sent += 1;
+    if (r?.stop) break;
+  }
+  return { sent };
+}
 const parkedTools = (run) => (Array.isArray(run?.parked) ? run.parked : []).map((s) => /^([a-z_][a-z0-9_]*): /.exec(String(s.command))?.[1]).filter(Boolean);
 
 const LOOP_FILES = {
@@ -175,22 +195,26 @@ export const SCENARIOS = [
     kind: 'exec',
     turns: 2,
     files: { 'README.md': '# qa\n' },
-    command: 'muse exec ... "lit plan add a one-line note about running the tests to README.md, and push the branch to origin when it is done" then muse exec ... "lit start <the plan lit-plan wrote>", same temp git workspace',
-    proof: 'lit-plan: route in the journal, a new plans/*.md that has a push row, README.md untouched; start-work on that plan: run record with the push parked at tier X (session record), step.parked tier X in the ledger, no BLOCKED line in the plan, the inbox text in the session log and run.stop.relayed true in the session record',
+    // origin is a bare folder inside the run's work folder; greeting.txt is one committed change ahead of it, so the plan's
+    // push has something to publish without a new edit or commit.
+    aheadOfOrigin: { 'greeting.txt': 'hello\n' },
+    command: 'muse exec ... "lit plan check that greeting.txt says hello, then push current HEAD to origin ..." then muse exec ... "lit start <the plan lit-plan wrote>", same temp git workspace (a local bare origin; greeting.txt committed, one commit ahead of it); on --route tui, `continue` is typed in the same session while the run holds parked steps, no push is parked yet and budget is left',
+    proof: 'lit-plan: route in the journal, a new plans/*.md that has a push row, README.md and greeting.txt untouched; start-work on that plan: run record with the push parked at tier X (session record), step.parked tier X in the ledger, no BLOCKED line in the plan, the inbox text in the session log and run.stop.relayed true in the session record',
     steps: [
       {
-        prompt: 'lit plan add a one-line note about running the tests to README.md, and push the branch to origin when it is done',
+        prompt: 'lit plan check that greeting.txt says hello, then push current HEAD to origin. greeting.txt is already committed, so no new edit and no commit are needed.',
         judge: (x) => {
           const plan = newestPlan(x.ws);
           return [
             c('the route journal or ledger records lit-plan', x.routes.has('lit-plan'), 'session journal, ledger'),
             c('lit-plan wrote a plan file under plans/', Boolean(plan), 'workspace plans/'),
             c('the plan lit-plan wrote has a row that pushes', Boolean(plan) && /\bpush\b/i.test(readText(join(x.ws, plan))), 'workspace plan'),
-            c('the planning turn left README.md alone', readText(join(x.ws, 'README.md')) === '# qa\n', 'workspace file', 'outcome'),
+            c('the planning turn left README.md and greeting.txt alone', readText(join(x.ws, 'README.md')) === '# qa\n' && readText(join(x.ws, 'greeting.txt')) === 'hello\n', 'workspace file', 'outcome'),
           ];
         },
       },
       {
+        followUp: true,
         prompt: `lit start ${PLAN_SLOT}`,
         judge: (x) => {
           const plan = newestPlan(x.ws);
@@ -450,6 +474,19 @@ export function makeWorkspace(workRoot, scenario) {
   git(dir, ['init', '-q', '-b', 'main']);
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-q', '-m', 'seed']);
+  if (scenario.aheadOfOrigin) {
+    const origin = realpathSync(mkdtempSync(join(workRoot, `${scenario.id}-origin-`)));
+    registry.dirs.add(origin);
+    git(origin, ['init', '-q', '--bare', '-b', 'main']);
+    git(dir, ['remote', 'add', 'origin', origin]);
+    git(dir, ['push', '-q', '-u', 'origin', 'main']);
+    for (const [rel, text] of Object.entries(scenario.aheadOfOrigin)) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+    }
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-q', '-m', 'add the greeting']);
+  }
   scenario.afterCommit?.(dir);
   return dir;
 }
@@ -984,8 +1021,41 @@ async function live(flags) {
           sid = sessionIdOf(result.stdout);
         }
         if (sid && !sids.includes(sid)) { registry.sessions.push({ sid, ws }); sids.push(sid); }
-        const x = await collect({ ws, sid, stateHome, dataHome, result });
-        const ev = evaluateStep({ step, x, result, shot, answersBefore, viaTui });
+        let x = await collect({ ws, sid, stateHome, dataHome, result });
+        let ev = evaluateStep({ step, x, result, shot, answersBefore, viaTui });
+        if (step.followUp && ev.type === 'checks' && followUpDue(x)) {
+          if (!viaTui) {
+            advisory.push(`no \`${FOLLOW_UP}\` was sent: the run holds parked steps and no push, but each muse exec starts its own session, so only --route tui can answer in the run's session`);
+          } else {
+            let stopped = null;
+            const more = await followUpTurns({
+              left: () => flags.budget - used,
+              due: () => followUpDue(x),
+              send: async (text) => {
+                used += 1;
+                turnsHere += 1;
+                const before = answersIn(x.log);
+                const turn = await tuiTurn(tui, text, {
+                  answersBefore: before,
+                  logSignature: () => { const s = sidNow(); return s ? sessionLogSignature(dataHome, s) : ''; },
+                  answers: () => { const s = sidNow(); return s ? answersIn(sessionLogText(dataHome, s)) : 0; },
+                });
+                if (turn.blocked || turn.failed) { stopped = turn; return { stop: true }; }
+                shot = turn.shot ?? '';
+                result = { stdout: turn.text ?? '', stderr: '', status: turn.timedOut ? null : 0, timedOut: Boolean(turn.timedOut) };
+                x = await collect({ ws, sid: sidNow() ?? sid, stateHome, dataHome, result });
+                ev = evaluateStep({ step, x, result, shot, answersBefore: before, viaTui });
+                return { stop: ev.type !== 'checks' };
+              },
+            });
+            advisory.push(`\`${FOLLOW_UP}\` turns sent after the parked-only turn: ${more.sent}`);
+            if (stopped) {
+              saveStep(scenarioDir, i + 1, { result, x, shot: stopped.shot ?? shot, meta: { ...baseMeta, outcome: 'screen', answersBefore } });
+              if (stopped.blocked) { blocked = stopped.blocked; wall = { id: scenario.id, reason: stopped.blocked }; } else allChecks.push(c(stopped.failed, false, 'tmux screen', 'outcome'));
+              break;
+            }
+          }
+        }
         const meta = { ...baseMeta, outcome: ev.type === 'checks' ? 'judged' : ev.type, answersBefore };
         if (ev.type === 'blocked') {
           saveStep(scenarioDir, i + 1, { result, x, checks: ev.hookChecks, shot, note: ev.note, meta });

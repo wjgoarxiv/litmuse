@@ -354,6 +354,8 @@ const worse = (a, b) => (rank[b.level] >= rank[a.level] ? b : a);
 export function classifyCommand(command, ctx) {
   const env = ctx.env ?? process.env;
   if (ctx.denied?.commands?.includes(command)) return { action: 'refuse', reason: 'the user answered `lit deny` to this exact step in this run' };
+  const labelled = statusLabelChain(command, ctx);
+  if (labelled) return labelled;
   const tok = tokenize(command);
   if (tok.held) {
     const split = shapeSplit(command, ctx);
@@ -381,6 +383,37 @@ export function classifyCommand(command, ctx) {
   if (verdict.level === 'B' && bShaped) return { action: 'park', tier: 'B', reason: verdict.reason };
   if (verdict.level === 'B' && looks && lookShaped) return { action: 'park', tier: 'B', reason: NETWORK_READ_WHY };
   return { action: 'park', tier: 'X', reason: verdict.reason };
+}
+
+// A read chain may carry the exit-code label models like to add: `; echo "<label>:$?"` right after a read part, with a
+// literal word label, `$?` as the only `$` and nothing after the closing quote but the next `&&` or the end. Each
+// label is read as `&& echo "<label>:0"`, so the chain is classified like the clean `&&` chain: reads run, and a
+// `git ls-remote` part parks it as tier B. Any other `;`, any other `$`, a label after a label, or a part that is not a
+// read leaves the command to the held path below, which parks it as before.
+// Whitespace around the label is a plain space or tab only: a newline or a Unicode space before or after it leaves the
+// command held. A label followed by another `;` is not matched, so a label after a label keeps its `$` and stays held.
+const STATUS_LABEL = /;[ \t]*echo "([A-Za-z][A-Za-z0-9_-]*):\$\?"(?=[ \t]*(?:&&|$))/g;
+function statusLabelChain(command, ctx) {
+  if (typeof command !== 'string' || !command.includes('$?')) return null;
+  let labels = 0;
+  const rewritten = command.replace(STATUS_LABEL, (_all, label) => {
+    labels += 1;
+    return ` && echo "${label}:0"`;
+  });
+  if (!labels || rewritten.includes('$')) return null;
+  const tok = tokenize(rewritten);
+  if (tok.held || tok.segments.some((seg) => seg.sep && seg.sep !== '&&')) return null;
+  const v = classifyCommand(rewritten, ctx);
+  if (v.action !== 'allow' && !(v.action === 'park' && v.tier === 'B' && v.reason === NETWORK_READ_WHY)) return null;
+  const st = { here: ctx.cwd, root: ctx.root, env: ctx.env ?? process.env };
+  for (const seg of tok.segments) {
+    const sv = classifySegment(seg, st, ctx);
+    if (sv.netRead || plainReadStep(seg, sv)) continue;
+    const text = seg.words.map((w) => w.text).join(' ');
+    if (sv.level === 'allow' && !seg.redirects.length && !seg.words.some((w) => w.glob) && readerOnly(text)) continue;
+    return null;
+  }
+  return v;
 }
 
 // A held command still refuses outright when it plainly names a protected path (`cd ~ && cat .aws/credentials`).

@@ -1225,6 +1225,70 @@ test('G154-c lit approve replays exactly the chain it showed: the look at the re
   assert.equal(git(remote, 'rev-parse', '--verify', '-q', 'HEAD').status, 1, 'nothing was pushed to the remote');
 });
 
+// --- 9.158 (a): the exit-code label the model likes to add to a read chain ------------------------------------
+
+const LIVE_LABELS = 'git status && git remote get-url origin; echo "origin_exit:$?" && git ls-remote origin; echo "ls_remote_exit:$?"';
+const NO_WRAP = /Run the row's own command; do not wrap it in extra check chains\./;
+
+test('H158-a a read chain with exact `; echo "<label>:$?"` suffixes parks as B and says to go on; the reads alone run', () => {
+  const ws = workspace({ rows: TICKED });
+  const s = start(ws, 'h1');
+  assert.match(s.ctx, NO_WRAP, 'the start brief says it once');
+  const r = bash(ws, 'h1', LIVE_LABELS);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /parked this step as tier B/);
+  assert.match(r.stderr, /go on with the next step of the row now \(for example the push\)/);
+  assert.match(r.stderr, NO_WRAP, 'the park reply says it too');
+  const parked = state(ws, 'h1').run.parked;
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0].tier, 'B');
+  assert.equal(parked[0].held, null);
+  assert.equal(bash(ws, 'h1', 'git status; echo "status_exit:$?"').code, 0, 'a chain of reads with the label runs');
+  assert.equal(bash(ws, 'h1', 'git status && git log -1; echo "a:$?" && git remote get-url origin; echo "b:$?"').code, 0);
+  assert.match(stop(ws, 'h1').stderr, /is complete/, 'a B look at the remote alone does not keep a finished run open');
+});
+
+test('H158-a every other `;` or `$` keeps parking, never as B', () => {
+  const push = ['git', 'pu' + 'sh'].join(' ');
+  const controls = [
+    'a; rm x',
+    'echo $HOME',
+    'git status; echo "x:$(rm y)"',
+    'git status; echo "x`y`:$?"',
+    'git status; echo "x$(y):$?"',
+    'git status; echo "x:${?}"',
+    'git status; echo "x:$?x"',
+    'git ls-remote origin; echo -e "x:$?"',
+    'git ls-remote origin; echo "x:$?" > out.txt',
+    'git ls-remote origin; echo "x:$?" | cat',
+    'git ls-remote origin; echo "x:$? $HOME"',
+    'git ls-remote origin; echo "x:$?"; echo "y:$?"',
+    'git ls-remote origin; echo "x:$?"',
+    'git ls-remote origin; echo "x:$?" && git status',
+    'git ls-remote origin;\necho "x:$?"',
+    'git ls-remote origin; echo "x:$?"\ngit status',
+    'git ls-remote origin; echo "x:$?"',
+    'git ls-remote origin;　echo "x:$?"',
+    'git ls-remote origin; echo "x:$?"　&& git status',
+    'git ls-remote origin; git status; echo "x:$?"',
+    'git add src/a.mjs; echo "x:$?"',
+    'touch f; echo "x:$?"',
+    `${push} origin HEAD; echo "x:$?"`,
+  ];
+  controls.forEach((command, i) => {
+    const ws = workspace({ rows: TICKED });
+    start(ws, `h2-${i}`);
+    const r = bash(ws, `h2-${i}`, command);
+    assert.equal(r.code, 2, `${command} does not run`);
+    assert.doesNotMatch(r.stderr, /tier B/, `${command} is not parked as B`);
+    assert.ok(state(ws, `h2-${i}`).run.parked.every((p) => p.tier === 'X'), `${command} parks as X when it parks at all`);
+  });
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'h2-push');
+  assert.equal(bash(ws, 'h2-push', `${push} origin HEAD; echo "x:$?"`).code, 2);
+  assert.deepEqual(state(ws, 'h2-push').run.parked.map((p) => p.tier), ['X'], 'a push with the label stays tier X');
+});
+
 // --- review-final --------------------------------------------------------------------------------------------
 
 test('RF-M a corrupt run record still refuses protected reads; lit cancel ends the damaged run', () => {

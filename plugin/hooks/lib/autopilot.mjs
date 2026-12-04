@@ -40,6 +40,7 @@ export function capText(text) {
 // Every start-work refusal and park opens with this line, so the model and the user read it as the guard's choice,
 // not a broken tool. The deny stays exit 2 with stderr: no other Muse deny output is known yet (a host probe is owed).
 export const ON_PURPOSE = "Not a crash: LitMuse's start-work guard stopped this call on purpose.";
+const OWN_COMMAND = "Run the row's own command; do not wrap it in extra check chains.";
 export const onPurpose = (text) => (String(text).startsWith(ON_PURPOSE) ? String(text) : `${ON_PURPOSE} ${text}`);
 const clip = (text, n = 200) => (text.length <= n ? text : `${text.slice(0, n)}… (${text.length - n} more characters)`);
 const GROUP_RUNNER = join(dirname(fileURLToPath(import.meta.url)), 'run-group.mjs');
@@ -168,6 +169,7 @@ export function startNote(run, short = false) {
   if (run.charter.length && intact) lines.push(`Run charter in force (granted by this start): ${run.charter.map((c) => `commit on ${c.branch} in ${c.repo}`).join('; ')}. Say this charter in one line of your first reply; it never covers push, tag, publish, reset or a version bump.`);
   if (!intact) lines.push('The plan\'s Run charter or Scope roots lines changed after the approval question, so this run has project grants only. Say so to the user in one line of your first reply.');
   lines.push('A step the guard parks is set aside for the user\'s one wrap-up answer: continue with the next row instead of stopping to ask. When a row needs one, make the call even for a push, tag, publish or version bump: the guard parks it as tier X with its command and folder and the inbox lists it. Write `BLOCKED: <reason>` under a row a user answer can unblock and `IMPOSSIBLE: <reason>` under one no answer can, only when no call can be made for it, then move on.');
+  lines.push(OWN_COMMAND);
   if (run.goalNative) lines.push(`This plan opts in to a native goal (\`goal: native\`): its objective must end with "${GOAL_SELF_END}".`);
   else if (run.goalByConsent) lines.push(`The user's \`yes goal\` armed a native goal for this run: its objective must end with "${GOAL_SELF_END}".`);
   else lines.push('This plan has no `goal: native` line: do not create a native goal; the start-work hooks drive the run.');
@@ -267,7 +269,7 @@ export function park(payload, state, step) {
   const onward = step.reason === NETWORK_READ_WHY
     ? 'It was only a look at the remote, so go on with the next step of the row now (for example the push); do not retry it or end the turn to ask.'
     : 'Continue with the next row; do not retry it or end the turn to ask.';
-  return `LitMuse start-work parked this step ${what}: ${clip(step.command)}. The user answers parked steps once at wrap-up. ${onward}${stepNote(entry)}`;
+  return `LitMuse start-work parked this step ${what}: ${clip(step.command)}. The user answers parked steps once at wrap-up. ${onward} ${OWN_COMMAND}${stepNote(entry)}`;
 }
 
 /** PreToolUse entry for a shell command during a run: null allows it, `{ message }` denies it. */

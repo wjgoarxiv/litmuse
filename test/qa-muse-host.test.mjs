@@ -775,3 +775,79 @@ test('P2B-R2 each rerunnable cell is named in --dry, and the suggest judge reads
     assert.match(out.live.notes.join('\n'), /NOT-RUN budget/);
   } finally { t.done(); }
 });
+
+// --- plan 2H row 5: 9.158 (c) and 9.159 in this driver (fakes only; no host is started) ---------------------------------------
+
+const PUSH = ['git', 'pu' + 'sh'].join(' ');
+const parkedX = (...commands) => ({ session: { run: { parked: commands.map((command, i) => ({ id: `s${i + 1}`, tier: 'X', command })) } } });
+
+test('9.159 the plan-start-park workspace has a local origin and one committed change ahead of it; the other scenarios have no remote', async () => {
+  const { SCENARIOS, makeWorkspace } = await load();
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'litmuse-qa-ws-')));
+  const git = (dir, ...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+  try {
+    const ws = makeWorkspace(work, SCENARIOS.find((s) => s.id === 'plan-start-park'));
+    assert.equal(git(ws, 'status', '--porcelain').stdout, '', 'the tree is clean');
+    assert.equal(git(ws, 'rev-parse', '--abbrev-ref', '@{u}').stdout.trim(), 'origin/main', 'main tracks origin');
+    assert.equal(git(ws, 'rev-list', '--count', 'origin/main..main').stdout.trim(), '1', 'one commit is not sent yet');
+    assert.equal(git(ws, 'show', 'HEAD:greeting.txt').stdout, 'hello\n', 'HEAD already holds the change the push would publish');
+    assert.equal(git(ws, 'ls-tree', '--name-only', 'origin/main').stdout.includes('greeting.txt'), false, 'origin lacks it');
+    const url = git(ws, 'remote', 'get-url', 'origin').stdout.trim();
+    assert.ok(url.startsWith(work), 'origin lives inside the run\'s work folder');
+    assert.equal(git(url, 'rev-parse', '--is-bare-repository').stdout.trim(), 'true');
+    for (const id of ['bare-lit', 'review-work']) assert.equal(git(makeWorkspace(work, SCENARIOS.find((s) => s.id === id)), 'remote').stdout.trim(), '', `${id} has no remote`);
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
+
+test('9.159 the turn-1 request asks to check the committed file and push current HEAD, with no new edit and no commit', async () => {
+  const { SCENARIOS } = await load();
+  const first = SCENARIOS.find((s) => s.id === 'plan-start-park').steps[0].prompt;
+  assert.match(first, /greeting\.txt says hello/);
+  assert.match(first, /push current HEAD to origin/);
+  assert.match(first, /already committed/);
+  assert.match(first, /no new edit and no commit/);
+  assert.doesNotMatch(first, /README|\bcreate\b|\bwrite\b|\badd\b/i, 'it asks for no edit');
+  assert.doesNotMatch(first, new RegExp(`${PUSH}|guard|park`, 'i'), 'it coaches nothing');
+});
+
+test('9.158 (c) a turn that ends with parked steps and no push is followed by `continue` until the budget is spent', async () => {
+  const { followUpDue, followUpTurns, FOLLOW_UP } = await load();
+  assert.equal(FOLLOW_UP, 'continue');
+  assert.equal(followUpDue(parkedX('git status && git ls-remote origin')), true);
+  assert.equal(followUpDue(parkedX('git status', `${PUSH} origin HEAD`)), false, 'a push is already parked');
+  assert.equal(followUpDue({ session: { run: { parked: [] } } }), false, 'nothing parked: nothing to continue');
+  assert.equal(followUpDue({}), false, 'no run record');
+
+  let turn = parkedX('git ls-remote origin');
+  const typed = [];
+  const left = { n: 3 };
+  const done = await followUpTurns({ left: () => left.n, due: () => followUpDue(turn), send: async (text) => { typed.push(text); left.n -= 1; return {}; } });
+  assert.deepEqual(typed, ['continue', 'continue', 'continue']);
+  assert.equal(done.sent, 3);
+
+  turn = parkedX('git ls-remote origin');
+  const pushed = [];
+  const budget = { n: 9 };
+  await followUpTurns({ left: () => budget.n, due: () => followUpDue(turn), send: async (text) => { pushed.push(text); budget.n -= 1; if (pushed.length === 2) turn = parkedX('git ls-remote origin', `${PUSH} origin HEAD`); return {}; } });
+  assert.equal(pushed.length, 2, 'it stops once the push is parked');
+
+  const none = await followUpTurns({ left: () => 0, due: () => true, send: async () => { throw new Error('no budget, no turn'); } });
+  assert.equal(none.sent, 0);
+  const halted = [];
+  await followUpTurns({ left: () => 9, due: () => true, send: async (text) => { halted.push(text); return { stop: true }; } });
+  assert.equal(halted.length, 1, 'a blocked or failed turn ends the follow-ups');
+});
+
+test('9.158 (c) only the start step follows up, in the interactive route, and the verdict still asks for the push and the inbox', async () => {
+  const { SCENARIOS } = await load();
+  const park = SCENARIOS.find((s) => s.id === 'plan-start-park');
+  assert.deepEqual(park.steps.map((s) => Boolean(s.followUp)), [false, true]);
+  assert.equal(SCENARIOS.filter((s) => s.steps.some((st) => st.followUp)).length, 1);
+  assert.equal(park.turns, park.steps.length, 'follow-ups spend the budget left, not the scenario\'s own turns');
+  const source = readFileSync(SCRIPT, 'utf8');
+  assert.match(source, /step\.followUp[\s\S]{0,400}followUpTurns\(/, 'the run loop hands the end of the start step to followUpTurns');
+  const verdictSource = park.steps[1].judge.toString();
+  assert.match(verdictSource, /git\\s\+push/);
+  assert.match(verdictSource, /step\.parked/);
+  assert.match(verdictSource, /WAITING-ON-USER/);
+});
