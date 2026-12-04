@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.28 — 2026-12-04
+
 - Every LitMuse hook changed, so Muse asks you to approve the ten hooks again.
 - During a start-work run, the plugin's own `goal-propose.mjs` now runs on one plain `plans/<name>.md` path instead of parking. `--loop`, any flag, a second word or another path still parks. Because goal-propose runs the plan's `## Done when` check once, the call runs only when the plan is a plain file inside the project (no link on its path) whose check would itself run without parking; a plan with a check such as `node ../x.mjs` or `npm run deploy` keeps parking.
 - During a run, a chain of reads (`git status`, `git branch`, `git rev-parse`, `git remote get-url`, plain `echo` labels) that contains one `git ls-remote [--heads|--tags|--refs|-q|--exit-code] <remote name>` now parks as tier B, not as an outward tier X step. The park reply tells the model to go on with the next step of the row (for example the push), a finished run is no longer held open by it, and `lit approve` replays exactly that chain. A URL, `ext::`, `--upload-pack`, `-c`, two operands, or any other step in the chain keeps today's verdict, and `git push` stays tier X.
