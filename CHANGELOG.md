@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.30 — 2026-12-13
+
 - `lit-xlsx` (Excel workbooks with live formulas) is now a LitFamily extension in the new `sheets` family of wjgoarxiv-skills, wired like `lit-docx`: a same-name stub that hands over to the installed copy or gives the one-skill install line, a `lit` route, the `lit +xlsx` and `lit +excel` aliases and a catalog entry. LitMuse now lists 43 skills and ten extensions. Its hook code changed, so Muse asks you to approve the ten hooks again.
 
 ## 0.1.29 — 2026-12-04
