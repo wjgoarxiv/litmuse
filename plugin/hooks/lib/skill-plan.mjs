@@ -30,6 +30,8 @@ export const SKILL_ALIASES = Object.freeze({
   slides: 'lit-pptx',
   doc: 'lit-docx',
   docx: 'lit-docx',
+  xlsx: 'lit-xlsx',
+  excel: 'lit-xlsx',
   diagram: 'lit-diagram-drawer',
   schematic: 'lit-schematic',
   motion: 'lit-typographic-motion',
@@ -64,6 +66,7 @@ export const CATALOG = Object.freeze({
   'browser-drive': 'act in a real browser page',
   'lit-pptx': 'a finished .pptx deck',
   'lit-docx': 'a finished .docx document',
+  'lit-xlsx': 'a finished .xlsx workbook with live formulas',
   'lit-diagram-drawer': 'a conceptual diagram (architecture, flow, timeline)',
   'lit-schematic': 'a physical schematic (P&ID, PFD, apparatus, cutaway)',
   'lit-scientific-visualization': 'a publication figure of measured data',
@@ -100,7 +103,7 @@ const AST_CUE = /\b(?:ast-grep|codemod|syntax[- ]aware|structural\s+search)\b/iu
 // Large or risky design asks: lit-crucible joins as the first companion. A request to explain or describe stays out.
 const RISKY_DESIGN = /\b(?:redesign(?:ing)?|re-?architect(?:ure|ing)?|architecture|migrat(?:e|ion|ing)|overhaul(?:ing)?)\b|설계|아키텍처|마이그레이션|전면\s?개편/iu;
 const EXPLAIN = /\b(?:explain|describe|summari[sz]e|what\s+is)\b|설명|요약/iu;
-const DELIVERABLES = new Set(['lit-pptx', 'lit-docx', 'frontend-ui-ux', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'lit-typographic-motion', 'readme-studio']);
+const DELIVERABLES = new Set(['lit-pptx', 'lit-docx', 'lit-xlsx', 'frontend-ui-ux', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'lit-typographic-motion', 'readme-studio']);
 
 export function wantsCrucible(task, ids) {
   if (EXPLAIN.test(task)) return false;

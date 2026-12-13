@@ -170,7 +170,7 @@ Re-checked on 1.4.23 (2026-11-18), offline, binary strings and `--help` only:
   measured, so `git add` a new skill before syncing. Raise a budget deliberately when a skill grows;
   never lower one to pass. `test/depth.test.mjs` checks reference closure (every relative path a skill document names
   exists) and that no file in `plugin/` names a sibling product or host outside verbatim third-party legal files.
-- Five content families moved to wjgoarxiv-skills (decks: lit-pptx; documents: lit-docx; figures: lit-diagram-drawer,
+- Six content families moved to wjgoarxiv-skills (decks: lit-pptx; documents: lit-docx; sheets: lit-xlsx; figures: lit-diagram-drawer,
   lit-schematic, lit-scientific-visualization; design: frontend-ui-ux, visual-qa; video-covers: lit-typographic-motion,
   readme-studio). Each id keeps a same-name stub, `SKILL.md` only, on all four surfaces, listed in the lock's
   `policy.movedStubs` (exempt from the family floor, held to a stub budget). `plugin/hooks/lib/moved.mjs` is the one map

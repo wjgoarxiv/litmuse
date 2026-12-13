@@ -47,7 +47,7 @@ test('ordinary prose stays unrouted', () => {
 test('every keyword route targets a known skill', () => {
   const ids = new Set(SKILL_ROUTES.map((r) => r.id));
   for (const target of Object.values(KEYWORD_ROUTES)) assert.ok(ids.has(target), target);
-  assert.equal(SKILL_ROUTES.length, 42);
+  assert.equal(SKILL_ROUTES.length, 43);
   for (const r of SKILL_ROUTES) assert.ok(r.when.length > 10, r.id);
 });
 

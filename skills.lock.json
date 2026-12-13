@@ -17,6 +17,7 @@
       "lit-schematic",
       "lit-scientific-visualization",
       "lit-typographic-motion",
+      "lit-xlsx",
       "readme-studio",
       "visual-qa"
     ]
@@ -213,6 +214,13 @@
     },
     "lit-typographic-motion": {
       "minSkillBytes": 3600,
+      "maxSkillBytes": 9000,
+      "minFiles": 1,
+      "maxFiles": 1,
+      "maxBytes": 9000
+    },
+    "lit-xlsx": {
+      "minSkillBytes": 3300,
       "maxSkillBytes": 9000,
       "minFiles": 1,
       "maxFiles": 1,
@@ -569,6 +577,15 @@
       "files": 1,
       "bytes": 7676,
       "sha256": "25f7e30261b104509d61fc17d615cd5bc5ab5d66aff392021dd53ccb085a1065"
+    },
+    "lit-xlsx": {
+      "skillMd": {
+        "bytes": 7289,
+        "sha256": "24a00dab59fa4dcc5b43f06fdbfd98db37ff9cffa89190438030bc542f288e11"
+      },
+      "files": 1,
+      "bytes": 7289,
+      "sha256": "c75e1ff4750ad40457eb9e040bc5618590f303aa41473a733cc5189d894dc6e0"
     },
     "litgoal": {
       "skillMd": {
@@ -1119,6 +1136,7 @@
     "plugin/skills/lit-team/scripts/state-root.mjs",
     "plugin/skills/lit-team/scripts/team.mjs",
     "plugin/skills/lit-typographic-motion/SKILL.md",
+    "plugin/skills/lit-xlsx/SKILL.md",
     "plugin/skills/litgoal/SKILL.md",
     "plugin/skills/litgoal/scripts/check-goal.mjs",
     "plugin/skills/litgoal/templates/goal.json",

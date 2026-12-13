@@ -178,7 +178,7 @@ Muse still runs the session and picks the model; LitMuse adds the way of working
 | Opens the next session blank | `lit adhd` reads every recent session and names the one next step |
 | Calls it done when the model says so | Checks the plan with tests and real-surface proof |
 
-**33 skills** load on demand, each a dense Muse skill with the references and scripts it needs inside its own folder. The catalog holds only their short descriptions, so they keep their place even next to a large personal skill collection. Nine short stubs stand in for the skills that became LitFamily extensions (see [Extensions](#extensions)).
+**33 skills** load on demand, each a dense Muse skill with the references and scripts it needs inside its own folder. The catalog holds only their short descriptions, so they keep their place even next to a large personal skill collection. Ten short stubs stand in for the skills that became LitFamily extensions (see [Extensions](#extensions)).
 
 | Area | Skills | Role |
 | --- | --- | --- |
@@ -331,14 +331,14 @@ The capture is one new side chat that asks `/lit-brainstorm` for names for a sma
 
 ### Extensions
 
-LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The nine skills that make files (decks, documents, figures, design and video covers) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. The installer says this when you install or update, and the first Muse session after it says it once more.
+LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. The installer says this when you install or update, and the first Muse session after it says it once more.
 
-The picture puts the core on the left, which ships with LitMuse, beside nine stubs that keep their ids and `lit` routes and each point to their Muse edition on the shelf. The row below is one install in four steps: check every folder Muse reads for the same name, move an occupied folder aside, copy the edition into Muse's user skills, and let Muse record it in its lock.
+The picture puts the core on the left, which ships with LitMuse, beside ten stubs that keep their ids and `lit` routes and each point to their Muse edition on the shelf. The row below is one install in four steps: check every folder Muse reads for the same name, move an occupied folder aside, copy the edition into Muse's user skills, and let Muse record it in its lock.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/diagrams/core-extensions.en.dark.png">
-    <img src="./docs/assets/diagrams/core-extensions.en.light.png" width="900" alt="The LitMuse plugin lists 42 skills in plugin.json. The core, 33 skills complete on their own, in nine groups: work loop, ideas first, teams, prose, plan and build, tools, review and cleanup, research, continuity. Beside it, nine stubs in five families (decks lit-pptx; documents lit-docx; figures lit-diagram-drawer, lit-schematic, lit-scientific-visualization; design frontend-ui-ux, visual-qa; video-covers lit-typographic-motion, readme-studio) each point to wjgoarxiv-skills, where the Muse editions sit in variants/litmuse/<id>/. Installing one is four steps: check every folder Muse reads for the same name and stop on one; move an occupied folder whole into extension-backups/<stamp>/; muse skills install <clone>/variants/litmuse/<id> --scope user copies the edition into ~/.config/muse/skills/<id>/; Muse records source, time and file hashes in skills/.muse/lock.json. npx @litfamily/litmuse extensions (list, check, install, update, remove, prune-backups) runs those steps and shows only its plan until --yes. LitMuse install and update leave the copy alone. When a lit route reaches a stub, Muse loads the installed copy, or the stub shows the install line.">
+    <img src="./docs/assets/diagrams/core-extensions.en.light.png" width="900" alt="The LitMuse plugin lists 43 skills in plugin.json. The core, 33 skills complete on their own, in nine groups: work loop, ideas first, teams, prose, plan and build, tools, review and cleanup, research, continuity. Beside it, ten stubs in six families (decks lit-pptx; documents lit-docx; sheets lit-xlsx; figures lit-diagram-drawer, lit-schematic, lit-scientific-visualization; design frontend-ui-ux, visual-qa; video-covers lit-typographic-motion, readme-studio) each point to wjgoarxiv-skills, where the Muse editions sit in variants/litmuse/<id>/. Installing one is four steps: check every folder Muse reads for the same name and stop on one; move an occupied folder whole into extension-backups/<stamp>/; muse skills install <clone>/variants/litmuse/<id> --scope user copies the edition into ~/.config/muse/skills/<id>/; Muse records source, time and file hashes in skills/.muse/lock.json. npx @litfamily/litmuse extensions (list, check, install, update, remove, prune-backups) runs those steps and shows only its plan until --yes. LitMuse install and update leave the copy alone. When a lit route reaches a stub, Muse loads the installed copy, or the stub shows the install line.">
   </picture>
 </p>
 
@@ -348,6 +348,7 @@ Each stub keeps the id, its `lit` routes and its catalog entry, and either hands
 | --- | --- |
 | `decks` | lit-pptx |
 | `documents` | lit-docx |
+| `sheets` | lit-xlsx |
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization |
 | `design` | frontend-ui-ux, visual-qa |
 | `video-covers` | lit-typographic-motion, readme-studio |

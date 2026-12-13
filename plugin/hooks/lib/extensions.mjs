@@ -21,12 +21,12 @@ export function extensionsNotice({ leftovers = [] } = {}) {
   const lines = [
     'LitFamily extensions',
     "  LitMuse's core is complete and works on its own.",
-    '  Nine skills that make files (decks, documents, figures, design and video covers) are now LitFamily extensions,',
+    '  Ten skills that make files (decks, documents, sheets, figures, design and video covers) are now LitFamily extensions,',
     `  kept on the extension shelf ${SHELF}.`,
     '  Install the ones you use, alongside LitMuse, to get the full LitFamily experience:',
     `    git clone ${SHELF}`,
     `    ${GENERIC_LINE}`,
-    `  The nine: ${ids()}.`,
+    `  The ten: ${ids()}.`,
   ];
   for (const dir of leftovers) {
     lines.push(`  An earlier LitMuse set up engines for them in ${dir}.`);
@@ -40,7 +40,7 @@ export function firstSessionContext({ version, leftovers = [] }) {
   const left = leftovers.length
     ? ` Also say that an earlier LitMuse set up engines for those skills in ${leftovers.map((d) => `\`${d}\``).join(' and ')}; nothing reads that folder now (an extension they install sets up its own engines), so they can delete it to free the space.`
     : '';
-  return `This is the first session after LitMuse ${version} was installed or updated. In your first reply, before anything else, tell the user once, in their language and in a few short lines: LitMuse's core is complete and works on its own; nine skills that make files (decks, documents, figures, design and video covers: ${ids()}) are now LitFamily extensions, kept on the extension shelf ${SHELF}; installing the ones they use alongside LitMuse gives the full LitFamily experience, with \`git clone ${SHELF}\` and then \`${GENERIC_LINE}\`.${left} Do not repeat it later in the session.`;
+  return `This is the first session after LitMuse ${version} was installed or updated. In your first reply, before anything else, tell the user once, in their language and in a few short lines: LitMuse's core is complete and works on its own; ten skills that make files (decks, documents, sheets, figures, design and video covers: ${ids()}) are now LitFamily extensions, kept on the extension shelf ${SHELF}; installing the ones they use alongside LitMuse gives the full LitFamily experience, with \`git clone ${SHELF}\` and then \`${GENERIC_LINE}\`.${left} Do not repeat it later in the session.`;
 }
 
 export function noticePath(env = process.env) {

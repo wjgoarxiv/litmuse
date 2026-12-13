@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `lit-xlsx` (Excel workbooks with live formulas) is now a LitFamily extension in the new `sheets` family of wjgoarxiv-skills, wired like `lit-docx`: a same-name stub that hands over to the installed copy or gives the one-skill install line, a `lit` route, the `lit +xlsx` and `lit +excel` aliases and a catalog entry. LitMuse now lists 43 skills and ten extensions. Its hook code changed, so Muse asks you to approve the ten hooks again.
+
 ## 0.1.29 — 2026-12-04
 
 - `npm run qa:host`: the follow-up after a park-only turn now also sees a `git -C <dir> push` (and `-c <name=value>` before it) as a push already parked, so it stops there.

@@ -31,6 +31,7 @@ export const SKILL_ROUTES = [
   { id: 'frontend-ui-ux', when: 'build or restyle a user interface' },
   { id: 'readme-studio', when: 'write or refresh a README from repo facts' },
   { id: 'lit-docx', when: 'a Word document or DOCX/PDF to Markdown (needs Python)' },
+  { id: 'lit-xlsx', when: 'an Excel workbook with live formulas (needs Python and LibreOffice)' },
   { id: 'lit-pptx', when: 'a slide deck (needs Python)' },
   { id: 'lit-scientific-visualization', when: 'a publication-ready figure from data' },
   { id: 'lit-diagram-drawer', when: 'an architecture, workflow or timeline diagram' },

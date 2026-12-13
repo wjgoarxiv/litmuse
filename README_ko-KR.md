@@ -167,7 +167,7 @@ Muse가 긴 세션을 압축하기 전에 PreCompact 훅이 짧은 메모를 남
 | 다음 세션은 빈자리에서 시작합니다 | `lit adhd`가 최근 세션을 모두 읽고 다음 일 하나를 가리킵니다 |
 | 모델이 끝났다고 하면 끝납니다 | 계획에 맞춰 테스트와 실제 확인으로 검증합니다 |
 
-**스킬 33개**는 필요할 때 불러오는 밀도 높은 Muse 스킬이며, 각 스킬에 필요한 참고 문서와 스크립트가 그 스킬 폴더 안에 함께 들어 있습니다. 카탈로그에는 짧은 설명만 올라가므로 개인 스킬이 많은 환경에서도 자리를 지킵니다. 여기에 LitFamily 확장이 된 스킬의 짧은 스텁 아홉 개가 더해집니다([확장](#확장) 참고).
+**스킬 33개**는 필요할 때 불러오는 밀도 높은 Muse 스킬이며, 각 스킬에 필요한 참고 문서와 스크립트가 그 스킬 폴더 안에 함께 들어 있습니다. 카탈로그에는 짧은 설명만 올라가므로 개인 스킬이 많은 환경에서도 자리를 지킵니다. 여기에 LitFamily 확장이 된 스킬의 짧은 스텁 열 개가 더해집니다([확장](#확장) 참고).
 
 | 분야 | 스킬 | 역할 |
 | --- | --- | --- |
@@ -320,14 +320,14 @@ Meta의 Muse 제품은 두 가지입니다. 이 README가 다루는 Muse Code는
 
 ### 확장
 
-LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일을 만드는 스킬 아홉 개(덱, 문서, 그림, 디자인, 영상 커버)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 설치기는 설치하거나 업데이트할 때 이 내용을 알려 주고, 그 뒤 첫 Muse 세션에서도 한 번 더 알려 줍니다.
+LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일을 만드는 스킬 열 개(덱, 문서, 시트, 그림, 디자인, 영상 커버)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 설치기는 설치하거나 업데이트할 때 이 내용을 알려 주고, 그 뒤 첫 Muse 세션에서도 한 번 더 알려 줍니다.
 
-그림 왼쪽의 핵심은 LitMuse와 함께 설치되고, 오른쪽 스텁 아홉 개는 id와 `lit` 경로를 그대로 지키면서 저마다 확장 선반에 있는 Muse판을 가리킵니다. 그 아래 줄은 설치 한 번을 네 단계로 보여 줍니다. Muse가 읽는 폴더에서 같은 이름을 살피고, 이미 있는 폴더를 옆으로 옮기고, Muse판을 Muse 사용자 스킬로 복사하면, Muse가 잠금 파일에 기록합니다.
+그림 왼쪽의 핵심은 LitMuse와 함께 설치되고, 오른쪽 스텁 열 개는 id와 `lit` 경로를 그대로 지키면서 저마다 확장 선반에 있는 Muse판을 가리킵니다. 그 아래 줄은 설치 한 번을 네 단계로 보여 줍니다. Muse가 읽는 폴더에서 같은 이름을 살피고, 이미 있는 폴더를 옆으로 옮기고, Muse판을 Muse 사용자 스킬로 복사하면, Muse가 잠금 파일에 기록합니다.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/diagrams/core-extensions.ko.dark.png">
-    <img src="./docs/assets/diagrams/core-extensions.ko.light.png" width="900" alt="LitMuse 플러그인의 plugin.json에는 스킬 42개가 있다. 혼자서 완성인 핵심 33개가 작업 고리, 아이디어 다지기, 팀, 글, 계획과 구현, 도구, 검토와 정리, 조사, 이어 가기의 아홉 분야로 나뉜다. 옆의 스텁 아홉 개는 다섯 묶음(decks lit-pptx, documents lit-docx, figures lit-diagram-drawer·lit-schematic·lit-scientific-visualization, design frontend-ui-ux·visual-qa, video-covers lit-typographic-motion·readme-studio)로 묶여 wjgoarxiv-skills를 가리키고, Muse판은 variants/litmuse/<id>/에 있다. 설치는 네 단계다. Muse가 읽는 폴더에서 같은 이름을 살펴 있으면 멈추고, 이미 있는 폴더를 통째로 extension-backups/<stamp>/로 옮기고, muse skills install <clone>/variants/litmuse/<id> --scope user가 Muse판을 ~/.config/muse/skills/<id>/로 복사하면, Muse가 skills/.muse/lock.json에 원본과 시각, 파일 해시를 기록한다. npx @litfamily/litmuse extensions(list, check, install, update, remove, prune-backups)가 이 단계를 대신 실행하고 --yes 전에는 계획만 보여 준다. LitMuse 설치·업데이트는 이 사본을 건드리지 않는다. lit 경로가 스텁에 닿으면 설치한 사본을 불러오고, 없으면 스텁이 설치 줄을 보여 준다.">
+    <img src="./docs/assets/diagrams/core-extensions.ko.light.png" width="900" alt="LitMuse 플러그인의 plugin.json에는 스킬 43개가 있다. 혼자서 완성인 핵심 33개가 작업 고리, 아이디어 다지기, 팀, 글, 계획과 구현, 도구, 검토와 정리, 조사, 이어 가기의 아홉 분야로 나뉜다. 옆의 스텁 열 개는 여섯 묶음(decks lit-pptx, documents lit-docx, sheets lit-xlsx, figures lit-diagram-drawer·lit-schematic·lit-scientific-visualization, design frontend-ui-ux·visual-qa, video-covers lit-typographic-motion·readme-studio)로 묶여 wjgoarxiv-skills를 가리키고, Muse판은 variants/litmuse/<id>/에 있다. 설치는 네 단계다. Muse가 읽는 폴더에서 같은 이름을 살펴 있으면 멈추고, 이미 있는 폴더를 통째로 extension-backups/<stamp>/로 옮기고, muse skills install <clone>/variants/litmuse/<id> --scope user가 Muse판을 ~/.config/muse/skills/<id>/로 복사하면, Muse가 skills/.muse/lock.json에 원본과 시각, 파일 해시를 기록한다. npx @litfamily/litmuse extensions(list, check, install, update, remove, prune-backups)가 이 단계를 대신 실행하고 --yes 전에는 계획만 보여 준다. LitMuse 설치·업데이트는 이 사본을 건드리지 않는다. lit 경로가 스텁에 닿으면 설치한 사본을 불러오고, 없으면 스텁이 설치 줄을 보여 준다.">
   </picture>
 </p>
 
@@ -337,6 +337,7 @@ LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니
 | --- | --- |
 | `decks` | lit-pptx |
 | `documents` | lit-docx |
+| `sheets` | lit-xlsx |
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization |
 | `design` | frontend-ui-ux, visual-qa |
 | `video-covers` | lit-typographic-motion, readme-studio |

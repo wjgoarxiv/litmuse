@@ -39,7 +39,7 @@ Commands
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
   rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here]
                [--since 7d] [--max 12] [--session <id>]
-  extensions   list | check | install | update | remove | prune-backups: the nine LitFamily extensions as Muse
+  extensions   list | check | install | update | remove | prune-backups: the ten LitFamily extensions as Muse
                user skills (litmuse extensions help; writes only with --yes)
   uninstall    Remove the plugin from Muse and the staged bundle
   help         This text

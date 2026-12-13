@@ -8,6 +8,7 @@ import { join } from 'node:path';
 export const MOVED = {
   'lit-pptx': { family: 'decks' },
   'lit-docx': { family: 'documents' },
+  'lit-xlsx': { family: 'sheets' },
   'lit-diagram-drawer': { family: 'figures' },
   'lit-schematic': { family: 'figures' },
   'lit-scientific-visualization': { family: 'figures' },

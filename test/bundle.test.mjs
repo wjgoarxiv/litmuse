@@ -22,11 +22,11 @@ const CATALOG_CAP = 32 * 1024;
 // Skills whose bodies moved to wjgoarxiv-skills keep a short same-name stub; test/moved-stubs.test.mjs holds their shape.
 const MOVED_STUBS = new Set(JSON.parse(readFileSync(join(ROOT, 'skills.lock.json'), 'utf8')).policy.movedStubs);
 
-test('manifest: native shape, plugin id and 42 skills', () => {
+test('manifest: native shape, plugin id and 43 skills', () => {
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.name, 'litmuse');
   assert.equal(manifest.compat.manifestDir, '.muse-plugin');
-  assert.equal(skills.length, 42);
+  assert.equal(skills.length, 43);
   for (const key of ['tools', 'agents', 'outputStyles', 'settings', 'apps']) assert.equal(key in manifest.capabilities, false, key);
 });
 

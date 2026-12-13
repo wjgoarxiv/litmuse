@@ -29,6 +29,7 @@ const PLACEHOLDER = '<path to your wjgoarxiv-skills clone>';
 const MOVED = {
   'lit-pptx': ['decks', 'variants/litmuse/lit-pptx', 'lit-pptx'],
   'lit-docx': ['documents', 'variants/litmuse/lit-docx', 'lit-docx'],
+  'lit-xlsx': ['sheets', 'variants/litmuse/lit-xlsx', 'lit-xlsx'],
   'lit-diagram-drawer': ['figures', 'variants/litmuse/lit-diagram-drawer', 'lit-diagram-drawer'],
   'lit-schematic': ['figures', 'variants/litmuse/lit-schematic', 'lit-schematic'],
   'lit-scientific-visualization': ['figures', 'variants/litmuse/lit-scientific-visualization', 'lit-scientific-visualization'],
