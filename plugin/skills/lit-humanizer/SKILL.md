@@ -1,6 +1,6 @@
 ---
 name: lit-humanizer
-description: "Rewrite Korean or English prose in the writer's own voice, keeping meaning, facts and numbers."
+description: "Rewrite Korean or English prose in the writer's own voice, meaning kept."
 ---
 
 # lit-humanizer

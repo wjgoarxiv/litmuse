@@ -1,6 +1,6 @@
 ---
 name: lit-verifier
-description: "Checks a claimed result against acceptance criteria and on-disk evidence; returns PASS, FAIL or BLOCKED per criterion with reasons."
+description: "Checks a result against criteria and evidence: PASS, FAIL or BLOCKED."
 tools: read_file, search
 ---
 

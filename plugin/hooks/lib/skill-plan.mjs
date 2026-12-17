@@ -9,6 +9,8 @@
 // edition is installed as a user skill; otherwise the plan names it once with its install line. A read-only primary
 // never gains a companion that can write. Pure apart from `installedCopy`, which checks Muse's user skills folder.
 import { MOVED, movedSkill, installedCopy, installLine } from './moved.mjs';
+import { coredCompanions } from './skill-cores.mjs';
+import { interfaceMode } from './routes.mjs';
 
 export const COMPANION_CAP = 8;
 export const PLAN_BYTES = 3000;
@@ -100,8 +102,9 @@ const DRAW_VERB = /\b(?:draw|sketch|make|create|build|render|design|add)\b|그�
 const RESEARCH_CUE = /\b(?:prior\s+art|prior\s+work|literature|survey|landscape|state\s+of\s+the\s+art|sources?)\b|선행\s?연구|문헌|조사해|리서치/iu;
 const AST_CUE = /\b(?:ast-grep|codemod|syntax[- ]aware|structural\s+search)\b/iu;
 
-// Large or risky design asks: lit-crucible joins as the first companion. A request to explain or describe stays out.
-const RISKY_DESIGN = /\b(?:redesign(?:ing)?|re-?architect(?:ure|ing)?|architecture|migrat(?:e|ion|ing)|overhaul(?:ing)?)\b|설계|아키텍처|마이그레이션|전면\s?개편/iu;
+// Large or risky design asks: lit-crucible joins as the first companion. A request to explain or describe stays out, and
+// so does one that only touches a document or drawing about the architecture.
+const RISKY_DESIGN = /\b(?:redesign(?:ing)?|re-?architect(?:ure|ing)?|migrat(?:e|ion|ing)|overhaul(?:ing)?)\b|\b(?:design|change|rework|rethink|replace|new)\b[^.?!\n]{0,40}\barchitecture\b(?!\s+(?:diagram|map|docs?|document|notes?|page)\b)|(?:설계|아키텍처)(?!\s?(?:문서|도면|도식|다이어그램|구성도|노트))|마이그레이션|전면\s?개편/iu;
 const EXPLAIN = /\b(?:explain|describe|summari[sz]e|what\s+is)\b|설명|요약/iu;
 const DELIVERABLES = new Set(['lit-pptx', 'lit-docx', 'lit-xlsx', 'frontend-ui-ux', 'lit-scientific-visualization', 'lit-diagram-drawer', 'lit-schematic', 'lit-typographic-motion', 'readme-studio']);
 
@@ -120,8 +123,26 @@ export const inertless = (text) => String(text ?? '')
  * Every content skill a task matches, in the cascade's order (schematic, deck, film, interface), then the companion-only
  * detectors. `intents` carries the route detectors from routes.mjs so the two files never disagree.
  */
+// X14: a deliverable the prompt refuses ("PPT 말고", "no slides"), already has ("예전에 만든 발표자료", "the deck I made") or
+// only asks about ("피피티 만들 수 있어?") is set aside before any deliverable noun counts. Returns the text left and
+// what was set aside.
+const REFUSED_KO = /(\S+?)(?:은|는|이|가)?\s*(?:말고|빼고|없이|은\s*아니고|는\s*아니고|나중에|건드리지\s*말고)/gu;
+const REFUSED_EN = /\b(?:no|without|not|instead\s+of|skip\s+the)\s+(?:a\s+|an\s+|the\s+|any\s+)?(?:[\w-]+\s+)?(?:slides?|decks?|presentations?|pptx?|powerpoints?|keynotes?|docx|documents?|charts?|diagrams?|videos?)\b/giu;
+const EXISTING_KO = /(?:예전에|이전에|지난번에|전에)?\s*(?:만든|만들었던|작성한|받은)\s+\S+/gu;
+const EXISTING_EN = /\bthe\s+(?:[\w-]+\s+){0,2}(?:I|we|you)\s+(?:made|wrote|built|sent|shared)\b/giu;
+const ABILITY_KO = /(?:수\s*있어|수\s*있나요|수\s*있을까|가능해|가능한가요|할\s*줄\s*알아)\s*\??\s*$/u;
+const ABILITY_EN = /^\s*(?:can|could)\s+you\s+(?:even\s+)?(?:make|do|build)\b[^?]*\?\s*$|\bare\s+you\s+able\s+to\b/iu;
+export function setAsideDeliverables(text) {
+  const aside = [];
+  const cut = (re) => (t) => t.replace(re, (m) => { aside.push(m.trim()); return ' '; });
+  let rest = String(text ?? '');
+  if (ABILITY_KO.test(rest) || ABILITY_EN.test(rest)) return { text: '', aside: [rest.trim()] };
+  for (const re of [REFUSED_KO, REFUSED_EN, EXISTING_KO, EXISTING_EN]) rest = cut(re)(rest);
+  return { text: rest, aside };
+}
+
 export function matchedSkills(task, intents) {
-  const text = inertless(task);
+  const text = setAsideDeliverables(inertless(task)).text;
   const ids = [];
   if (intents.schematic(text)) ids.push('lit-schematic');
   if (intents.deck(text)) ids.push('lit-pptx');
@@ -159,6 +180,9 @@ export function buildSkillPlan({ primary, companions = [], forced = null, task =
     return { id, moved, installed: moved ? installedCopy(moved, env) : true };
   });
   const plan = { entries, dropped, forced: Boolean(forced), unknown: forced?.unknown ?? [], readOnly };
+  // X16: the frontend skill gets its mode from the wording; the record carries it to the edit guard.
+  const mode = entries.some(({ id }) => id === 'frontend-ui-ux') ? interfaceMode(setAsideDeliverables(inertless(task)).text) : null;
+  if (mode) plan.interfaceMode = mode;
   // The block stays within PLAN_BYTES: the catalog goes first (skillPlanContext), then the last companions, by name.
   while (plan.entries.length > 1 && Buffer.byteLength(skillPlanContext(plan, env)) > PLAN_BYTES) {
     plan.dropped.push({ id: plan.entries.pop().id, why: `the plan block would pass ${PLAN_BYTES} bytes` });
@@ -176,7 +200,11 @@ export function planRecord(plan) {
     id,
     accept: moved && installed ? [moved.installs] : [`plugin:litmuse:${id}`, `litmuse:${id}`, id],
   }));
-  return skills.length ? { skills } : null;
+  if (!skills.length) return null;
+  // The cored companions the decision line asks about; PostToolUse reminds once at the first file change.
+  const { decide } = coredCompanions(plan);
+  const mode = plan.interfaceMode ? { interfaceMode: plan.interfaceMode } : {};
+  return decide.length ? { skills, decide, ...mode } : { skills, ...mode };
 }
 
 function entryLabel(entry, named, first) {
@@ -205,6 +233,13 @@ function catalogLines(plan, env) {
     .map(([id, use]) => `${id} — ${use}`);
 }
 
+const INTERFACE_MODES = {
+  build: ' (make or restructure the interface).',
+  polish: ' (refine spacing, type and states; keep the layout).',
+  audit: ' (read-only: read and report findings; LitMuse refuses edits until the user asks for a fix).',
+  harden: ' (add edge-case handling: empty, long, error and slow states, bad input).',
+};
+
 /** The model-facing block. Fixed text around the plan; nothing from the prompt is echoed. */
 export function skillPlanContext(plan, env = process.env) {
   const lines = [skillPlanLine(plan)];
@@ -215,8 +250,9 @@ export function skillPlanContext(plan, env = process.env) {
     lines.push('Add at most one skill from the catalog below when the work clearly needs it.');
   }
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
+  if (plan.interfaceMode) lines.push(`Interface mode: ${plan.interfaceMode}${INTERFACE_MODES[plan.interfaceMode]}`);
   lines.push('Every skill in this plan is required for this request: load each companion with read_skill when its part of the work starts, never all up front (a LitMuse skill as `plugin:litmuse:<id>`, an installed extension by its bare id), or write `SKIP <skill>: <reason>` on its own line in your reply when it does not fit. A skill marked not installed: give its install line once and write `SKIP <skill>: not installed`. At turn end LitMuse checks once that each companion was loaded or skipped.');
-  lines.push('State the final plan on the line right after the LIT line, in the same `Skill plan: 1 … → 2 …` form. The primary loads now.');
+  lines.push('State the final plan on the line right after the LIT line, in the same `Skill plan: 1 … → 2 …` form.');
   const close = '</litmuse-skill-plan>';
   const body = `<litmuse-skill-plan>\n${lines.join('\n')}`;
   const catalog = plan.forced ? [] : catalogLines(plan, env);

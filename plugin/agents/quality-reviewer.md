@@ -1,6 +1,6 @@
 ---
 name: quality-reviewer
-description: "Reviews changed files for defects, maintainability and safety; returns findings with file:line, severity and a concrete fix direction."
+description: "Reviews changed files: findings with file:line, severity and fix."
 tools: read_file, search
 ---
 

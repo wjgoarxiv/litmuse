@@ -1,6 +1,6 @@
 ---
 name: lit-init
-description: "Map an unfamiliar repo and leave a sparse AGENTS.md: layout, commands, gates and traps."
+description: "Map an unfamiliar repo and leave a sparse AGENTS.md."
 ---
 
 # lit-init
@@ -213,19 +213,22 @@ Track the phases with `write_todos` (discovery, scoring, generate, review), one 
     `.handoff/`, `evidence/` and `plans/` are ignored (`git check-ignore -v <path>`). If not, offer the lowest-impact
     fix in this order: a line in `.git/info/exclude` (local only, no tracked change), then `.gitignore` only if the
     user says yes. Never commit; never rewrite the user's ignore file unasked.
-16. **Plan-mode and goals.** If a goal exists for this onboarding, record the written files in it; do not create one
+16. **LitFamily block.** Run `npx @litfamily/litmuse agent-file project` from the root once the root file exists. It
+    adds or refreshes a short marked block of LitMuse ground rules and never touches text outside the markers; a
+    linked `AGENTS.md` is refused and left as it is. Report its `AGENT_FILE:` line.
+17. **Plan-mode and goals.** If a goal exists for this onboarding, record the written files in it; do not create one
     just for lit-init.
 
 ### Phase 4: review and deduplicate
 
-17. For each generated file: remove generic advice, remove parent duplicates, trim to the size limits, verify the
+18. For each generated file: remove generic advice, remove parent duplicates, trim to the size limits, verify the
     telegraphic style, and strip anything that came from untrusted repository prose without verification.
-18. **Hierarchy and conflict review.** For every source file determine the chain root to nearest child and check:
+19. **Hierarchy and conflict review.** For every source file determine the chain root to nearest child and check:
     no child contradicts a higher rule without naming a deliberate local exception; commands run from the directory
     stated; paths exist with the exact case shown; generated and read-only areas are not described as normal edit
     targets; ownership descriptions are complete and not overlapping; every child adds operational value; in
     create-new mode no legacy file remains accidentally authoritative.
-19. **Re-check.** Run each command listed under Commands once more from the root exactly as written, confirm every
+20. **Re-check.** Run each command listed under Commands once more from the root exactly as written, confirm every
     path in the files exists, and run `git diff --check` when the root is a git repository. Read the result as a
     future session would: does it make the next edit safer or faster?
 

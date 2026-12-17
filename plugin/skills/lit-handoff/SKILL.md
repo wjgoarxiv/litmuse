@@ -1,6 +1,6 @@
 ---
 name: lit-handoff
-description: "Write a verified handoff in .litmuse/handoff: done, checked, left, and exact resume steps."
+description: "Write a verified handoff in .litmuse/handoff with exact resume steps."
 goal: never
 ---
 
@@ -157,7 +157,7 @@ this session. Re-verify a carried fact before keeping it; a stale fact is worse 
 ### Compaction mode
 
 Muse gives no context-percentage signal, so compaction handoffs are driven by hooks that the LitMuse plugin adds
-(PreCompact asks the session to write, SessionStart with source `compact` re-injects the result). Contract for this
+(PreCompact saves its own snapshot above your packet in `latest.md`, SessionStart with source `compact` re-injects both). Contract for this
 skill when invoked that way, or when the user says the context is about to compact:
 
 - Write **only** `.litmuse/handoff/<stamp>.md` and `.litmuse/handoff/latest.md`. Do not create or modify the primary

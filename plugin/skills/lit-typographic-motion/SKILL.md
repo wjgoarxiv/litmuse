@@ -1,6 +1,6 @@
 ---
 name: lit-typographic-motion
-description: "Films and cover loops: LitFamily extension (wjgoarxiv-skills, video-covers); hands over or gives install line."
+description: "Films and cover loops: LitFamily extension (video-covers); hands over or gives install line."
 ---
 
 # lit-typographic-motion is now a LitFamily extension

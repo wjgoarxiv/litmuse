@@ -396,11 +396,12 @@ Always `-count=10` for stable means. `-benchmem` reports allocations. A 5%-slowe
 To compare before/after a change:
 
 ```bash
-git stash
-go test -bench=. -count=10 ./... > before.txt
-git stash pop
+# The old code in its own folder, so the uncommitted work in this tree is never moved.
+git worktree add --detach /tmp/bench-base HEAD
+(cd /tmp/bench-base && go test -bench=. -count=10 ./...) > before.txt
 go test -bench=. -count=10 ./... > after.txt
 benchstat before.txt after.txt
+git worktree remove /tmp/bench-base
 ```
 
 ---

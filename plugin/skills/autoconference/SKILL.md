@@ -1,6 +1,6 @@
 ---
 name: autoconference
-description: "Budgeted research conference: parallel researchers, peer review, synthesis; plan, resume, debate, survey."
+description: "Budgeted research conference: parallel researchers, peer review, synthesis."
 ---
 
 # autoconference: a root-owned research conference of independent children

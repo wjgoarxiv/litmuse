@@ -1,6 +1,6 @@
 ---
 name: wikify
-description: "Capture, query and review findings with sources in the task wiki under .litmuse/wiki."
+description: "Capture, query and review sourced findings in .litmuse/wiki."
 ---
 
 # wikify: a task-local wiki that compounds

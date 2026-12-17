@@ -116,14 +116,14 @@ test('a brief in the middle of a loop leaves the workflow stack alone', () => {
   }
 });
 
-test('approve and deny answer a start-work boundary instead of starting new work', () => {
+test('approve and deny with no run open start nothing and say nothing is parked', () => {
   assert.equal(detectRoute('lit approve')?.route, 'start-work');
   assert.equal(detectRoute('lit deny')?.route, 'start-work');
   const where = project();
   try {
     const ctx = ignite(where, 'lit approve');
-    assert.match(ctx, /LIT IGNITED · start-work/u);
-    assert.match(ctx, /lit approve/u, 'the keyword is the boundary decision');
+    assert.doesNotMatch(ctx, /LIT IGNITED/u, 'no start-work without go or yes');
+    assert.match(ctx, /no start-work run is open in this session, so `lit approve` ran nothing: nothing is parked\./u);
   } finally {
     rmSync(where.ws, { recursive: true, force: true });
     rmSync(where.stateHome, { recursive: true, force: true });
@@ -135,7 +135,7 @@ test('go spellings route through the hook without touching lit-loop', () => {
     const where = project();
     try {
       const ctx = ignite(where, spelling);
-      assert.match(ctx, /Nothing on record/u, spelling);
+      assert.match(ctx, /LitMuse go: no plan is waiting/u, spelling);
     } finally {
       rmSync(where.ws, { recursive: true, force: true });
       rmSync(where.stateHome, { recursive: true, force: true });

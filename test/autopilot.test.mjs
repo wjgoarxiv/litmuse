@@ -126,14 +126,18 @@ test('S-A1-05 an override can only shorten the check cap', async () => {
   assert.match(stop(ws, 'a5b', {}, env).stderr, /is complete/, 'a huge override falls back to the 90 s cap and the 1.5 s check passes');
 });
 
-test('S-A1-07 a check off the allowlist is never run, and the run does not close itself', () => {
+test('S-A1-07 S11 a check off the allowlist is never run: handed to the model once, then the run closes saying so', () => {
   const ws = workspace({ rows: TICKED, check: 'node check.mjs | tee out.txt' });
   start(ws, 'a7');
-  assert.match(stop(ws, 'a7').stderr, /is not an allowlisted check, so it was not run/);
+  const first = stop(ws, 'a7');
+  assert.match(first.stderr, /is not an allowlisted check, so it was not run/);
+  assert.match(first.stderr, /run it yourself once/);
   assert.equal(existsSync(join(ws, 'out.txt')), false, 'no shell ran the check');
-  stop(ws, 'a7');
-  assert.match(stop(ws, 'a7').stderr, /WAITING-ON-USER:/);
-  assert.equal(state(ws, 'a7').run.status, 'active');
+  const second = stop(ws, 'a7');
+  assert.match(second.stderr, /plans\/p\.md is complete: every row is ticked\. The plan's check `node check\.mjs \| tee out\.txt` is not one LitMuse runs, so it did not run it\./);
+  assert.doesNotMatch(second.stderr, /passed|did not pass/);
+  assert.equal(state(ws, 'a7').run.status, 'done');
+  assert.equal(existsSync(join(ws, 'out.txt')), false, 'closing runs nothing either');
 });
 
 test('S-A1-08 local parked steps are set aside, not run, and named on the completion line', () => {
@@ -307,7 +311,7 @@ test('S-A2-03 caps: 16 X steps are kept and the 17th is reported, not stored', (
   const ws = workspace();
   start(ws, 'b3');
   for (let i = 0; i < 16; i += 1) bash(ws, 'b3', `git push origin b${i}`);
-  assert.match(bash(ws, 'b3', 'git push origin b16').stderr, /16 tier X steps are already parked, so this one was not stored/);
+  assert.match(bash(ws, 'b3', 'git push origin b16').stderr, /16 commands already wait for the user's answer/);
   assert.equal(state(ws, 'b3').run.parked.length, 16);
 });
 
@@ -322,10 +326,10 @@ test('B6 held steps live outside the tier caps; a full list says so once', () =>
   assert.equal(run.parked.filter((s) => s.held).length, 20);
   assert.equal(run.parked.filter((s) => !s.held && s.tier === 'X').length, 1, '20 held steps do not fill the X list');
   for (let i = 0; i < 15; i += 1) bash(ws, 'g1', `git push origin b${i}`);
-  assert.match(bash(ws, 'g1', 'git push origin over1').stderr, /16 tier X steps are already parked, so this one was not stored/);
+  assert.match(bash(ws, 'g1', 'git push origin over1').stderr, /16 commands already wait for the user's answer/);
   const again = bash(ws, 'g1', 'git push origin over2').stderr;
-  assert.doesNotMatch(again, /16 tier X steps are already parked/, 'said once');
-  assert.match(again, /not stored/);
+  assert.doesNotMatch(again, /16 commands already wait/, 'said once');
+  assert.match(again, /not added/);
   assert.match(bash(ws, 'g1', 'cat $Y').stderr, /parked this step held/, 'a held step still fits');
 });
 
@@ -358,7 +362,7 @@ test('B6 a step parked by a lane is tagged with that lane', () => {
   assert.match(stop(ws, 'g4').stderr, /git push origin kid`.*lane g4kid/);
 });
 
-test('B6 the inbox numbers the newest 8 steps per tier, in parked order, and lit approve x reports ran N of M listed', () => {
+test('B6 the inbox numbers the newest 8 steps per tier, newest first, and lit approve x reports ran N of M listed', () => {
   const { ws, shared } = workspace({ rows: TICKED, shared: true });
   start(ws, 'g5');
   for (let i = 0; i < 10; i += 1) bash(ws, 'g5', `git push origin q${i}`);
@@ -368,8 +372,8 @@ test('B6 the inbox numbers the newest 8 steps per tier, in parked order, and lit
   const bs = inbox.split('\n').filter((l) => /^\d+\. \[B\]/.test(l));
   assert.equal(xs.length, 8);
   assert.equal(bs.length, 8);
-  assert.match(xs[0], /^1\. \[X\] .*git push origin q2`/, 'the newest 8, listed in parked order');
-  assert.match(xs[7], /^8\. \[X\] .*git push origin q9`/);
+  assert.match(xs[0], /^1\. \[X\] .*git push origin q9`/, 'the newest 8, listed newest first');
+  assert.match(xs[7], /^8\. \[X\] .*git push origin q2`/);
   assert.doesNotMatch(inbox, /git push origin q[01]`/, 'the two oldest are counted, not listed');
   assert.match(inbox, /2 more \[X\] steps? (?:are )?parked/);
   const snap = state(ws, 'g5').run.snapshot.steps;
@@ -412,14 +416,14 @@ test('B9 the inbox hides the project folder, the list id and digest, puts one an
   for (let i = 0; i < 3; i += 1) bash(ws, 'h2', `cat $X${i}`);
   const inbox = wrapUp(ws, 'h2').stderr;
   const snap = state(ws, 'h2').run.snapshot;
-  assert.match(inbox, /^1\. \[X\] `git push origin main`$/m, 'no folder when it is the project root');
-  assert.match(inbox, /^2\. \[X\] `git push origin sub` \(in sub\)$/m, 'a sub folder is shown relative');
+  assert.match(inbox, /^1\. \[X\] `git push origin sub` \(in sub\)$/m, 'a sub folder is shown relative');
+  assert.match(inbox, /^2\. \[X\] `git push origin main`$/m, 'no folder when it is the project root');
   assert.match(inbox, /^3\. \[B\] `touch .*b\.txt`$/m);
   assert.ok(!inbox.includes(snap.digest) && !inbox.includes(`list ${snap.id}`), 'the id and digest stay in the record');
   assert.ok(snap.digest && snap.id);
   assert.match(inbox, /^3 held steps never run from here \(.*x3\)/m);
   assert.doesNotMatch(inbox, /cat \$X0/, 'held commands are counted, not printed');
-  assert.match(inbox, /\nAnswer with one of:\n {2}`lit approve` [^\n`]*\n {2}`lit approve x` [^\n]*\n {2}`lit deny` [^\n]*\n {2}`lit skip-row \[N\]` [^\n]*\n {2}`lit pause` [^\n]*/);
+  assert.match(inbox, /\nAnswer with one of:\n {2}`lit approve` [^\n`]*\n {2}`lit approve x` [^\n]*\n {2}`lit deny` [^\n]*\n {2}`lit clear` [^\n]*\n {2}`lit skip-row \[N\]` [^\n]*\n {2}`lit pause` [^\n]*/);
   assert.equal(inbox.split('\n').filter((l) => (l.match(/`lit (?:approve|deny|skip-row|pause)/g) ?? []).length > 1).length, 0, 'no line holds two answers');
 });
 
@@ -428,8 +432,25 @@ test('S-A2-04 tier B through the hook: new paths in a read-only Scope root; the 
   start(ws, 'b4');
   for (const cmd of [`touch ${shared}/fresh.txt`, `mkdir -p ${shared}/out/dir`, `cp src/a.mjs ${shared}/copy.mjs`, `mv src/a.mjs ${shared}/renamed.mjs`]) bash(ws, 'b4', cmd);
   assert.deepEqual(state(ws, 'b4').run.parked.map((s) => s.tier), ['B', 'B', 'B', 'B']);
-  assert.equal(bash(ws, 'b4', 'cp src/a.mjs src/copy2.mjs').code, 2, 'a shell-made new path in the workspace parks too');
-  assert.equal(state(ws, 'b4').run.parked.at(-1).tier, 'B');
+  assert.equal(bash(ws, 'b4', 'cp src/a.mjs src/copy2.mjs').code, 0, 'a shell-made new path in the workspace runs unasked');
+  assert.equal(state(ws, 'b4').run.parked.length, 4);
+  assert.equal(bash(ws, 'b4', 'cp src/a.mjs check.mjs').code, 2, 'an overwrite in the workspace still parks');
+});
+
+test('meaning through the hook: reads by meaning and local steps run; unasked steps are kept in the run ledger', () => {
+  const ws = workspace({ head: 'main' });
+  start(ws, 'm1');
+  for (const cmd of ['ls src; wc -l src/*.mjs', 'for f in src/a.mjs check.mjs; do wc -l "$f"; done', 'git switch -c feat/row25',
+    'git mv src/a.mjs src/b.mjs', 'mkdir -p out && touch out/new.txt', 'date -u']) {
+    assert.equal(bash(ws, 'm1', cmd).code, 0, cmd);
+  }
+  assert.equal(state(ws, 'm1').run.parked.length, 0, 'nothing waits for an answer');
+  const ledger = readFileSync(join(ws, '.litmuse', 'ledger', 'm1.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(ledger.filter((e) => e.event === 'step.ran_unasked').map((e) => e.command),
+    ['git switch -c feat/row25', 'git mv src/a.mjs src/b.mjs', 'mkdir -p out && touch out/new.txt']);
+  for (const cmd of ['git push origin main', 'for f in src/*; do rm "$f"; done', 'npm version patch']) assert.equal(bash(ws, 'm1', cmd).code, 2, cmd);
+  writeFileSync(join(ws, '.env'), 'TOKEN=x\n');
+  assert.match(bash(ws, 'm1', 'cat .en*').stderr, /refused this step and did not store it/, 'a glob that names a secret is refused');
 });
 
 test('S-A2-06 a held step survives lit approve, lit approve x and a second lit approve, unrun', () => {
@@ -510,7 +531,7 @@ test('S-A3-01 / S-A3-02 the inbox shows 8 steps whole, the rest counted, the ans
   assert.match(inbox.stderr, /Waiting rows:\n- 1\. Build/);
   assert.equal((inbox.stderr.match(/^\d+\. \[X\] `/gm) ?? []).length, 8);
   assert.match(inbox.stderr, /\(2 more \[X\] steps parked, not in this list\)/);
-  assert.match(inbox.stderr, /Answer with one of:\n {2}`lit approve x`.*\n {2}`lit deny`.*\n {2}`lit skip-row \[N\]`.*\n {2}`lit pause`/);
+  assert.match(inbox.stderr, /Answer with one of:\n {2}`lit approve x`.*\n {2}`lit deny`.*\n {2}`lit clear`.*\n {2}`lit skip-row \[N\]`.*\n {2}`lit pause`/);
   assert.equal(stop(ws, 'c1').code, 0, 'the same state is silent after its inbox');
 });
 
@@ -563,17 +584,19 @@ test('S-A3-05 lit approve with no snapshot runs nothing and draws the list, whic
   assert.ok(existsSync(join(shared, 'fresh.txt')), 'the second approve runs the list the first one drew');
 });
 
-test('S-A3-06 / S-A3-07 a B step parked after the inbox stays; with 10 parked only the 8 shown run', () => {
+test('S-A3-06 / S-A3-07 a B step parked after the inbox makes the answer run nothing; with 10 parked only the 8 shown run', () => {
   const { ws, shared } = workspace({ shared: true });
   start(ws, 'c6');
   for (let i = 0; i < 10; i += 1) bash(ws, 'c6', `touch ${shared}/f${i}.txt`);
   wrapUp(ws, 'c6');
   bash(ws, 'c6', `touch ${shared}/late.txt`);
+  assert.match(prompt(ws, 'c6', 'lit approve').ctx, /ran nothing: 1 \[B\] step was parked after the list you answered/);
+  assert.equal(state(ws, 'c6').run.parked.length, 11, 'nothing ran');
   prompt(ws, 'c6', 'lit approve');
   const made = Array.from({ length: 10 }, (_, i) => existsSync(join(shared, `f${i}.txt`)));
-  assert.deepEqual(made, [false, false, true, true, true, true, true, true, true, true], 'the newest 8 were shown and ran');
-  assert.equal(existsSync(join(shared, 'late.txt')), false);
-  assert.deepEqual(state(ws, 'c6').run.parked.map((s) => s.command), [`touch ${shared}/f0.txt`, `touch ${shared}/f1.txt`, `touch ${shared}/late.txt`]);
+  assert.deepEqual(made, [false, false, false, true, true, true, true, true, true, true], 'the newest 8 of the redrawn list ran');
+  assert.ok(existsSync(join(shared, 'late.txt')));
+  assert.deepEqual(state(ws, 'c6').run.parked.map((s) => s.command), [`touch ${shared}/f0.txt`, `touch ${shared}/f1.txt`, `touch ${shared}/f2.txt`]);
 });
 
 test('S-A3-08 / S-SEC-34 lit approve x runs X steps only as the exact whole prompt; near misses and plain approve run nothing', () => {
@@ -821,10 +844,11 @@ test('S-SEC-29 / S-SEC-30 a stored step edited to a protected path, or whose fol
   const file = sessionPath(ws, 'g1', ENV);
   const s = JSON.parse(readFileSync(file, 'utf8'));
   const probe = join(process.env.HOME, '.ssh', 'litmuse-probe.txt');
+  const snapOf = (step) => s.run.snapshot.steps.find((x) => x.id === step.id);
   s.run.parked[0].command = `touch ${probe}`;
-  s.run.snapshot.steps[0].command = `touch ${probe}`;
+  snapOf(s.run.parked[0]).command = `touch ${probe}`;
   s.run.parked[1].cwd = join(ws, 'gone');
-  s.run.snapshot.steps[1].cwd = join(ws, 'gone');
+  snapOf(s.run.parked[1]).cwd = join(ws, 'gone');
   // Resealed with the hook key, so this checks the replay recheck behind the seal (C-4 covers an unsealed edit).
   s.run.snapshot.digest = createHash('sha256').update(JSON.stringify(s.run.snapshot.steps)).digest('hex').slice(0, 12);
   delete s.run_seal;
@@ -837,7 +861,7 @@ test('S-SEC-29 / S-SEC-30 a stored step edited to a protected path, or whose fol
   assert.equal(existsSync(probe), false);
 });
 
-test('S-SEC-31 replay is bound to the shown list: a step parked after the inbox stays parked on lit approve x', () => {
+test('S-SEC-31 replay is bound to the shown list: a step parked after the inbox makes lit approve x run nothing', () => {
   const out = outside();
   const ws = workspace();
   start(ws, 'g2');
@@ -845,7 +869,7 @@ test('S-SEC-31 replay is bound to the shown list: a step parked after the inbox 
   wrapUp(ws, 'g2');
   bash(ws, 'g2', `touch ${out}/late.txt`);
   const r = prompt(ws, 'g2', 'lit approve x');
-  assert.ok(existsSync(join(out, 'shown.txt')));
+  assert.equal(existsSync(join(out, 'shown.txt')), false);
   assert.equal(existsSync(join(out, 'late.txt')), false);
   assert.match(r.ctx, new RegExp(`touch ${out}/late\\.txt`), 'the late step is listed next');
 });
@@ -1006,6 +1030,8 @@ test('R4-M1 a plain prompt mid-run keeps the run guard on', () => {
 test('R4-M2 during a run only a read-only litmuse/* child agent starts; any other child is held', () => {
   const ws = workspace();
   start(ws, 'r3');
+  // Y01: the executor is held only while this Muse has never named a child session (test/run-helper.test.mjs).
+  rmSync(join(STATE_HOME, 'litmuse', 'host-facts.json'), { force: true });
   for (const type of ['litmuse/lit-executor', 'general-purpose', undefined]) {
     assert.equal(tool(ws, 'r3', 'subagent_spawn', { subagent_type: type, prompt: 'git push' }).code, 2, String(type));
   }
@@ -1040,7 +1066,7 @@ test('R5-H after a chatty replay the redrawn list survives the byte cap: every s
   const snap = state(ws, 'r5').run.snapshot;
   assert.equal(snap.steps.length, 3);
   for (const s of snap.steps) assert.ok(r.ctx.includes(s.command), `missing from the emitted list: ${s.command}`);
-  assert.match(r.ctx, /Parked steps \(the folder is shown only when it is not the project root\):/);
+  assert.match(r.ctx, /Parked steps, newest first \(an answer runs them in the order they were parked; the folder is shown only when it is not the project root\):/);
 });
 
 test('R6-L long granted paths never cut an armed list: the reply fits, or the list is disarmed and named', () => {
@@ -1248,6 +1274,18 @@ test('H158-a a read chain with exact `; echo "<label>:$?"` suffixes parks as B a
   assert.match(stop(ws, 'h1').stderr, /is complete/, 'a B look at the remote alone does not keep a finished run open');
 });
 
+test('row 28: the park reply says to run code through a node script in the project, never by asking the user', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'r28');
+  const cmds = ['npm --prefix ../elsewhere test', 'zsh missing.sh'];
+  const first = bash(ws, 'r28', cmds[0]);
+  assert.equal(first.code, 2, cmds[0]);
+  assert.match(first.stderr, /To run code, write a script inside the project and run it with `node <script>`; never ask the user to type a step you can run that way\./, 'first park carries full guidance');
+  const second = bash(ws, 'r28', cmds[1]);
+  assert.equal(second.code, 2, cmds[1]);
+  assert.doesNotMatch(second.stderr, /To run code, write a script/, 'subsequent parks omit repeated guidance');
+});
+
 test('H158-a every other `;` or `$` keeps parking, never as B', () => {
   const push = ['git', 'pu' + 'sh'].join(' ');
   const controls = [
@@ -1331,7 +1369,7 @@ test('RF-M a corrupt run record still refuses protected reads; lit cancel ends t
   assert.equal(bash(ws, 'rf1', 'cat .env').code, 2);
   assert.equal(bash(ws, 'rf1', 'git push origin main').code, 2, 'still fails closed');
   const c = prompt(ws, 'rf1', 'lit cancel');
-  assert.match(c.ctx, /run is cancelled/);
+  assert.match(c.ctx, /closed the run: its state file could not be read and was replaced/);
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).route, null, 'the damaged record is replaced');
   assert.equal(bash(ws, 'rf1', 'touch fresh.txt').code, 0, 'no run guards the session after cancel');
 });
@@ -1340,7 +1378,7 @@ test('RF-M lit cancel ends a healthy run and drops its parked steps', () => {
   const ws = workspace();
   start(ws, 'rf2');
   assert.equal(bash(ws, 'rf2', 'git push origin main').code, 2);
-  assert.match(prompt(ws, 'rf2', 'lit cancel').ctx, /run is cancelled/);
+  assert.match(prompt(ws, 'rf2', 'lit cancel').ctx, /cancelled the run of `plans\/p\.md`/);
   const st = state(ws, 'rf2');
   assert.equal(st.run.status, 'cancelled');
   assert.deepEqual(st.run.parked, []);
@@ -1373,7 +1411,7 @@ test('P2B-1 a push row is called and parked, never written off: the skill, the s
   assert.match(note, /make the call even for a push, tag, publish or version bump/);
   assert.match(note, /parks it as tier X with its command and folder/);
   assert.match(note, /only when no call can be made/);
-  assert.match(stop(ws, 'p2b1').stderr, /Make the call a row needs, even a push \(the guard parks it\)/);
+  assert.match(stop(ws, 'p2b1').stderr, /Make the call a row needs, even a push \(the guard sets it aside\)/);
   assert.equal(bash(ws, 'p2b1', 'git push origin main').code, 2);
   assert.match(wrapUp(ws, 'p2b1').stderr, /^1\. \[X\] `git push origin main`$/m);
 });
@@ -1449,4 +1487,181 @@ test('D-B with no step note a parked step keeps its stored row, and the ticked-r
   bash(ws, 'db4', 'git push origin main');
   setRows(ws, '- [x] 1. Commit, do not push\n- [ ] 2. Push\n');
   assert.match(stop(ws, 'db4').stderr, /row 1 .*is ticked, but a step parked under it/);
+});
+
+// --- parked list hygiene (2026-12-13) -----------------------------------------------------------------------
+// A long run kept parked steps from earlier days: the oldest stale one ran first, its failure stopped the whole batch,
+// and a harmless `node --check` of a file outside the workspace parked instead of running.
+
+// Edits the run record the way a later hook would find it, sealed again so it does not read as tampered.
+function editRun(ws, sid, edit) {
+  const file = sessionPath(ws, sid, ENV);
+  const st = JSON.parse(readFileSync(file, 'utf8'));
+  edit(st.run);
+  const key = readFileSync(join(STATE_HOME, 'litmuse', 'seal.key'));
+  delete st.run_seal;
+  st.run_seal = createHmac('sha256', key).update(JSON.stringify(st.run)).digest('hex');
+  writeFileSync(file, JSON.stringify(st));
+}
+const HOUR = 60 * 60 * 1000;
+
+test('hygiene: node --check <file> and node -c <file> are reads and run unasked during a run', () => {
+  const { ws, shared } = workspace({ shared: true });
+  writeFileSync(join(shared, 's.mjs'), 'export {};\n');
+  start(ws, 'hy1');
+  for (const command of [`node --check ${shared}/s.mjs`, `node -c ${shared}/s.mjs`, 'node --check src/a.mjs']) {
+    assert.equal(bash(ws, 'hy1', command).code, 0, command);
+  }
+  assert.deepEqual(state(ws, 'hy1').run.parked, []);
+});
+
+test('hygiene: a parked step nobody asked for again in 12 hours expires and frees its slot; a re-asked one stays', () => {
+  const ws = workspace();
+  start(ws, 'hy2');
+  bash(ws, 'hy2', 'git tag old-one');
+  bash(ws, 'hy2', 'git tag asked-again');
+  bash(ws, 'hy2', 'git tag fresh-one');
+  bash(ws, 'hy2', 'git tag asked-again');
+  editRun(ws, 'hy2', (run) => {
+    for (const s of run.parked) if (s.command !== 'git tag fresh-one') s.at = Date.now() - 2 * 24 * HOUR;
+  });
+  const r = prompt(ws, 'hy2', 'lit approve x');
+  assert.doesNotMatch(r.ctx, /old-one/);
+  const { run } = state(ws, 'hy2');
+  assert.deepEqual(run.parked.map((s) => s.command), ['git tag asked-again', 'git tag fresh-one']);
+  assert.equal(run.expired, 1, 'the expired count is kept');
+});
+
+test('hygiene: a list shown more than 30 minutes ago is shown again instead of run; the next answer runs it', () => {
+  const { ws, shared } = workspace({ shared: true });
+  start(ws, 'hy3');
+  bash(ws, 'hy3', `touch ${shared}/first.txt`);
+  wrapUp(ws, 'hy3');
+  editRun(ws, 'hy3', (run) => { run.snapshot.at = Date.now() - 45 * 60 * 1000; });
+  const r = prompt(ws, 'hy3', 'lit approve');
+  assert.match(r.ctx, /more than 30 minutes old/);
+  assert.match(r.ctx, /first\.txt/);
+  assert.equal(existsSync(join(shared, 'first.txt')), false, 'an old list never runs');
+  prompt(ws, 'hy3', 'lit approve');
+  assert.ok(existsSync(join(shared, 'first.txt')), 'the fresh list runs');
+});
+
+test('hygiene: a failed step stops only the later steps parked in its turn; steps from other turns still run', () => {
+  const out = outside();
+  writeFileSync(join(out, 'bad.mjs'), 'process.exit(5);\n');
+  const ws = workspace();
+  start(ws, 'hy4');
+  bash(ws, 'hy4', `touch ${out}/a1.txt && node ${out}/bad.mjs`);
+  bash(ws, 'hy4', `touch ${out}/a2.txt`);
+  prompt(ws, 'hy4', 'keep going with the plan');
+  bash(ws, 'hy4', `touch ${out}/b1.txt`);
+  prompt(ws, 'hy4', 'lit approve x');
+  const r = prompt(ws, 'hy4', 'lit approve x');
+  assert.ok(existsSync(join(out, 'a1.txt')));
+  assert.equal(existsSync(join(out, 'a2.txt')), false, 'the step parked in the same turn waits');
+  assert.ok(existsSync(join(out, 'b1.txt')), 'a step from another turn still runs');
+  assert.match(r.ctx, /exited 5/);
+  assert.deepEqual(state(ws, 'hy4').run.parked.map((s) => s.command), [`touch ${out}/a1.txt && node ${out}/bad.mjs`, `touch ${out}/a2.txt`]);
+});
+
+// --- audit fixes: one check list, and what the skills tell the model is what the guard accepts ---------------
+
+test('a finished run closes on a `bash scripts/<name>.sh` check, the shape the planner recommends for a long plan', () => {
+  const ws = workspace({ rows: TICKED, check: 'bash scripts/ok.sh' });
+  mkdirSync(join(ws, 'scripts'));
+  writeFileSync(join(ws, 'scripts', 'ok.sh'), 'exit 0\n');
+  start(ws, 'sh1');
+  assert.match(stop(ws, 'sh1').stderr, /plans\/p\.md is complete: every row is ticked and `bash scripts\/ok\.sh` passed\./);
+  assert.equal(state(ws, 'sh1').run.status, 'done');
+});
+
+test('the Stop driver and the goal question accept the same checks, and neither takes a pipe or a script outside the project', async () => {
+  const { checkAllowed } = await import('../plugin/hooks/lib/autopilot.mjs');
+  const { lintCondition } = await import('../plugin/hooks/lib/goal.mjs');
+  const good = ['npm test', 'npm run check', 'npm run test --silent', 'node --test', 'node --test test/*.test.mjs', 'node check.mjs', 'pytest tests -q', 'cargo test parser', 'go test ./...', 'make verify', 'bash scripts/check.sh'];
+  const bad = ['node check.mjs | tee out.txt', 'bash scripts/ok.sh | cat', 'bash scripts/ok.sh && git push', 'bash -c true', 'bash other/ok.sh', 'bash scripts/../../evil.sh', 'sh scripts/$X.sh', 'rm -rf x'];
+  for (const check of good) assert.deepEqual([check, checkAllowed(check), lintCondition('c', check).ok], [check, true, true]);
+  for (const check of bad) assert.deepEqual([check, checkAllowed(check), lintCondition('c', check).ok], [check, false, false]);
+});
+
+test('every agent a plan may name as an executor starts inside a run', async () => {
+  const { READ_ONLY_AGENTS } = await import('../plugin/hooks/lib/policy.mjs');
+  const skills = join(HOOKS, '..', 'skills');
+  const read = (...p) => readFileSync(join(skills, ...p), 'utf8');
+  const plan = read('lit-plan', 'SKILL.md');
+  const texts = {
+    'the delegation rule': plan.split('\n').find((l) => l.startsWith('When a plan calls for child agents')),
+    'the Executors part': plan.split('\n').find((l) => l.includes('- `### Executors`')),
+    'the plan template': read('lit-plan', 'templates', 'plan.md'),
+  };
+  for (const [name, text] of Object.entries(texts)) {
+    const offered = [...text.matchAll(/(?<!\.)litmuse\/[a-z][a-z-]+/gu)].map((m) => m[0]);
+    assert.ok(offered.length, name);
+    assert.deepEqual(offered.filter((a) => !READ_ONLY_AGENTS.has(a)), [], name);
+  }
+  assert.match(read('review-work', 'SKILL.md'), /Inside a `start-work` run the guard refuses `qa-runner`, so lanes 2 and 5 run in the main session/);
+});
+
+test('the start-work skill reads the user\'s start as the approval, whatever the Status header says', () => {
+  const text = readFileSync(join(HOOKS, '..', 'skills', 'start-work', 'SKILL.md'), 'utf8').replace(/\s+/gu, ' ');
+  assert.match(text, /The user's `yes`, `go` or `lit start plans\/<slug>\.md` approves the plan whatever its `Status` header says/);
+  assert.doesNotMatch(text, /When the two disagree, ask/);
+});
+
+// S15: while one session runs start-work, another live session of the same project may read but not change it, and
+// is told how to take over.
+test('S15 a second session may watch a run but not change the project, and is told how to take over', () => {
+  const ws = workspace();
+  start(ws, 'own15');
+  hook('post-tool-use', { tool_name: 'read_file', tool_input: { path: 'src/a.mjs' }, session_id: 'own15', cwd: ws }, ws);
+  for (const command of ['touch src/b.mjs', 'npm install left-pad', 'rm -rf src']) {
+    const r = bash(ws, 'other15', command);
+    assert.equal(r.code, 2, command);
+    assert.match(r.stderr, /session own15 is running start-work on plans\/p\.md/, command);
+    assert.match(r.stderr, /lit cancel/, command);
+  }
+  assert.equal(tool(ws, 'other15', 'write_file', { path: 'src/b.mjs', content: 'x' }).code, 2);
+  assert.equal(bash(ws, 'other15', 'ls src').code, 0, 'reading is watching');
+  assert.equal(tool(ws, 'other15', 'read_file', { path: 'src/a.mjs' }).code, 0);
+  assert.equal(bash(ws, 'own15', 'touch src/c.mjs').code, 0, 'the run itself goes on');
+  hook('session-end', { session_id: 'own15', cwd: ws }, ws);
+  assert.equal(bash(ws, 'other15', 'touch src/b.mjs').code, 0, 'an ended session holds nothing');
+});
+
+// S13: a stale helper is closed by `lit lane-finalize <lane>`, typed in the session that owns the run; any other session
+// is refused and the lane stays as it was.
+test('S13 `lit lane-finalize` closes a stale helper for its owner only, and the run can then complete', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 's13');
+  const file = stageFile(ws, 's13', ENV);
+  const rec = JSON.parse(readFileSync(file, 'utf8'));
+  rec.lanes = [{ id: 'old-lane', type: 'litmuse/qa-runner', startedAt: Date.now() - 31 * 60 * 1000, status: 'running' }];
+  writeFileSync(file, JSON.stringify(rec));
+  const named = stop(ws, 's13');
+  assert.match(named.stderr, /old-lane[^\n]*`lit lane-finalize old-lane`/);
+  assert.equal(state(ws, 's13').run.status, 'active', 'a running helper holds completion');
+  const other = prompt(ws, 's13-other', 'lit lane-finalize old-lane');
+  assert.match(other.ctx, /only the session that owns the run/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).lanes[0].status, 'running', 'another session changes nothing');
+  const own = prompt(ws, 's13', 'lit lane-finalize old-lane');
+  assert.match(own.ctx, /Closed helper old-lane/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).lanes[0].status, 'finalized');
+  assert.match(prompt(ws, 's13', 'lit lane-finalize nobody').ctx, /no running helper named `nobody`/);
+  assert.match(stop(ws, 's13').stderr, /is complete/);
+});
+
+// S14 must-never: a Scope roots line edited after approval grants neither folder; a fenced line grants nothing.
+test('S14 a Scope roots write grant works as approved, and stops after the line changes or when it is only fenced', () => {
+  const shared = outside();
+  const other = outside();
+  const ws = workspace({ extra: `Scope roots: ${shared} (write)\n` });
+  start(ws, 's14');
+  assert.equal(tool(ws, 's14', 'write_file', { path: join(shared, 'a.txt'), content: 'x' }).code, 0, 'the approved grant');
+  const file = join(ws, 'plans', 'p.md');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(`Scope roots: ${shared} (write)`, `Scope roots: ${other} (write)`));
+  assert.equal(tool(ws, 's14', 'write_file', { path: join(shared, 'b.txt'), content: 'x' }).code, 2, 'the old folder after the edit');
+  assert.equal(tool(ws, 's14', 'write_file', { path: join(other, 'b.txt'), content: 'x' }).code, 2, 'the new folder before re-approval');
+  const fenced = workspace({ extra: `\n\`\`\`\nScope roots: ${shared} (write)\n\`\`\`\n` });
+  start(fenced, 's14f');
+  assert.equal(tool(fenced, 's14f', 'write_file', { path: join(shared, 'c.txt'), content: 'x' }).code, 2, 'a fenced line grants nothing');
 });

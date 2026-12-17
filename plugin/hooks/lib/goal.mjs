@@ -3,7 +3,7 @@
 // in one step (a plan that cannot carry a goal is asked "start work?" alone; a plan without `goal: native` whose check
 // would make a goal is asked "start work?" with `yes goal` as a second answer that also arms it). Muse 1.4.23 has a native goal: the model's `create_goal`
 // tool sets the session's one goal (it fails while another goal is unfinished) and `update_goal` marks it `complete`
-// or `blocked`; the user's `/goal clear` ends it by hand. Hooks cannot call tools and run under a 5 s timeout, so the
+// or `blocked`; the user's `/goal clear` ends it by hand. Hooks cannot call tools, so the
 // hooks steer, guard and record, and the model makes the two tool calls. The records live in
 // `<project state root>/.litmuse/goal/`:
 //
@@ -26,8 +26,10 @@ import { inOwnFolder } from './workflow-stack.mjs';
 
 export const GOAL_DIR = join('.litmuse', 'goal');
 export const GOAL_MAX_CHARS = 500;
-export const CONSENT_TTL_MS = 30 * 60 * 1000;
-export const FALSIFY_TIMEOUT_MS = 120_000;
+export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
+// One cap for the approval dry run and the Stop driver's Done-when check, inside the Stop hook's 100 s timeout: a check
+// the question accepts can also close the run.
+export const FALSIFY_TIMEOUT_MS = 90_000;
 export const LIT_TAG = /\[lit:([0-9a-f]{8})\]\s*$/u;
 
 // The answers each goal question accepts, with what each one does. The question's `(yes / …)` suffix and the answer
@@ -79,17 +81,19 @@ const JUDGMENT_WORDS = [
 ];
 // A success that is only an outward action proves nothing about the work and cannot be undone.
 const OUTWARD_ONLY = /^\s*(?:git\s+push|npm\s+publish|pnpm\s+publish|yarn\s+publish|gh\s+(?:release|pr\s+merge)|git\s+tag)\b/iu;
-// Check commands the dry run may run. Anything else is refused before it runs.
-const CHECK_ALLOWLIST = [
+// Check commands the dry run and the Stop driver's Done-when check (autopilot.mjs) may run, always without a shell. One
+// list for both, so a check the approval question accepts can also close the run. Anything else is refused before it runs.
+export const CHECK_ALLOWLIST = [
   /^npm (?:test|run [\w:.-]+)(?: --[\w-]+)*$/u,
   /^node --test(?: [\w./*-]+)*$/u,
   /^node [\w./-]+\.m?js(?: [\w./=-]+)*$/u,
   /^(?:pnpm|yarn) (?:test|run [\w:.-]+)$/u,
   /^(?:pytest|python3? -m pytest)(?: [\w./:-]+)*$/u,
+  /^python3? -m unittest(?: [\w./:-]+)*$/u,
   /^cargo test(?: [\w-]+)*$/u,
   /^go test(?: [\w./-]+)*$/u,
   /^make (?:test|check|verify)$/u,
-  /^(?:bash|sh) scripts\/[\w./-]+\.sh$/u,
+  /^(?:bash|sh) scripts\/(?!\S*\.\.)[\w./-]+\.sh$/u,
 ];
 
 export const conditionHash = (condition) => createHash('sha256').update(String(condition)).digest('hex').slice(0, 16);
@@ -126,7 +130,7 @@ export function lintCondition(condition, check) {
   const words = JUDGMENT_WORDS.filter((pattern) => pattern.test(String(check))).map((pattern) => String(check).match(pattern)[0]);
   if (words.length) reasons.push(`judgment words cannot be checked (${words.join(', ')})`);
   if (OUTWARD_ONLY.test(String(check))) reasons.push('a push, publish or release is not a check of the work');
-  if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command`);
+  if (!CHECK_ALLOWLIST.some((pattern) => pattern.test(String(check)))) reasons.push(`\`${check}\` is not an allowlisted test command (use one such as npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
 }
 
@@ -138,11 +142,23 @@ export function compileLoopCondition({ objective, check }) {
   return { ok: true, condition, id };
 }
 
-/** The objective text of a run prompt as a goal may carry it: no slash lines, no credential, no backtick or `[lit:` tag, one line, 200 characters. */
+const OBJECTIVE_MAX = 200;
+/**
+ * The objective text of a run prompt as a goal may carry it: no slash lines, no credential, no backtick or `[lit:` tag, one line, 200 characters.
+ * A longer prompt ends after its last whole sentence that fits, else between words with `…`; a fixed cut made goals out of
+ * fragments ("… fix the report. 2. Report shape. 'monthlyR…", backlog 9.174). A list number ("2.") ends no sentence.
+ * A sentence cut that keeps less than half the cap ("OK.") would lose the task, so the cut then falls between words.
+ */
 export function normalizeLoopObjective(value) {
   if (typeof value !== 'string') return '';
   const lines = value.split(/\r?\n/u).filter((line) => !line.trimStart().startsWith('/')).join(' ');
-  return clip(lines.replace(/\[lit:[^\]]*\]/giu, ' ').replace(/`/gu, "'"), 200);
+  const whole = clip(lines.replace(/\[lit:[^\]]*\]/giu, ' ').replace(/`/gu, "'"), Infinity);
+  if (whole.length <= OBJECTIVE_MAX) return whole;
+  const head = whole.slice(0, OBJECTIVE_MAX + 1);
+  const ends = [...head.matchAll(/(?<=[\p{L}\p{N})\]"'])(?<!(?:^|\s)\p{N}+)[.!?。](?=\s)/gu)].filter((m) => m.index < OBJECTIVE_MAX);
+  if (ends.length && ends.at(-1).index + 1 >= OBJECTIVE_MAX / 2) return head.slice(0, ends.at(-1).index + 1);
+  const space = head.lastIndexOf(' ', OBJECTIVE_MAX - 1);
+  return space > 0 ? `${head.slice(0, space)}…` : clip(whole, OBJECTIVE_MAX);
 }
 
 /** The project's own test command, for the question the prompt hook asks; null when there is none. */
@@ -168,9 +184,9 @@ export function falsifyLoop({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = 
 
 /**
  * The lit-loop question and its consent record (kind "loop", no plan), or the one `No goal set: <reason>` line.
- * Pure: the caller writes the record. falsifyNow: false skips the dry run (the prompt hook cannot wait on a test run);
- * the objective clause still keeps such a goal false until the work is done. The model re-asks through goal-propose
- * --loop when the work ends, and that dry run refuses a check that already passes.
+ * Pure: the caller writes the record. falsifyNow: false skips the dry run (the prompt hook cannot wait on a test run and only
+ * needs to know that a goal can be built). The model asks through goal-propose --loop when the work ends, and that dry
+ * run refuses a check that already passes.
  */
 export function buildLoopConsent({ cwd, check, objective, now = Date.now(), timeoutMs, run, falsifyNow = true, sessionId = null } = {}) {
   const goal = normalizeLoopObjective(String(objective ?? ''));

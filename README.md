@@ -64,6 +64,8 @@ npx @litfamily/litmuse@latest install
 | See what one `lit` prompt does | Follow the route and the plant | [Inside one lit turn](#inside-one-lit-turn) |
 | Make decks, documents or figures | Add extensions from wjgoarxiv-skills | [Extensions](#extensions) |
 | See what is running | Open the status card | [The status card](#the-status-card) |
+| Let a plan run without questions, or ask again | `config autonomy zero-touch` or `ask`; `restore` undoes a run | [A run that finishes while you are away](#a-run-that-finishes-while-you-are-away) |
+| Change a setting | `config`, then `config <key> <value>` | [Settings and commands](#settings-and-commands) |
 | Update or remove LitMuse | Rerun install, or uninstall | [Update and uninstall](#update-and-uninstall) |
 | Look up hooks, safety, the rules-file block | Read the reference | [Reference](#reference) |
 
@@ -76,7 +78,8 @@ You need Node.js 20 or newer and Muse Code, signed in once.
 3. Open Muse in a project with `muse`. `/skills` shows the LitMuse skills and `/plugins` the plugin.
 4. Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit adhd`, `lit humanize`.
 5. Approve a plan, then type `/start-work` to build it row by row with tests. When the plan names its test command, the approval question offers a Muse goal too: `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work; `yes goal` also sets a goal that closes once every row is ticked and the command exits 0. A plan with a `goal: native` line asks `Approve plan, start work and set goal: /goal …? (yes / edit / no)`, and a plan with no test command gets `Approve plan and start work? (yes / no)`. Before you approve, `review-plan plans/<slug>.md` runs a read-only review of the plan, including who runs each row. Before you stop, `lit handoff`; next time, `lit adhd` tells you what to do now.
-6. Add `+viz`, `+research` or another `+` word after `lit` (`lit +viz plot the results`) to put a companion skill beside the route; LitMuse also adds one on its own when the task clearly asks for it, at most three in all.
+   A run you start this way asks nothing and goes on to the end, after saving a restore point; [A run that finishes while you are away](#a-run-that-finishes-while-you-are-away) says what it does and how to get the asking run back (`config autonomy ask`).
+6. Add `+viz`, `+research` or another `+` word after `lit` (`lit +viz plot the results`) to put a companion skill beside the route; LitMuse also adds one on its own when the task clearly asks for it, up to eight beside the route.
 
 Run from any folder:
 
@@ -90,8 +93,10 @@ Stripped to three lines, a planning session goes like this:
 ```text
 you type    lit plan a tiny todo app
 it does     loads lit-plan, reads the repo, writes plans/todo-app.md with ordered rows
-it ends     "Plan saved. Run /start-work when you are happy with it."
+it ends     "Approve plan and start work? (yes / yes goal / no)"
 ```
+
+The turn ends on that question, and your `yes` (or `go`, or `/start-work`) starts the build.
 
 Muse draws no card of its own, so LitMuse's card runs in a second pane: `litmuse status --card --watch`. In the loop below one request goes through it. The route lights up, the plan and the goal show their counts, two lanes run, the plan rows get ticked, and at 3/3 `DONE ✓` sits on the card's top edge.
 
@@ -123,21 +128,23 @@ all of them at once; No prints the commands for later. The closing panel lists w
 `litmuse status --card --watch` in a second pane draws the LIT card. It shows the stage map, the task count with the next row
 named, the lanes that are running, the skills in play, how full the context is and the branch, under a pixel sunset.
 
-<p align="center"><img src="./docs/assets/showcase/card-work.webp" width="820" alt="The LIT card during start-work: interview and plan ticked, work current, task 2/4 with next row 3, Update the changelog, two lanes lit-executor and lit-verifier running, a start-work skill pill, context 13%, branch main and the plan file, with WORK on the top edge." /></p>
+<p align="center"><img src="./docs/assets/showcase/card-work.webp" width="820" alt="The LIT card during start-work: task 2/4 with next row 3, Update the changelog, two lanes lit-executor and lit-verifier running, a start-work skill pill, branch main and the plan file, with LIVE on the top edge." /></p>
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-loop.webp" width="400" alt="The card for a lit-loop with a goal: the phase track at PIN, criterion 2/4 and the next criterion, C3 an unclosed quote raises a clear error." /><br /><b>lit-loop</b> · a goal with four criteria</td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The card when the run is done: all five stages ticked, DONE on the top edge, task 4/4, every row ticked, both lanes done." /><br /><b>start-work</b> · every row ticked</td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/showcase/card-loop.webp" width="400" alt="The card for a lit-loop: task 1/2, next row 2, Look at it, skills lit-loop and litresearch, with LIVE on the top edge." /><br /><b>lit-loop</b> · first row done</td><td width="50%" valign="top"><img src="./docs/assets/showcase/card-done.webp" width="400" alt="The card when the run is done: DONE on the top edge, task 4/4, every row ticked, both lanes done." /><br /><b>start-work</b> · every row ticked</td></tr>
 </table>
 
-### Let it run, then answer once
+### Let it run
 
-Start a plan with `lit start plans/<name>.md` and the run keeps going without you. A step that cannot be undone or leaves
-your machine, such as a version bump, a tag, a publish or a push, is parked instead of run. When the run has done what it
-can, you get one list and a few words that settle it.
+Start a plan with `yes`, `go` or `lit start plans/<name>.md` and the run keeps going without you, and it asks nothing on the way. Before the first step it saves a restore point of your project. A step that cannot be undone or leaves your machine, such as a version bump, a tag, a publish or a push, is skipped, and the end report lists it so you can run it yourself. Everything else local runs. If the run goes wrong, `npx @litfamily/litmuse@latest restore <run id>` puts the files back. [A run that finishes while you are away](#a-run-that-finishes-while-you-are-away) has the details.
 
-<p align="center"><img src="./docs/assets/showcase/activation-loop.webp" width="820" alt="What the prompt hook hands the model for lit loop make the CSV parser keep commas inside quoted fields: the LIT IGNITED line, the skill to load, the session ledger path and the goal question Set goal for this lit-loop, with yes or no." /></p>
+The second picture below is the end-of-run list of the asking run, which you get with `npx @litfamily/litmuse@latest config autonomy ask`. That run parks those steps with their folder, where the run without questions skips them, and when it has done what it can, you get one list and a few words that settle it.
 
-<p align="center"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="The end-of-run list from the Stop hook: WAITING-ON-USER, one waiting row, four parked steps npm version patch, git tag, npm publish --access public and git push origin main --tags, and the answers lit approve x, lit deny, lit skip-row and lit pause." /></p>
+<p align="center"><img src="./docs/assets/showcase/activation-loop.webp" width="820" alt="What the prompt hook hands the model for lit loop make the CSV parser keep commas inside quoted fields: the LIT IGNITED line, the small-task instruction to do it directly and load no other skill, the session ledger path, and the note that a goal can be set only after the RED test with a check the project already has." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/zero-touch-end.webp" width="820" alt="The end-of-run report of the zero-touch run: the plan complete, four skipped steps (npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags) listed for you to run yourself, and the restore command that puts the project back as it was when the run started." /></p>
+
+<p align="center"><img src="./docs/assets/showcase/inbox.webp" width="820" alt="The end-of-run list from the Stop hook: WAITING-ON-USER, one waiting row, four parked steps newest first (git push origin main --tags, npm publish --access public, git tag v0.3.1, npm version patch), and the answers lit approve x, lit deny, lit clear, lit skip-row and lit pause." /></p>
 
 <p align="center"><img src="./docs/assets/showcase/done.webp" width="820" alt="The Stop hook once every row is ticked and node ok.mjs passed: plans/2026-11-30-quoted-commas.md is complete." /></p>
 
@@ -150,9 +157,9 @@ note, and the next SessionStart hands it back. A fixed rule table picks the one 
 row, a finished run, a commit), so a session that only claims to be done does not count, and a push always comes back as a
 question for you. `lit adhd detail` opens the KPI board with bars, milestones and reminders, plus the per-session brief.
 
-<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: Since 05:07, 1 finished, 0 waiting on you; Do now, next item 4, Push the branch for review; Type, lit start plans/2026-11-30-quoted-commas.md; Why and If not; Read 2/2 sessions." /></p>
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: since the last look, 1 finished and 1 waiting on you; do now, in payments-api, answer that session's question; type nothing, answer in payments-api; why, that session waits for your answer, and if not, it keeps waiting; read 2/2 sessions." /></p>
 
-<p align="center"><img src="./docs/assets/showcase/adhd-brief.webp" width="820" alt="litmuse rewind --detail: the session brief with an Ended table, the roadmap gauge for the plan at 3/4, and a boxed recommended next step." /></p>
+<p align="center"><img src="./docs/assets/showcase/adhd-brief.webp" width="820" alt="litmuse rewind --detail: the At a glance board, the session brief with an Ended table, the roadmap gauge for the release-v2 plan at 2/3, and a boxed recommended next step." /></p>
 
 <p align="center"><img src="./docs/assets/showcase/handoff.webp" width="820" alt="cat .litmuse/handoff/latest.md: the LitMuse compaction snapshot with the route start-work, the plan with 3 ticked and 1 open, the next open row, and recent ledger lines." /></p>
 
@@ -161,7 +168,7 @@ see [Extensions](#extensions).
 
 ### Made with the extension pack
 
-These three files were made with the extension pack ([wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)), not with LitMuse alone. [Extensions](#extensions) says how to add the pack beside LitMuse.
+These three files come from the extension pack ([wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)) that sits beside LitMuse. [Extensions](#extensions) says how to add the pack beside LitMuse.
 
 <table>
 <tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="300" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="300" alt="A lit-schematic P&amp;ID of a hypochlorite dosing skid, marked as a worked example with invented values." /><br /><b>lit-schematic</b> · a drawing</td><td width="33%" valign="top"><img src="./docs/assets/parity/lit-frontend-page.png" width="300" alt="A frontend-ui-ux gallery page: dark ledger, phosphor accents, one plate per render, checked at phone, tablet, and desktop widths." /><br /><b>frontend-ui-ux</b> · a page</td></tr>
@@ -196,7 +203,7 @@ The skills call programs already on your machine: Python 3.10 to 3.14 for autore
 
 | Part | What it is |
 | --- | --- |
-| **4 commands** | `/lit <route> <task>`, `/lit-korean <file or text>`, `/lit-status`, `/lit-hud` |
+| **5 commands** | `/lit <route> <task>`, `/lit-korean <file or text>`, `/lit-status`, `/lit-hud`, `/review-plan <plan file>` |
 | **10 hooks** | Routing, plan limits, the ledger, handoffs and the live card ([each hook](./docs/reference.md#hooks)) |
 | **11 agents** | Spawned as `litmuse/<name>` (list below) |
 | **Models** | `npx @litfamily/litmuse models` reads them from Muse's own catalog |
@@ -205,7 +212,7 @@ The agents are lit-planner, lit-executor, lit-verifier, qa-runner, quality-revie
 
 ## Install
 
-The [Quick start](#quick-start) line installs LitMuse at user scope, so it is available in every project. The picture follows one install from left to right: the top row is what the installer does, and the row under it is where each step writes.
+The [Quick start](#quick-start) line installs LitMuse at user scope, so it is available in every project. `npm install -g @litfamily/litmuse` only prints that setup line; it does not install the plugin or write a Muse setting. Muse has no plugin marketplace, so this installer is the only route and the hooks cannot load a second time from a marketplace. The picture follows one install from left to right: the top row is what the installer does, and the row under it is where each step writes.
 
 <p align="center">
   <picture>
@@ -301,6 +308,11 @@ To keep the card open beside your work, add `--watch`. It takes over the termina
 
 This runs in your own shell, in a second window or pane, because Muse draws no plugin text inside its screen. `LITMUSE_MOTION=off` keeps the scene and stops the motion; `NO_COLOR`, fewer colours, a light background, or under 64 columns show the plain card, kept up to date.
 
+The card also tells you what a run waits for and what a turn cost. Along the top it shows the model and effort, the window size and your last prompt, clipped to one line. Along the bottom edge it adds `turn +<tokens> · cache <n>%` (the cache share is left out when your provider sends none), and `handoff@60%` while automatic handoff is on. A run with parked steps shows `<n> parked`. When every open row is blocked, the card shows `paused · approval needed` while a parked step could run once you approve it, and `paused · waiting on you` with the top edge on `YOUR TURN` when nothing can run without you. A helper that has been silent for 10 minutes turns amber with `quiet for 12m` and `wake it?`. After `litmuse invite @id` the card takes a gold club look with `★ club`. Muse keeps no 5-hour or weekly limit in any file, so the card shows neither.
+
+Settings shape the card without a restart: `config look`, `motion`, `accent`, `appearance` and `band` set its look and whether it shows between tasks, `config notify finish` sends one terminal notice when LIT work finishes or a turn of three minutes or more ends, and `config parkPing` sends one per parked step. `litmuse evidence` prints the goal criteria, helper lanes and gate outcomes behind the card as three plain sections.
+
+
 #### Round ends
 
 The round ends are two icon-font characters, so they need a terminal that draws them or a font that holds them. `npx --yes @litfamily/litmuse@latest install --yes --round` adds the symbols-only Nerd Font (`SymbolsNerdFontMono-Regular.ttf` and its licence) to your own font folder, `~/Library/Fonts` on macOS or `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux, when no icon font is here. An installed font is no proof that your terminal uses it. Set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font (iTerm2: Non-ASCII Font, VS Code: `terminal.integrated.fontFamily`, kitty: `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
@@ -313,6 +325,8 @@ The card reads the hook-kept state under `~/.local/state/litmuse/`, outside the 
 
 A long session fills the model's context, and when Muse compacts it, detail drops out of the summary. So the PreCompact hook writes a handoff file before the compaction, and SessionStart reads the fresh file back into the conversation after it. Type `lit handoff` before you stop and `lit adhd recap` when you return; the packet names what was built, how it was checked, and what is left.
 
+To get the note before Muse compacts on its own, type `lit-handoff auto on 60` (any percent from 1 to 99; `off` and `status` work too). LitMuse then reads Muse's own estimate of how full the context is from its session log and, the first time a session reaches that percent, saves the handoff and asks once for a note. No hook can start a compaction in Muse, so the note ends with a reminder to type `/compact`. A compaction while the session sits idle resumes at your next message, and `litmuse doctor` says so. `litmuse config autoHandoff 60` does the same from a shell.
+
 The hook answers with one recorded line:
 
 <p align="center"><img src="./docs/assets/handoff/saved.webp" width="960" alt="Terminal card of muse plugins hook test running the PreCompact hook: status completed, exit code 0, system message LitMuse saved .litmuse/handoff/latest.md." /></p>
@@ -321,9 +335,36 @@ The snapshot names the trigger, the session, the route, the plan with its open r
 
 <p align="center"><img src="./docs/assets/handoff/latest.webp" width="960" alt="Terminal card of cat .litmuse/handoff/latest.md: the LitMuse compaction snapshot with trigger manual, session readme-demo-01, route lit-plan, plan plans/todo-app.md with 0 ticked and 2 open, the next open row, and two recent ledger lines for read_file and write_file." /></p>
 
+### Settings and commands
+
+Every option lives in one command. `npx @litfamily/litmuse@latest config` lists each key with its value and choices and writes nothing. `config <key> <value>` changes one and prints `KEY: value`; a wrong key or value exits 64 and changes nothing.
+
+| Key | Choices | What it changes |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | The next start-work run: go on without asking, or park what the guard cannot check ([the two runs](#a-run-that-finishes-while-you-are-away)) |
+| `agentFile` | `on`, `off` | The block in Muse's rules file, at once |
+| `look`, `motion`, `glyphs`, `accent`, `appearance`, `band` | see `config` | How the status card looks and whether it shows between tasks |
+| `notify`, `parkPing` | `off`/`finish`/`finish+sound`, `on`/`osc777`/`off` | One terminal notice when the watched card sees work finish, and one per parked step |
+| `receiptGate`, `verifyNudge` | `off`/`shadow`/`enforce`, `on`/`off` | A note, or a hold, when a turn ends after a code edit that no passing check followed |
+| `autoHandoff` | `off`, `1`-`99` | This project's handoff percent, the same as `lit-handoff auto` |
+| `permissionMode` | `safe`, `balanced`, `yolo` | Nothing in Muse: LitMuse saves your pick and prints the matching Muse flag |
+| `style`, `mark`, `club` | see `config` | The answer style, the mark on files that extensions make, the card's club look |
+
+An update makes Muse ask you to approve the changed hooks again, so LitMuse never updates itself (`autoUpdate`), and Muse adds no co-author line to commits (`attribution`). `config` lists both as host limits.
+
+Other commands, each in `litmuse --help` and the [reference](./docs/reference.md#commands-and-settings):
+
+- `restore <run id> [--exact]` puts a project back as it was when a run without questions began.
+- `why "<prompt>"` shows the route and the skill plan a prompt takes, and writes nothing.
+- `prune` (or `lit prune`) reports what Muse loads into every session here, with token estimates; it only reads.
+- `sessions` lists the live sessions of this project, and `evidence` shows goal criteria, helper lanes and gate outcomes.
+- `invite @id` records who invited you on this machine only, and gives the card a gold club look.
+- `public-read <https url>` reads one public page for a citation and stops at a login wall or a challenge.
+- `agent-file project` adds the short LitFamily block to a repo's AGENTS.md, `workflow-check` and `workflow-stage` report and set the workflow stage, and `path` and `run -- <muse args>` find and start Muse after the install.
+
 ### In the Muse app too
 
-Meta ships two Muse products: Muse Code is the terminal agent this README is about, and the Muse app is the desktop agent with a chat window, side chats, notes and tasks. LitFamily also works inside the Muse app. Its lit skills load there the same way, and a reply opens with the same ignition mark you see in the terminal.
+Meta ships two Muse products: Muse Code is the terminal agent this README is about, and the Muse app is the desktop agent with a chat window, side chats, notes and tasks. One side-chat capture shows the lit skills loading there, with the same ignition mark as the terminal. LitMuse has no separate app edition and ships one package. The skills are the part that was seen to reach the app, so a skill you name, such as `/lit-brainstorm`, loads there. Hooks in the Muse app are untested, so everything a hook does belongs to the terminal: the `lit` route and its skill plan, the run guard with its restore point, the plan limits, the handoff note and the status record. The app has no editor for LitMuse options; change them with `litmuse config` in a terminal.
 
 The capture is one new side chat that asks `/lit-brainstorm` for names for a small open-source note tool you use from the terminal. The answer opens with `🔥 LIT IGNITED · lit-brainstorm 🔥` and sets weighted criteria before scoring. It first drops the names that are already taken (`jot`, `memo`, `mnemo`, `scratch`, `margin`), then shows a scored table of the top ten.
 
@@ -454,23 +495,40 @@ Work leaves the build unit through a valve that the Stop hook keeps shut while p
 
 ### A run that finishes while you are away
 
-Say you approve a two-row plan with `yes` and go to lunch. The run builds row 1, then tries `git push origin feat/qa` for row 2. It does not stop to ask you. The hook parks the push with its folder, and the model carries on with what is left. When you come back, the run has ended in one of two ways.
+Say you approve a two-row plan with `yes` and go to lunch. Row 1 changes some code, and row 2 ends with `git push origin feat/qa`. What happens at the push depends on one setting, `autonomy`, and you pick it with `npx @litfamily/litmuse@latest config autonomy zero-touch` or `config autonomy ask`. The new value applies from the next start-work run.
 
-If every row is ticked and the plan's `## Done when` check exits 0, it closed itself with one sentence such as `plans/p.md is complete: every row is ticked and \`npm test\` passed.` You type nothing. Steps it set aside are named at the end of that sentence, or counted when there are more than three.
+| `autonomy` | The push | How the run ends |
+| --- | --- | --- |
+| `zero-touch` (the default for a run you start with `yes`, `go` or `lit start plans/<name>.md`) | Skipped and listed; nothing is asked | One end report; nothing waits for an answer |
+| `ask` | Parked with its folder | One `WAITING-ON-USER:` list that you answer with one prompt |
 
-If something needs you, the last reply is one inbox that starts with `WAITING-ON-USER:`. It lists the newest parked steps whole, numbered, outward ones first, with a folder only when it differs from the project root, then the rows that are waiting or impossible, then the answers, one per line. Every refusal on the way opens with `Not a crash: LitMuse's start-work guard stopped this call on purpose.` You answer with one prompt:
+**The run without questions.** Before the first step the run saves a restore point: a copy of your project's files in `.litmuse/snapshots.git`, a private store that leaves your own git alone. Then it runs every local step. It refuses only these:
+
+- a push, tag, publish, version bump or release, a Muse host setting or a LitMuse install, and any git command that destroys history, or a commit outside the run charter;
+- a secret or settings file, and a write inside `.git`, LitMuse's own state or outside the project (a folder you granted and the system temp folders stay open);
+- a download piped into a shell, `sudo`, a working child agent the guard cannot follow, and a tool it cannot check.
+
+A refused step is never parked. The model is told not to retry it or reach the same effect another way, and the run carries on with the next row. A row that cannot be done without a refused step gets a `BLOCKED: <reason>` line.
+
+When every row is ticked and the plan's `## Done when` check exits 0, the run closes itself with one sentence such as `plans/p.md is complete: every row is ticked and \`npm test\` passed.` and names up to three skipped steps, or counts them when there are more. When it ends any other way, the report lists the rows done, the rows blocked with their reasons, the skipped steps (a list headed `Skipped` with their count and "run any you want yourself") and the restore line. Nothing is asked, and your next prompt is an ordinary one.
+
+**The restore point.** The report names the run id. In the project folder, `npx @litfamily/litmuse@latest restore <run id>` puts every saved file back as it was when the run began, and `--exact` also removes files made since. The last five runs are kept. The copy leaves out `.git`, `.litmuse`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`, files over 5 MB and folders that hold their own `.git`, so a restore never touches them. A project over 500 MB or 50,000 files gets no restore point, and that run asks instead, with a line that says so. A restore cannot take back a step that already left your machine.
+
+**The asking run.** With `autonomy ask`, the guard lets through only readers, the plan's check, the repo's own test and check commands, npm scripts its package.json declares (unless one reads like a release), read-only wait loops and scripts inside the project. Any other step, such as the push above, is parked with its exact text and folder, and the model carries on with what is left. A read outside the project and every Scope root is refused with a hint to add a `Scope roots:` line. When the run has done what it can, it ends in one of two ways. If every row is ticked and the check passes, it closes itself as above. If something needs you, the last reply is one inbox that starts with `WAITING-ON-USER:`. It lists the newest parked steps whole, numbered, outward ones first, with a folder only when it differs from the project root, then the rows that are waiting or impossible, then the answers, one per line. Every refusal on the way opens with `Not a crash: LitMuse's start-work guard stopped this call on purpose.` You answer with one prompt:
 
 - `lit approve` runs the shown local steps, such as a folder made in a read-only Scope root, and grants the shown folders.
 - `lit approve x`, typed exactly, also runs the shown outward steps: push, tag, publish, delete, install.
-- `lit deny` drops every parked step. `lit skip-row 2` skips row 2. `lit pause` and `lit resume` stop and restart the run.
+- `lit deny` drops every parked step and keeps refusing it. `lit clear` empties the list and refuses nothing, so a step can park again. `lit skip-row 2` skips row 2. `lit pause` and `lit resume` stop and restart the run. `lit lane-finalize <lane>` closes a helper whose record went stale, so the run can finish.
 
-Every step is checked again before it runs, and a step that runs past 100 s is stopped and stays parked. A secret file or your real home folder is refused outright and never parked. While a run is on, the guard lets through only readers, the plan's check, the repo's own test and check commands and scripts inside the project; anything else waits in the inbox, except a read outside the project and every Scope root, which is refused with a hint to add a `Scope roots:` line. A script inside the project can still do whatever its author wrote, so keep the plan's own scripts honest. Muse shows no hook text, so the completion line and the inbox reach you through the model, which the hook tells to repeat them word for word.
+An answer to a list shown more than 30 minutes ago runs nothing and shows the list as it is now; the next answer runs that one. A parked step the run did not ask for again in 12 hours drops off the list. Every step is checked again before it runs, and a step that runs past 100 s is stopped and stays parked. A step that fails stays parked and holds back only the later steps parked in the same turn; the rest still run, and the reply names each failed step.
 
-Three optional plan lines shape the run. `Run charter: commit on feat/qa in .` lets it make plain commits on that branch, in a repository outside the project too when a writable `Scope roots:` line covers it; amend, `--no-verify`, `git add -A`, push and tag stay out. `goal: native` also arms Muse's own goal, which always ends itself on a `WAITING-ON-USER:` reply or after 30 turns. A row the model cannot do gets `IMPOSSIBLE: <reason>` under it, and the run moves on.
+**In both modes.** A secret file, your real home folder and any command that prints a stored credential or the whole environment (`printenv`, a bare `env`, `export -p`, `gh auth token`, `git credential fill`, `cat .git/config`) are refused outright and never parked, so no answer can replay them. `lit cancel` ends the run from any folder of the project, and a second session of the project may watch the run and may not change anything until you type `lit cancel` in the first or 15 quiet minutes pass. A script inside the project can still do whatever its author wrote, so keep the plan's own scripts honest. Muse shows no hook text, so the completion line, the report and the inbox reach you through the model, which the hook tells to repeat them word for word.
+
+Three optional plan lines shape the run. `Run charter: commit on feat/qa in .` lets it make plain commits on that branch, in a repository outside the project too when a writable `Scope roots:` line covers it; amend, `--no-verify`, `git add -A`, push and tag stay out, and `git merge`, `cherry-pick`, `revert`, `rebase`, `am` and `pull` need the charter for the current branch as well. `goal: native` also arms Muse's own goal, which always ends itself on a `WAITING-ON-USER:` reply or after 30 turns. A row the model cannot do gets `IMPOSSIBLE: <reason>` under it, and the run moves on.
 
 ### Suggestions without `lit`
 
-A prompt that does not start with `lit` can still get a hint. Type `plot this csv` and the model is told that lit-scientific-visualization may fit, next to "none of these", and it decides from your request. When nothing fits, it gets one short line of skill names instead. A slash command gets nothing. Each hint rule shipped only after it found at least 85% of the right prompts and fired on at most 10% of near misses, on a sealed test set that was scored once, apart from the everyday checks.
+A prompt without `lit` can still get a hint. Type `plot this csv` with your own copy of lit-scientific-visualization installed, and the model is told that it may fit, next to "none of these", and it decides from your request. Only an installed extension is offered this way; core skills wait for `lit`. When nothing fits, nothing is added. A slash command gets nothing. Each hint rule shipped only after it found at least 85% of the right prompts and fired on at most 10% of near misses, on a sealed test set that was scored once, apart from the everyday checks.
 
 ### What a planning turn may do
 
@@ -487,6 +545,23 @@ A prompt that does not start with `lit` can still get a hint. Type `plot this cs
 Route state lives outside the project, under `~/.local/state/litmuse/`, so no tool in a planning turn reaches it. Each hook's declared command carries a digest of its code, so when an update changes a hook, Muse asks you to approve it again.
 
 </details>
+
+## Skills and child agents, on their own
+
+Start a prompt with `lit`, and LitMuse picks the skills that fit and gives the model the key steps of each. A plain `lit <task>` runs lit-loop with every skill the task fits, up to eight beside the route. `lit +debug` adds debugging, `lit refactor` is a route of its own, and `litmuse why "<prompt>"` shows the route, the rule that chose it and the skill plan for any prompt without running anything.
+
+Seven skills ride along with their key steps, a few lines each, so the model has them without loading the whole skill: debugging, refactor, review-work, litresearch, structural-search, lit-humanizer and lit-crucible. Before its first file change the model writes one line, such as `Skills: litresearch use` (or `litresearch skip: <reason>`), and follows the steps. It repeats the line in its closing reply, the only reply LitMuse can check. A planned skill that was neither loaded with `read_skill` nor skipped is asked for once at the end of the turn, and the full skill stays available when the key steps are not enough.
+
+The model also calls helpers when the task has the shape that pays for them. The ladder has four rungs, read from the words of your prompt:
+
+- **Review.** A risky change (migrations, security, login or token code, releases) gets one fresh reviewer before the model calls it done. The reviewer is told to stop after about five minutes and report the likeliest failures first.
+- **Fan-out.** For dozens of similar items, the model first asks you once, with the size and cost, and works through them itself until you say yes.
+- **Parallel.** Work across several named packages gets one helper per package, in its own worktree when it writes files. The model merges them and runs every package's tests itself.
+- **Explore.** A whole-repository read starts one read-only explorer that returns a short list with file and line.
+
+Everything else, including a small fix, stays a single pass. During a start-work run the helpers follow the run guard: only the read-only `litmuse/*` agents start at first, and `litmuse/lit-executor` starts once your Muse has named a child session to the SubagentStart hook, so the child's own calls meet the same guard.
+
+Nothing here happens without the word `lit`. A prompt that does not start or end with `lit` starts no route, no plan guard, no run, no skill steps and no helper. The only thing it can get is the one suggestion described under [Suggestions without `lit`](#suggestions-without-lit), and when no rule fits it gets nothing.
 
 ## Update and uninstall
 
@@ -518,7 +593,7 @@ To update, run the install line again; the ends you chose stay. To remove everyt
 
 ### Safety
 
-The installer writes to `~/.local/share/litmuse/` and, through the `muse` CLI, to Muse's own plugin store and settings, and it writes nothing under `~/.claude` or `~/.codex`. Only `--round` writes elsewhere: the icon font and its licence, in your own font folder. Hooks fail open: if one breaks, your session continues.
+The installer writes to `~/.local/share/litmuse/` and, through the `muse` CLI, to Muse's own plugin store and settings, and it writes nothing under `~/.claude` or `~/.codex`. Only `--round` writes elsewhere: the icon font and its licence, in your own font folder. Hooks fail open: if one breaks, your session continues. A start-work run keeps its own state outside the project, refuses secrets, your real home folder and credential printers in both run modes, and in the run without questions saves a restore point first ([details](#a-run-that-finishes-while-you-are-away)).
 
 <details>
 <summary>Everything the installer and <code>extensions</code> write, back up and refuse</summary>

@@ -19,8 +19,8 @@ This contract defines when a plan becomes executable work and which receipts tra
 
 | Plan state or execution condition | start-work action | Required receipt | Result |
 | --- | --- | --- | --- |
-| `Status: awaiting approval` or `assumptions unconfirmed` | read-only work only | plan revision and the missing approval | return to the user for the okay |
-| `Status: approved`, scope clear | run the structure check, then baseline checks | plan receipt | execution opens |
+| `Status: awaiting approval` or `assumptions unconfirmed`, and no start by the user (`yes`, `go`, `lit start plans/<slug>.md`) | read-only work only | plan revision and the missing approval | return to the user for the okay |
+| The user's start or `Status: approved`, scope clear | run the structure check, then baseline checks | plan receipt | execution opens |
 | Approved, but paths drifted since planning | reconcile read-only | plan plus drift receipt | continue only if the method is unchanged |
 | New work exceeds the recorded scope | stop that branch | scope-delta receipt | ask for authority |
 | A dirty file overlaps a planned edit | preserve it and inspect | baseline diff receipt | adapt the row or stop |
@@ -55,7 +55,7 @@ VERIFY: <focused commands and the real-surface probe>
 RETURN: <receipt fields>
 ```
 
-The parent keeps integration, full verification and scope. Parallel lanes receive disjoint write ownership. Use `litmuse/lit-executor` for implementation rows, and remember that a child spawned without `subagent_type` is general-purpose with every work tool.
+The parent keeps integration, full verification and scope. Parallel lanes receive disjoint write ownership. Inside a `start-work` run only read-only `litmuse/*` agents start, so implementation rows stay in the main session; remember that a child spawned without `subagent_type` is general-purpose with every work tool.
 
 ## Session continuity
 

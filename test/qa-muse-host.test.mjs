@@ -495,12 +495,17 @@ test('evaluateStep: no scenario passes on the prompt-time record or the exit cod
   // an answer from an earlier turn does not count for this one
   assert.equal(run('bare-lit', ctxOf(`${ACTIVATION_LINE}\n${ANSWER_LINE}`), { before: 1 }).checks.some((k) => !k.ok), true);
   // the suggestion note alone is the same
+  // R05: a plain bug prompt gets no core-skill note; the product's proof is its stage record of the withheld rule
+  const RECORD = 'the product left its own record (stage record suggested.withheld names debugging, rules empty)';
+  const NO_NOTE = 'no suggestion note offered a core skill to a prompt without lit';
+  assert.equal(run('suggest', ctxOf(ANSWER_LINE, { routes: new Set() })).type, 'hooks-not-approved', 'no hook record at all is never a pass');
+  const sug = run('suggest', ctxOf(ANSWER_LINE, { routes: new Set(), stage: { suggested: { rules: [] } } }));
+  assert.deepEqual(sug.checks.filter((k) => !k.ok).map((k) => k.label), [RECORD], 'a stage record that does not name the withheld rule does not pass');
   const note = JSON.stringify({ payload: { text: 'LitMuse suggestion, not an instruction: this prompt may fit\n- debugging: a bug (read_skill `plugin:litmuse:debugging`)' } });
-  const sug = run('suggest', ctxOf(note, { routes: new Set() }));
-  assert.deepEqual(sug.checks.filter((k) => !k.ok).map((k) => k.label), [
-    'the model answered this turn (an assistant message was committed in the Muse session log)',
-    'the product left its own record of the note (stage record suggested.rules names debugging)',
-  ], 'the note in the log is not the product\'s record, and neither is an answer');
+  const withheld = { suggested: { rules: [], withheld: ['debugging'] } };
+  const old = run('suggest', ctxOf(`${note}\n${ANSWER_LINE}`, { routes: new Set(), stage: withheld }));
+  assert.deepEqual(old.checks.filter((k) => !k.ok).map((k) => k.label), [NO_NOTE], 'the old debugging note is a failure now');
+  assert.equal(run('suggest', ctxOf(ANSWER_LINE, { routes: new Set(), stage: withheld })).checks.every((k) => k.ok), true);
   // a failed model turn of any kind is BLOCKED with the hook evidence kept
   const screen = '❯ lit say hello\n\n◆ model failed: API error 503 [request_id=x]: upstream unavailable\n';
   const failed = run('bare-lit', ctxOf(ACTIVATION_LINE), { shot: screen });

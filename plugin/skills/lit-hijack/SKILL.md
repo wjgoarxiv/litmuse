@@ -1,19 +1,10 @@
 ---
 name: lit-hijack
-description: Port published know-how into your own skill, clean-room: capture, distil, licence-gate, spec, build, parity.
+description: "Port published know-how into your own skill, clean-room, licence-gated."
 argument-hint: "<urls or files> [into <target path or new skill name>]"
 ---
 
 ## #contract.activation
-
-```yaml
-contract_schema_version: litmuse.llm-contract.v1
-artifact_type: skill
-surface: Muse Code plugin Skill-discovery entrypoint
-host_event: Skill load or UserPromptSubmit inline context
-owner: LitMuse
-verdicts: [PASS, FAIL, BLOCKED]
-```
 
 | Field | Contract | Evidence |
 | --- | --- | --- |

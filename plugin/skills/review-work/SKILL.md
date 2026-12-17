@@ -1,6 +1,6 @@
 ---
 name: review-work
-description: "Review a plan before work or a diff after it: five lanes, findings first, PASS/FAIL/BLOCKED."
+description: "Review a plan or a diff: findings first, PASS/FAIL/BLOCKED."
 goal: never
 ---
 
@@ -193,6 +193,8 @@ spawn one child per lane so that each verdict stays independent. The lanes are:
 | 3 | quality | Is it correct, maintainable, tested, packaged and in the repo's idiom? | `litmuse/quality-reviewer` |
 | 4 | security | Does it open a hole, leak a secret or cross a trust boundary? | `litmuse/quality-reviewer` with the security brief |
 | 5 | context | Is there precedent, history, documentation or a caller the change should have respected? | `litmuse/qa-runner` for read-only git and search commands, or the main session |
+
+Inside a `start-work` run the guard refuses `qa-runner`, so lanes 2 and 5 run in the main session; all five lanes still run.
 
 When the work ran from a plan, the goal lane also checks that the run followed the plan's orchestration: each row
 ran on the executor its Executors table names (or its fallback, said in the plan), rows of one lane never ran

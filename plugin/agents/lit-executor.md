@@ -1,6 +1,6 @@
 ---
 name: lit-executor
-description: "Executes exactly one plan task test-first, runs the named checks, and returns changed files plus evidence paths."
+description: "Executes one plan task test-first; returns changed files and evidence paths."
 ---
 
 # lit-executor

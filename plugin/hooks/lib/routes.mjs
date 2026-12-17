@@ -60,6 +60,7 @@ export const KEYWORD_ROUTES = {
   status: 'lit-adhd',
   handoff: 'lit-handoff',
   init: 'lit-init',
+  'init-deep': 'lit-init',
   debug: 'debugging',
   interview: 'deep-interview',
   crucible: 'lit-crucible',
@@ -96,6 +97,7 @@ export const KEYWORD_ROUTES = {
   explain: 'lit-comprehend',
   humanize: 'lit-humanizer',
   korean: 'lit-humanizer',
+  'korean-ai-slop-remover': 'lit-humanizer',
   '다듬어': 'lit-humanizer',
   '윤문': 'lit-humanizer',
 };
@@ -142,16 +144,22 @@ function deckIntent(task) {
   return SLIDE_NOUN.test(t) && (MAKE_DECK.test(t) || SLIDE_COUNT.test(t));
 }
 
-// An English request to build, redesign or review a page or site routes to the frontend skill: a making
-// verb beside an interface noun, a UI target named outright, or an artefacts review beside a page noun.
-const UI_NOUN = /\b(?:pages?|sites?|websites?|landing(?:\s?pages?)?|homepages?|portfolios?|dashboards?|forms?|checkouts?|onboardings?|wizards?|modals?|tooltips?|popovers?|navbars?|footers?|heros?|carousels?|galleries?|grids?|tables?|cards?|buttons?|inputs?|dropdowns?|tabs?|accordions?|themes?|layouts?|wireframes?|mockups?|prototypes?|redesigns?|uis?|ux|frontends?|front[-\s]?ends?|css|stylesheets?|responsive|accessibility|a11y|viewports?|breakpoints?|components?|design[-\s]?systems?|styleguides?|tokens?|interfaces?)\b/i;
-const UI_VERB = /\b(?:build|building|create|creating|make|makes|making|design|designing|redesign|redesigning|restyle|restyling|revamp|revamping|polish|polishing|harden|hardening|audit|auditing|review|reviewing|fix|fixing|improve|improving|modernize|modernizing|responsive)\b/i;
-const UI_TARGET = /^[^]*\b(?:page|site|website|landing|ui|ux|frontend|front-end|stylesheet|redesign|mockup|prototype|wireframe|theme|layout|component|design-system|styleguide)\b[^]*/i;
+// An English request to build, restyle or review a page or site plans the frontend skill: a making verb beside an
+// interface noun, or a page-like deliverable that opens the request with no verb ("landing page for my bakery"). Words
+// that code uses as often (token, table, input, form, grid, tab, card, component, interface) count only in a compound
+// that names an interface; test/routes.test.mjs holds recall >= 0.85 and near-miss false positives <= 0.10.
+const UI_NOUN = new RegExp([
+  String.raw`\bpages?\b(?!\s+(?:size|count|number|index|cache|fault|table|token|param\w*|limit|offset|cursor)s?\b)`,
+  String.raw`(?<!\bcall[\s-])\bsites?\b`,
+  String.raw`(?<!\b(?:memory|struct|data|disk|file|folder|directory|repo)\s)\blayouts?\b`,
+  String.raw`\b(?:websites?|landing(?:\s?pages?)?|homepages?|screens?|portfolios?|dashboards?|checkouts?|onboardings?|wizards?|modals?|tooltips?|popovers?|navbars?|footers?|heros?|carousels?|galleries?|buttons?|dropdowns?|accordions?|themes?|wireframes?|mockups?|uis?|ux|user\s+interfaces?|frontends?|front[-\s]?ends?|css|stylesheets?|responsive|accessibility|a11y|viewports?|design[-\s]?systems?|design\s+tokens?|styleguides?)\b`,
+  String.raw`\b(?:react|vue|svelte|ui)\s+(?:\w+\s+)?components?\b|\b(?:sign-?up|sign-?in|log-?in|contact|web|html)\s+forms?\b`,
+].join('|'), 'i');
+const UI_VERB = /\b(?:build|building|create|creating|make|makes|making|design|designing|redesign|redesigning|restyle|restyling|revamp|revamping|polish|polishing|harden|hardening|audit|auditing|review|reviewing|fix|fixing|improve|improving|modernize|modernizing|responsive|add|adding|update|updating|change|changing|style|styling|tidy|rework|redo|refresh|tweak|implement)\b/i;
+const UI_DELIVERABLE = /^\s*(?!(?:why|what|how|where|when|who|which|is|are|does|do|can|explain|describe)\b)(?:[\w-]+\s+){0,3}(?:landing(?:\s?page)?|website|homepage|dashboard|mockup|wireframe)\b(?=\s+(?:for|of|with)\b|\s*$)/i;
 function uiBuildIntent(task) {
   const text = String(task ?? '');
-  if (!text.trim()) return false;
-  if (UI_VERB.test(text) && UI_NOUN.test(text)) return true;
-  return UI_TARGET.test(text);
+  return (UI_VERB.test(text) && UI_NOUN.test(text)) || UI_DELIVERABLE.test(text);
 }
 
 // `lit new …` and `lit restart …` start over; `lit continue` and `lit resume` pick the work up where it stands.
@@ -159,6 +167,10 @@ const RESTART_WORDS = new Set(['new', 'restart']);
 const CONTINUE_WORDS = new Set(['continue', 'resume']);
 const SEPARATORS = /^[\s:,.!?]+/;
 const firstWord = (s) => (/^([^\s:,.!?]+)/.exec(s)?.[1] ?? '').toLowerCase();
+// `lit` as the object of a Korean modifier that says it was applied or switched on ("lit 바른게 좋네", "lit 켠 쪽",
+// "lit 적용한 버전") names the product in conversation; it is not the activation word (backlog 9.174). Only these
+// modifiers count, so an ordinary request after `lit` ("lit 수정한거 확인해줘") keeps the route.
+const PRODUCT_TALK = /^(?:바른|발린|켠|켜진|깐|깔린|입힌|붙인|적용한|적용된|설치한|설치된|넣은)\s?(?:게|거|것|건|쪽|버전)(?=$|[\s.,!?ㅋㅎ이가은는을를도])/u;
 
 // Activation is case-sensitive on purpose: `lit` or `LIT` activates, a sentence-initial "Lit" stays prose.
 // The result also says how the prompt re-enters: `bare` (no task text), `resume` (continue word) and `restart`.
@@ -168,10 +180,10 @@ export function detectRoute(prompt) {
 }
 
 // A standalone `lit` or `LIT` as the last word of the prompt ("Hello! lit") activates lit-loop with the earlier text as
-// the task, as it does in the sibling products. A closing run word (`lit-loop`, `litwork`) runs that route the same way,
-// as it would at the start. Only a word of its own counts: a `lit` inside a word (literal, split), after a path or URL
+// the task, as it does in the sibling products. A closing run word (`lit-loop`, `litwork`, `lit-hijack`) runs that route
+// the same way, as it would at the start; one closing `.`, `!` or `?` may follow it. Only a word of its own counts: a `lit` inside a word (literal, split), after a path or URL
 // character (lit-plan.md, /x/lit/y), in quotes, in a code span or fence, or followed by more text does not.
-const TRAILING_LIT = /(?:^|\s)(lit|LIT|lit-loop|LIT-LOOP|litwork|LITWORK)\s*$/;
+const TRAILING_LIT = /(?:^|\s)(lit|LIT|lit-loop|LIT-LOOP|litwork|LITWORK|lit-hijack|LIT-HIJACK)[.!?]?\s*$/;
 function detectTrailing(prompt) {
   const withoutFences = prompt.replace(/```[\s\S]*?```/g, ' ');
   if (withoutFences.includes('```')) return null;
@@ -214,6 +226,7 @@ function detectLeading(prompt) {
   const lower = token.toLowerCase();
   if (token !== lower && token !== token.toUpperCase()) return null;
   if (lower === 'lit') {
+    if (PRODUCT_TALK.test(text.slice(token.length).trimStart())) return null;
     let rest = text.slice(token.length).replace(SEPARATORS, '');
     let word = firstWord(rest);
     const restart = RESTART_WORDS.has(word);
@@ -223,6 +236,10 @@ function detectLeading(prompt) {
     }
     const resume = !restart && CONTINUE_WORDS.has(word);
     const bare = !restart && (word === '' || (resume && rest.slice(word.length).trim() === ''));
+    // X18: `lit workflow <task>` / `lit ultracode <task>` is a lit-loop that proposes a multi-agent run and waits.
+    if (!restart && (word === 'workflow' || word === 'ultracode')) {
+      return { route: 'lit-loop', keyword: word, bare: rest.slice(word.length).trim() === '', resume: false, restart: false, task: rest.slice(word.length).replace(SEPARATORS, ''), workflow: true };
+    }
     const route = KEYWORD_ROUTES[word];
     const task = route ? rest.slice(word.length).replace(SEPARATORS, '') : rest;
     // `lit recap` / `lit status` open the recap view of lit-adhd; `lit adhd recap [session]` is the same view.
@@ -239,6 +256,25 @@ function detectLeading(prompt) {
   if (lower === 'ultra-brainstorm') return { route: 'ultra-brainstorm', keyword: null, bare: false, resume: false, restart: false, task: text.slice(token.length).replace(SEPARATORS, '') };
   if (lower.startsWith('lit') && SKILL_IDS.has(lower)) return { route: lower, keyword: null, bare: false, resume: false, restart: false };
   return null;
+}
+
+// X16: the frontend skill's mode from the wording. Build is the default; audit only reads unless a fix is asked in the
+// same prompt; polish keeps the layout, so wording that asks for a new layout or a rebuild is a build; a negated harden
+// is not a harden. The mode words say nothing about the object, so a prompt with no interface noun has no mode.
+const AUDIT_WORD = /\b(?:audit|auditing|review|reviewing|inspect|check)\b|점검|검토|감사/iu;
+const FIX_WORD = /\b(?:fix|fixing|repair|change|update|apply|edit)\b|고쳐|수정/iu;
+const POLISH_WORD = /\b(?:polish|polishing|tidy|refine|tweak)\b|다듬/iu;
+const REBUILD_WORD = /\bnew\s+layout\b|\b(?:rebuild|redesign|restructure|from\s+scratch)\b|레이아웃을?\s*새로|새\s*레이아웃/iu;
+const HARDEN_WORD = /\b(?:harden|hardening)\b|견고하게|방어/iu;
+const NOT_HARDEN = /\b(?:don'?t|do\s+not|no\s+need\s+to|without|never)\s+(?:\w+\s+)?harden/iu;
+export const asksFix = (text) => FIX_WORD.test(String(text ?? ''));
+export function interfaceMode(task) {
+  const text = String(task ?? '').replace(/```[\s\S]*?```|`[^`\n]*`/g, ' ').replace(/[-_]/g, ' ').toLowerCase();
+  if (!UI_NOUN.test(text) && !UI_DELIVERABLE.test(text)) return null;
+  if (AUDIT_WORD.test(text) && !FIX_WORD.test(text)) return 'audit';
+  if (HARDEN_WORD.test(text) && !NOT_HARDEN.test(text)) return 'harden';
+  if (POLISH_WORD.test(text) && !REBUILD_WORD.test(text)) return 'polish';
+  return 'build';
 }
 
 // The route detectors, for the skill plan's companion list (skill-plan.mjs).

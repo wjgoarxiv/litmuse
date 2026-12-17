@@ -111,7 +111,7 @@ test('the lit-loop question carries its guide on both routes: hook context and g
     input: JSON.stringify({ cwd: ws, hook_event_name: 'UserPromptSubmit', prompt: 'lit loop fix the parser', session_id: 'G1', turn_id: 't' }), cwd: ws, encoding: 'utf8', env,
   });
   const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
-  assert.match(ctx, /Set goal for this lit-loop: \/goal `npm test` exits 0 and this is done: fix the parser \[lit:[0-9a-f]{8}\]\? \(yes \/ no\)\n\n> \*\*▶ Answer: set goal for this lit-loop\*\*/u);
+  assert.match(ctx, /goal-propose\.mjs --loop --check "npm test" 'fix the parser'` once/u);
   assert.match(ctx, /descriptions in the user's language/u);
   mkdirSync(join(ws, 'scripts'));
   writeFileSync(join(ws, 'scripts', 'red.mjs'), 'process.exit(1);\n');
@@ -125,4 +125,13 @@ test('the skills tell the model to render the guide under the question with the 
     assert.match(body, /answer guide/u, id);
     assert.match(body, /user's language/u, id);
   }
+});
+
+test('the approval dry run gives a check no more time than the Stop check that closes the run, and that fits the hook timeout', () => {
+  const goal = readFileSync(join(PLUGIN, 'hooks', 'lib', 'goal.mjs'), 'utf8');
+  const cap = Number(/FALSIFY_TIMEOUT_MS = ([\d_]+);/u.exec(goal)[1].replaceAll('_', ''));
+  assert.match(readFileSync(join(PLUGIN, 'hooks', 'lib', 'autopilot.mjs'), 'utf8'), /const DONE_CHECK_MS = FALSIFY_TIMEOUT_MS;/u);
+  const manifest = readFileSync(join(PLUGIN, '.muse-plugin', 'plugin.json'), 'utf8');
+  assert.ok(manifest.includes('100'), 'the Stop timeout is 100 s');
+  assert.ok(cap < 100_000, String(cap));
 });

@@ -324,9 +324,9 @@ test('the CLI: config agentFile off removes the block at once, on writes it, no 
   assert.equal(readFileSync(file, 'utf8'), '# Mine\n');
   assert.equal(readAgentFileSetting(env).stored, 'off');
   const bad = run('config', 'agentFile', 'maybe');
-  assert.equal(bad.status, 2);
+  assert.equal(bad.status, 64);
   assert.match(bad.stdout, /agentFile takes one of: on, off/);
-  assert.equal(run('config', 'nonsense', 'on').status, 2);
+  assert.equal(run('config', 'nonsense', 'on').status, 64);
 });
 
 test('doctor and status show the state: present, stale, absent, malformed, off', async () => {

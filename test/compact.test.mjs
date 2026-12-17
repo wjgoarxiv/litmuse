@@ -98,21 +98,21 @@ test('session-start re-injects the snapshot once after compact, fenced as untrus
   const r = start(ws, 'c4', 'compact');
   const ctx = ctxOf(r);
   assert.match(ctx, /untrusted/i);
-  assert.match(ctx, /Second thing/);
+  assert.match(ctx, /next open row: [^\n]*Second thing/);
   assert.match(ctx, /~~~~/);
   const again = start(ws, 'c4', 'compact');
-  assert.doesNotMatch(ctxOf(again), /Second thing/);
+  assert.doesNotMatch(ctxOf(again), /next open row: [^\n]*Second thing/);
   const t = new Date(Date.now() + 5000);
   utimesSync(latest(ws), t, t);
-  assert.match(ctxOf(start(ws, 'c4', 'compact')), /Second thing/);
+  assert.match(ctxOf(start(ws, 'c4', 'compact')), /next open row: [^\n]*Second thing/);
 });
 
 test('session-start accepts resume and ignores startup', () => {
   const ws = workspace();
   seed(ws, 'c5');
   compact(ws, 'c5');
-  assert.doesNotMatch(ctxOf(start(ws, 'c5', 'startup')), /Second thing/);
-  assert.match(ctxOf(start(ws, 'c5', 'resume')), /Second thing/);
+  assert.doesNotMatch(ctxOf(start(ws, 'c5', 'startup')), /next open row: [^\n]*Second thing/);
+  assert.match(ctxOf(start(ws, 'c5', 'resume')), /next open row: [^\n]*Second thing/);
 });
 
 test('session-start ignores a snapshot older than 24 hours', () => {
@@ -121,7 +121,7 @@ test('session-start ignores a snapshot older than 24 hours', () => {
   compact(ws, 'c6');
   const old = new Date(Date.now() - 25 * 3600 * 1000);
   utimesSync(latest(ws), old, old);
-  assert.doesNotMatch(ctxOf(start(ws, 'c6', 'compact')), /Second thing/);
+  assert.doesNotMatch(ctxOf(start(ws, 'c6', 'compact')), /next open row: [^\n]*Second thing/);
 });
 
 test('session-start keeps stdout under 16 KiB with an oversized snapshot', () => {
@@ -141,4 +141,71 @@ test('session-start does not follow a symlinked latest.md', () => {
   symlinkSync(target, latest(ws));
   assert.doesNotMatch(start(ws, 'c8', 'compact').stdout, /SENSITIVE-OUTSIDE/);
   assert.equal(existsSync(target), true);
+});
+
+test('a handoff the model wrote stays in latest.md beside the automatic snapshot, through later compactions', () => {
+  const ws = workspace();
+  seed(ws, 'h1');
+  mkdirSync(join(ws, '.litmuse', 'handoff'), { recursive: true });
+  writeFileSync(latest(ws), '# Handoff: cache\n\n## Next Steps\n\n1. Run npm test and fix the red case\n');
+  compact(ws, 'h1');
+  compact(ws, 'h1');
+  const text = readFileSync(latest(ws), 'utf8');
+  assert.match(text, /^# LitMuse compaction snapshot/);
+  assert.equal(text.split('Run npm test and fix the red case').length, 2, 'kept once');
+  assert.match(ctxOf(start(ws, 'h1', 'compact')), /Run npm test and fix the red case/);
+  const old = new Date(Date.now() - 25 * 3600 * 1000);
+  writeFileSync(latest(ws), '# Handoff: cache\n\nold packet\n');
+  utimesSync(latest(ws), old, old);
+  compact(ws, 'h1');
+  assert.doesNotMatch(readFileSync(latest(ws), 'utf8'), /old packet/, 'a packet over 24 hours old is replaced');
+});
+
+test('a ledger past the read limit still gives its last lines to the snapshot', () => {
+  const ws = workspace();
+  seed(ws, 'big1');
+  const line = (text) => JSON.stringify({ ts: '2026-10-20T00:00:00Z', kind: 'note', text }) + '\n';
+  writeFileSync(join(ws, '.litmuse', 'ledger', 'big1.jsonl'), line('한글 filler '.repeat(20)).repeat(2000) + line('the last thing done'));
+  compact(ws, 'big1');
+  assert.match(readFileSync(latest(ws), 'utf8'), /the last thing done/);
+});
+
+// M02: the note follows the run's own plan, skips a row marked BLOCKED: or IMPOSSIBLE:, and names a fresh root HANDOFF.md.
+test('M02 the snapshot names the run plan, its first workable row, and a fresh HANDOFF.md', () => {
+  const ws = workspace();
+  mkdirSync(join(ws, 'plans'), { recursive: true });
+  writeFileSync(join(ws, 'plans', 'run.md'), '# Run\n\nStatus: approved\n\n## Todos\n\n- [x] 1. Done\n- [ ] 2. Stuck row\n  BLOCKED: step #1: needs the user\n- [ ] 3. Hard row\n  IMPOSSIBLE: no device here\n- [ ] 4. Workable row\n\n## Done when\n\ncheck: `node ok.mjs`\n');
+  runHook('user-prompt-submit', { prompt: 'lit start plans/run.md', session_id: 'm2', turn_id: 't1', cwd: ws }, ws);
+  writeFileSync(join(ws, 'plans', 'other.md'), '# Other\n\n- [ ] 1. Newer plan row\n');
+  utimesSync(join(ws, 'plans', 'other.md'), new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+  writeFileSync(join(ws, 'HANDOFF.md'), '# Handoff\n');
+  compact(ws, 'm2');
+  const text = readFileSync(latest(ws), 'utf8');
+  assert.match(text, /plan: plans\/run\.md \(1 ticked, 3 open\)/);
+  assert.match(text, /next open row: - \[ \] 4\. Workable row/);
+  assert.match(text, /BLOCKED or IMPOSSIBLE: rows? 2, 3/);
+  assert.match(text, /handoff: HANDOFF\.md/);
+  assert.doesNotMatch(text, /Newer plan row/);
+});
+
+test('M02 an old HANDOFF.md is not named', () => {
+  const ws = workspace();
+  writeFileSync(join(ws, 'HANDOFF.md'), '# Handoff\n');
+  const old = new Date(Date.now() - 3 * 24 * 3600 * 1000);
+  utimesSync(join(ws, 'HANDOFF.md'), old, old);
+  compact(ws, 'm3');
+  assert.doesNotMatch(readFileSync(latest(ws), 'utf8'), /HANDOFF\.md/);
+});
+
+// M05 safe form: a compaction inside a helper writes its own note and never touches the main session's latest.md.
+test('M05 a helper compaction writes child-<session>.md and leaves latest.md alone', () => {
+  const ws = workspace();
+  seed(ws, 'main5');
+  compact(ws, 'main5');
+  const before = readFileSync(latest(ws), 'utf8');
+  const r = runHook('pre-compact', { hook_event_name: 'PreCompact', session_id: 'kid5', agent_id: 'a1', cwd: ws, trigger: 'auto' }, ws);
+  assert.equal(r.code, 0);
+  assert.equal(readFileSync(latest(ws), 'utf8'), before, 'the main note is unchanged');
+  assert.ok(existsSync(join(ws, '.litmuse', 'handoff', 'child-kid5.md')));
+  assert.equal(r.stdout, '', 'no resume mark message for the main session');
 });

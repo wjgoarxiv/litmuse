@@ -283,7 +283,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE_MUSE).href)});
   const rows = rowsOf(w.raw()).join('\n');
   assert.match(rows, /✓ Bundle [^]*✗ Validate [^]*· Muse [^]*INSTALL STOPPED[^]*Stage +Validate[^]*Reason +muse plugins validate rejected/);
   assert.match(printed.text(), /bad: for the test/);
-  assert.ok(w.raw().includes('38;2;255;85;119m╭'), 'red border');
+  assert.ok(w.raw().includes('38;2;247;118;142m╭'), 'red border (Tokyo Night #f7768e)');
 });
 
 test('colour follows the terminal, and a locale without UTF-8 gets ASCII', async () => {
@@ -292,7 +292,9 @@ test('colour follows the terminal, and a locale without UTF-8 gets ASCII', async
     await press(w, [KEY.left, 'y']);
     return w.raw();
   };
-  assert.match(await shown(TERM), /\x1b\[[0-9;]*38;2;255;45;149m/);
+  const tc = await shown(TERM);
+  assert.match(tc, /\x1b\[[0-9;]*38;2;187;154;247m/, 'Tokyo Night magenta #bb9af7 for the pink role');
+  assert.match(tc, /38;2;22;22;30;48;2;/, 'Tokyo Night ink #16161e on the filled pills');
   const c256 = await shown({ ...TERM, COLORTERM: '' });
   assert.match(c256, /38;5;/);
   assert.doesNotMatch(c256, /38;2;/);

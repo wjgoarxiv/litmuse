@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync, lstatSync, renameSync, realpathSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { projectOf, safeId, workspaceOf } from './common.mjs';
@@ -111,10 +111,13 @@ export function recordRoute(payload, { route, keyword = null, kind, plan = null,
 
 // The one record a fired suggestion note leaves: the rule ids and when, newest only. It is no route, and it never
 // moves the pointer to the session the card follows.
-export function recordSuggestion(payload, rules, env = process.env) {
+// `withheld` names rules that fired but were not offered (a core skill, or an extra with no installed copy), so the record still
+// shows the hook read the prompt and chose to add nothing.
+export function recordSuggestion(payload, rules, env = process.env, withheld = []) {
   return updateStage(payload, (rec, now) => {
     if (!('route' in rec)) rec.route = null;
-    rec.suggested = { rules: rules.slice(0, 5).map((id) => String(id).slice(0, MAX_TEXT)), at: now };
+    const ids = (list) => list.slice(0, 5).map((id) => String(id).slice(0, MAX_TEXT));
+    rec.suggested = { rules: ids(rules), ...(withheld.length ? { withheld: ids(withheld) } : {}), at: now };
     return rec;
   }, env, { pointer: false });
 }
@@ -137,9 +140,19 @@ function laneType(payload) {
 export function recordLaneStart(payload, env = process.env) {
   return updateStage(payload, (rec, now) => {
     const id = laneId(payload) ?? `lane-${now}-${rec.lanes.length + 1}`;
-    rec.lanes.push({ id, type: laneType(payload), startedAt: now, status: 'running' });
+    rec.lanes.push({ id, type: laneType(payload), startedAt: now, lastActivityAt: now, status: 'running' });
     return rec;
   }, env);
+}
+
+export function touchLaneActivity(payload, env = process.env) {
+  const id = laneId(payload);
+  if (!id) return false;
+  return updateStage(payload, (rec, now) => {
+    const lane = rec.lanes.find((l) => l.status === 'running' && l.id === id);
+    if (lane) lane.lastActivityAt = now;
+    return rec;
+  }, env, { pointer: false });
 }
 
 export function recordLaneStop(payload, env = process.env) {
@@ -154,6 +167,17 @@ export function recordLaneStop(payload, env = process.env) {
     lane.status = failed ? 'failed' : 'done';
     return rec;
   }, env);
+}
+
+/** Closes one running helper by id (`lit lane-finalize`, owner session only); true when one was closed. */
+export function finalizeLane(payload, id, env = process.env) {
+  let closed = false;
+  updateStage(payload, (rec, now) => {
+    const lane = rec.lanes.find((l) => l.status === 'running' && l.id === id);
+    if (lane) { lane.status = 'finalized'; lane.endedAt = now; closed = true; }
+    return rec;
+  }, env);
+  return closed;
 }
 
 // Running tasks: a shell call from its PreToolUse until its PostToolUse or PostToolUseFailure. A task with no close
@@ -224,6 +248,33 @@ export function recordTaskEnd(raw, env = process.env) {
 }
 
 // A start-work run that showed its wrap-up list waits on the user until the next typed prompt.
+// Y01: host facts the hooks observed themselves. `childBinding` is set the first time a SubagentStart payload named a
+// child session id during a run, so a working helper's own calls can be bound to the run guard.
+const hostFactsFile = (env) => join(dirname(stageRoot(env)), 'host-facts.json');
+export function readHostFacts(env = process.env) {
+  try {
+    const file = hostFactsFile(env);
+    if (lstatSync(file).isSymbolicLink()) return {};
+    return JSON.parse(readFileSync(file, 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
+export function recordHostFact(key, value, env = process.env) {
+  const file = hostFactsFile(env);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ ...readHostFacts(env), [key]: value }));
+}
+
+// S16: a newly parked step, masked, on the stage record, so the watched card can send one notice for it.
+export function recordParked(raw, { id, command }, env = process.env) {
+  const payload = atProject(raw);
+  return updateStage(payload, (rec) => {
+    rec.parked = [...(Array.isArray(rec.parked) ? rec.parked : []), { id: String(id), text: maskCommand(command).slice(0, 200) }].slice(-20);
+    return rec;
+  }, env, { pointer: false });
+}
+
 export function recordWaiting(raw, on, env = process.env) {
   const payload = atProject(raw);
   const file = stageFile(workspaceOf(payload), payload.session_id, env);
@@ -272,6 +323,23 @@ export function markLiveness(payload, state, { env = process.env, now = Date.now
   } catch {
     return false;
   }
+}
+
+// Another session that runs start-work in this workspace and showed life in the last 15 minutes, as { session, plan },
+// or null. A session that ended, or went quiet longer than that, holds nothing.
+export const RUN_HOLD_MS = 15 * 60_000;
+export function liveRunElsewhere(payload, env = process.env, now = Date.now()) {
+  const here = workspaceHash(workspaceOf(payload));
+  const beats = new Map(readLiveness(env).map((rec) => [rec.session, rec]));
+  let names = [];
+  try { names = readdirSync(stageRoot(env)).filter((n) => n.endsWith('.json') && n !== 'latest.json'); } catch { return null; }
+  for (const name of names) {
+    const rec = readStage(join(stageRoot(env), name));
+    if (!rec || rec.session === payload.session_id || rec.workspace !== here || rec.route !== 'start-work') continue;
+    const beat = beats.get(rec.session);
+    if (beat && beat.state !== 'ended' && now - Date.parse(beat.at) <= RUN_HOLD_MS) return { session: rec.session, plan: rec.plan ?? null };
+  }
+  return null;
 }
 
 // The plugin version this session's hooks and skills were loaded from, for the card's restart chip.

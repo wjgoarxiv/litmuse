@@ -1,6 +1,6 @@
 ---
 name: comment-checker
-description: "Audit code comments: keep intent and reasons, remove stale narration, fix misleading ones."
+description: "Audit code comments: keep reasons, remove stale or misleading ones."
 ---
 
 # Comment Checker

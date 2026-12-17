@@ -1,6 +1,6 @@
 ---
 name: lit-schematic
-description: "P&ID/PFD schematics: LitFamily extension (wjgoarxiv-skills, figures); hands over or gives install line."
+description: "P&ID/PFD schematics: LitFamily extension (figures); hands over or gives install line."
 ---
 
 # lit-schematic is now a LitFamily extension

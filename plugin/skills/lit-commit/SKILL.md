@@ -1,6 +1,6 @@
 ---
 name: lit-commit
-description: "Git work: atomic commits in the repo's style, staging, rebase and fixup, blame, bisect, log search."
+description: "Git work: atomic commits, staging, rebase, fixup, blame, bisect, log search."
 ---
 
 # Lit Commit

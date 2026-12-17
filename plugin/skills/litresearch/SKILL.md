@@ -1,6 +1,6 @@
 ---
 name: litresearch
-description: "Research a question across sources down to primary evidence and return a referenced synthesis."
+description: "Research a question across sources; return a referenced synthesis."
 goal: never
 ---
 
@@ -211,6 +211,7 @@ that starts one lane and "sees how it goes" defeats the mode. Map each domain to
 | web, OSS | the same child, or the parent driving `web_search` and `web_fetch` for shallow lanes |
 | repo deep-dive | a `librarian-researcher` lane that reads the most relevant upstream repositories at a pinned commit and returns commit-pinned permalinks |
 | rendered or dynamic public pages | `web_fetch` first; there is no browser tool, so say when a page needs rendering and record `partial` |
+| one public page the parent must cite | `npx @litfamily/litmuse public-read <https url>` in `bash`: `PUBLIC_READ_PASS` is the page text; a `PUBLIC_READ_STOP` (login wall, challenge, not found, rate limit) is never cited as the source |
 | open-ended breadth (Exhaustive) | extra `librarian-researcher` lanes with disjoint angles, plus the parent's own searches |
 
 `litmuse/librarian-researcher` is read-only plus web. It cannot write files or run a shell. The parent saves what

@@ -1,6 +1,6 @@
 ---
 name: lit-planner
-description: "Researches the codebase and drafts a decision-complete plan as text; the parent saves it under plans/. No file writes, no shell."
+description: "Drafts a decision-complete plan as text; no writes, no shell."
 tools: read_file, search
 ---
 

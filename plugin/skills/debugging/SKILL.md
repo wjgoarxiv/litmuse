@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: "Fix a bug: reproduce, test hypotheses, isolate the cause, lock it with a failing test, verify."
+description: "Fix a bug: reproduce, isolate the cause, failing test, verify."
 ---
 
 # Debugging

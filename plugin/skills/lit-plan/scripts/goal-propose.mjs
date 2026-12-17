@@ -67,7 +67,7 @@ export function proposeLoopGoal({ cwd, check, objective, now = Date.now(), timeo
   const proposed = buildLoopConsent({ cwd, check, objective, now, timeoutMs, run, sessionId });
   const root = resolveProjectStateRoot(cwd);
   if (proposed.consent) writeGoalRecord(root, 'consent', proposed.consent);
-  // A refusal also drops the question the prompt hook recorded before the work, so a `yes` cannot arm a goal for work that is done.
+  // A refusal also drops an earlier loop question, so a `yes` cannot arm a goal for work that is done.
   else if (readGoalRecord(root, 'consent')?.kind === 'loop') dropGoalRecord(root, 'consent');
   return proposed;
 }

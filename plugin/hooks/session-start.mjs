@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync, lstatSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
-import { run, emitContext, PLUGIN_ROOT, pluginVersion, cachedLatest, newerThan, sessionPath, workspaceOf } from './lib/common.mjs';
+import { run, emitContext, PLUGIN_ROOT, pluginVersion, cachedLatest, newerThan, sessionPath, workspaceOf, readSession } from './lib/common.mjs';
+import { activeWork } from './lib/continuation.mjs';
+import { resumeLine, takeCompaction } from './lib/resume.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
 import { MOVED } from './lib/moved.mjs';
 import { takeFirstSessionNotice } from './lib/extensions.mjs';
@@ -9,6 +11,9 @@ import { readFreshSnapshot } from './lib/handoff-snapshot.mjs';
 import { recordLoadedVersion } from './lib/stage.mjs';
 import { sweepGoalState } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
+import { alwaysRules, windowsRule } from './lib/edit-notes.mjs';
+import { newestPlanNotice } from './lib/plan-notice.mjs';
+import { archiveIdleSessions } from './lib/session-archive.mjs';
 
 const STDOUT_BUDGET = 15 * 1024;
 const STYLE_FILES = { eli5: 'style-eli5.md', 'asd-ste100': 'style-asd-ste100.md' };
@@ -22,6 +27,22 @@ function chosenStyle() {
     if (lstatSync(file).isSymbolicLink()) return null;
     const styleFile = STYLE_FILES[JSON.parse(readFileSync(file, 'utf8')).style];
     return styleFile ? readFileSync(join(PLUGIN_ROOT, 'context', styleFile), 'utf8').trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+// `litmuse config mark` stores the value and the variable the extension engines read (`markEnv`, written by the CLI,
+// which owns that shared engine bridge); the engines read no LitMuse file, so the value reaches their runs through the
+// context. Unset or unknown adds nothing: the engines keep their own default.
+function markLine() {
+  try {
+    const dataHome = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
+    const file = join(dataHome, 'litmuse', 'config.json');
+    if (lstatSync(file).isSymbolicLink()) return null;
+    const { mark, markEnv } = JSON.parse(readFileSync(file, 'utf8'));
+    if (!['on', 'meta', 'off'].includes(mark) || !/^[A-Z][A-Z0-9_]{0,63}$/.test(markEnv ?? '')) return null;
+    return `Extension mark setting: ${mark}. Start every LitFamily extension engine command (decks, documents, sheets, figures, covers) with \`${markEnv}=${mark}\` in that command; never edit another product's config for it.`;
   } catch {
     return null;
   }
@@ -60,13 +81,16 @@ function fenced(text, room) {
 }
 
 run((payload) => {
+  try { archiveIdleSessions({ cwd: workspaceOf(payload), sessionId: payload.session_id }); } catch { /* an archive miss leaves the session files where they are */ }
   const version = pluginVersion();
   recordLoadedVersion(payload, version);
   // A crashed or abandoned approval leaves a stale goal question or armed intent behind; drop it, silently.
   try { sweepGoalState(resolveProjectStateRoot(workspaceOf(payload))); } catch { /* nothing to sweep */ }
-  const base = readFileSync(join(PLUGIN_ROOT, 'context', 'session.md'), 'utf8').replaceAll('{{version}}', version);
+  // Detail lives in references/lit-route.md, named by its installed path (thin-shell row 9b).
+  const base = readFileSync(join(PLUGIN_ROOT, 'context', 'session.md'), 'utf8').replaceAll('{{version}}', version)
+    .replaceAll('{{routeRef}}', join(PLUGIN_ROOT, 'references', 'lit-route.md'));
   const routes = SKILL_ROUTES.map((r) => `- ${r.id}: ${r.when}`).join('\n');
-  const moved = `LitFamily extensions, kept on the wjgoarxiv-skills shelf (each id loads a LitMuse stub that hands over to an installed copy or gives its one-skill install line, and builds nothing itself): ${Object.keys(MOVED).join(', ')}.`;
+  const moved = `LitFamily extensions on the wjgoarxiv-skills shelf (stubs; see the references file): ${Object.keys(MOVED).join(', ')}.`;
   const parts = [base.trim(), `LitMuse routes (skill id: use when)\n${routes}`, moved];
   const latest = cachedLatest();
   if (latest && newerThan(latest, version)) {
@@ -76,6 +100,18 @@ run((payload) => {
   if (notice) parts.push(notice);
   const style = chosenStyle();
   if (style) parts.push(style);
+  const mark = markLine();
+  if (mark) parts.push(mark);
+  const plan = () => newestPlanNotice(workspaceOf(payload), readSession(payload)?.run ?? null);
+  for (const extra of [windowsRule, () => alwaysRules(workspaceOf(payload)), plan]) {
+    try { const text = extra(); if (text) parts.push(text); } catch { /* no rules */ }
+  }
+  // After a compaction an active run or goal is told once to read the handoff and continue. This is context, not a
+  // turn: a hook cannot start one, so a compaction while the session is idle waits for the user's next message.
+  if (payload.source === 'compact' && takeCompaction(payload)) {
+    const work = (() => { try { return activeWork(payload, readSession(payload)); } catch { return null; } })();
+    if (work) parts.push(resumeLine(work));
+  }
   const snapshot = takeSnapshot(payload);
   if (snapshot) {
     const used = Buffer.byteLength(JSON.stringify(parts.join('\n\n')));

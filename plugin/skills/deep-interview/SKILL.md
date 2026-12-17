@@ -1,6 +1,6 @@
 ---
 name: deep-interview
-description: "Ask a short round of focused questions about a vague request, then write a spec for planning."
+description: "Vague request: ask focused questions, then write a spec."
 ---
 
 # deep-interview

@@ -1,6 +1,6 @@
 ---
 name: meaning-preservation-auditor
-description: "Audits a revision against its original for drift in meaning, facts, numbers, names, claim direction and certainty level."
+description: "Audits a Korean revision for drift in meaning, facts and numbers."
 tools: read_file, search
 ---
 

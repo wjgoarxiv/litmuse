@@ -81,7 +81,7 @@ Orchestration: single lane
 | Row | Executor | Why | Fallback |
 | --- | --- | --- | --- |
 | 1 | main session | <one line> | - |
-| 2 | litmuse/lit-executor | <one line> | main session |
+| 2 | litmuse/quality-reviewer | <one line; a run refuses working children, so only review and source rows go to an agent> | main session |
 ### Isolation
 <which rows share a checkout; a second writer gets its own worktree and every lane its own scratch folder>
 ### Concurrency

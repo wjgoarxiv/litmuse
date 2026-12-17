@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: "Restructure code and keep behavior: characterization tests first, small steps, contracts intact."
+description: "Restructure code, behavior kept: characterization tests first."
 ---
 
 # Refactor

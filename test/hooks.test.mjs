@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
-import { catalogLine } from '../plugin/hooks/lib/suggest.mjs';
 import { collectRewind } from '../plugin/lib/rewind/collect.mjs';
 import { writeNextStep } from '../plugin/lib/rewind/next-step.mjs';
 
@@ -54,12 +53,12 @@ test('user-prompt-submit: bare lit emits additionalContext naming the skill to l
   assert.equal(state.turnId, 'turn-1');
 });
 
-test('user-prompt-submit: ordinary prompt gets only the catalog line and clears the route', () => {
+test('user-prompt-submit: ordinary prompt gets nothing added and clears the route', () => {
   const ws = workspace();
   runHook('user-prompt-submit', { prompt: 'lit loop', session_id: 's2', turn_id: 't1', cwd: ws }, ws);
   const r = runHook('user-prompt-submit', { prompt: 'thanks, looks good', session_id: 's2', turn_id: 't2', cwd: ws }, ws);
   assert.equal(r.code, 0);
-  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, catalogLine());
+  assert.equal(r.stdout.trim(), '', 'R04: no catalog line');
   const state = readState(ws, 's2');
   assert.equal(state.route, null);
 });
@@ -67,7 +66,7 @@ test('user-prompt-submit: ordinary prompt gets only the catalog line and clears 
 test('user-prompt-submit: an unrouted prompt in a fresh session writes no state', () => {
   const ws = workspace();
   const r = runHook('user-prompt-submit', { prompt: 'hello', session_id: 's3', cwd: ws }, ws);
-  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, catalogLine());
+  assert.equal(r.stdout.trim(), '', 'R04: no catalog line');
   assert.equal(existsSync(join(ws, '.litmuse')), false);
 });
 
@@ -86,7 +85,7 @@ test('session-start: steering context lists every skill and fits the stdout cap'
   const out = JSON.parse(r.stdout);
   assert.equal(out.hookSpecificOutput.hookEventName, 'SessionStart');
   const ctx = out.hookSpecificOutput.additionalContext;
-  assert.match(ctx, /LitMuse 0\.1\.30/);
+  assert.match(ctx, /LitMuse 1\.1\.0/);
   assert.match(ctx, /plugin:litmuse:/);
   assert.match(ctx, /personal/i, 'foreign personal context steering is present');
   for (const id of ['lit-loop', 'lit-plan', 'browser-drive', 'lit-humanizer']) assert.match(ctx, new RegExp(`\\b${id}\\b`));
@@ -513,4 +512,23 @@ test('the per-hook digest scope matches where hooks load skill files', async () 
     const src = readFileSync(join(HOOKS, 'lib', f), 'utf8');
     assert.doesNotMatch(src, /'skills', 'lit-humanizer'|import\(/, `lib/${f} loads no skill file`);
   }
+});
+
+test('the humanizer note never tells the model to rewrite text the user wrote', () => {
+  const ws = workspace();
+  const sid = 'prose-own';
+  runHook('user-prompt-submit', { hook_event_name: 'UserPromptSubmit', prompt: 'lit tidy the notes', session_id: sid, turn_id: 't1', cwd: ws }, ws);
+  const residue = 'It is important to note that this serves as a testament to our robust and seamless platform.';
+  const post = (tool_name, tool_input) => {
+    const r = runHook('post-tool-use', { hook_event_name: 'PostToolUse', session_id: sid, turn_id: 't1', cwd: ws, tool_name, tool_input }, ws);
+    return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
+  };
+  writeFileSync(join(ws, 'note.md'), '# Note\n\n' + residue + '\n\nThe valve is closed.\n');
+  const whole = post('write_file', { path: 'note.md', content: readFileSync(join(ws, 'note.md'), 'utf8') });
+  assert.match(whole, /lit-humanizer detector/);
+  assert.match(whole, /only lines you drafted/);
+  assert.match(whole, /leave the user's own text as it is/);
+  const kept = post('edit_file', { path: 'note.md', old_string: residue + '\n\nThe valve is open.', new_string: residue + '\n\nThe valve is closed.' });
+  assert.doesNotMatch(kept, /lit-humanizer detector/, 'a line the edit only carried over is the user\'s');
+  assert.match(post('edit_file', { path: 'note.md', old_string: 'The valve is open.', new_string: residue }), /lit-humanizer detector/);
 });

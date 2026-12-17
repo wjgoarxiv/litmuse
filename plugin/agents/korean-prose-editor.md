@@ -1,6 +1,6 @@
 ---
 name: korean-prose-editor
-description: "Proposes natural Korean revisions as original-to-revision pairs tied to analyzer targets; the parent applies them."
+description: "Proposes natural Korean revisions as original-to-revision pairs."
 tools: read_file, search
 ---
 

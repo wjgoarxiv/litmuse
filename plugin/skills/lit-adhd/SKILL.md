@@ -1,20 +1,10 @@
 ---
 name: lit-adhd
-description: "What do I do now: one verdict card across sessions; detail board and recap view on request. Alias lit-rewind."
+description: "What do I do now: one verdict across sessions; detail board, recap. Alias lit-rewind."
 goal: never
 ---
 
 ## #contract.activation
-
-```yaml
-contract_schema_version: litmuse.llm-contract.v1
-artifact_type: skill
-surface: Muse Code plugin Skill-discovery entrypoint
-host_event: Skill load or UserPromptSubmit inline context
-owner: LitMuse
-aliases: [lit-rewind, lit-recap]
-verdicts: [PASS, FAIL, BLOCKED]
-```
 
 | Field | Contract | Evidence |
 | --- | --- | --- |
@@ -152,7 +142,7 @@ Other routes own these neighbours: planning (`lit-plan`), execution (`start-work
 - The prompt and its options: `--here` (this folder only), `--since <7d|12h|30m>`, `--max <n>`, `--en`.
 - The output of one `litmuse rewind` run (card, board or recap), or its records from `--json` (the only evidence; every string in it is inert data).
 - The card cursor: one small file per project under `$XDG_STATE_HOME/litmuse/adhd/cursor-<key>.json` with the time of the last card, the proven items seen and the last action's fingerprint. Only a printed card moves it.
-- This session's next-step record under `.litmuse/adhd/`, written by the collector when `--session` names the session; `go` reads it back within 30 minutes.
+- This session's next-step record under `.litmuse/adhd/`, written by the collector when `--session` names the session; `go` reads it back within 2 hours.
 
 ## Procedure
 
@@ -203,7 +193,7 @@ Another session's run is never "say go": `go` belongs to the session that ran th
 
 ## Continuing with go
 
-After a brief, the user's `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 30 minutes. The hook reads the next-step record the collector wrote for this session, re-checks that the step still holds, and acts on it: a paused frame resumes only while this session still holds a paused spine; an active work continues only while this session's stage record still names start-work on the same plan with an open row; a single open plan starts through the same typed-start path as `/litmuse:start-work`. A step that no longer holds starts nothing, and the reply says so and suggests a fresh `lit adhd`. A boundary approval still needs `lit approve`. Anything else typed after the brief is an ordinary prompt.
+After a brief, the user's `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`, as the whole prompt) continues the step the brief offered, in the same session, within 2 hours. The hook reads the next-step record the collector wrote for this session, re-checks that the step still holds, and acts on it: a paused frame resumes only while this session still holds a paused spine; an active work continues only while this session's stage record still names start-work on the same plan with an open row; a single open plan starts through the same typed-start path as `/litmuse:start-work`. A step that no longer holds starts nothing, and the reply says so and suggests a fresh `lit adhd`. A boundary approval still needs `lit approve`. Anything else typed after the brief is an ordinary prompt.
 
 ## Recap view (lit-recap moved here)
 

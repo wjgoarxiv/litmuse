@@ -1,6 +1,6 @@
 ---
 name: browser-drive
-description: "Drive a real browser to navigate, fill, click and extract from live pages, or name the blocker."
+description: "Drive a real browser: navigate, fill, click, extract from live pages."
 ---
 
 # browser-drive: a live page, a verified driver, a named result

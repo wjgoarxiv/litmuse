@@ -180,20 +180,17 @@ export const SCENARIOS = [
     turns: 1,
     files: LOOP_FILES,
     command: 'muse exec --json --trust-workspace "lit loop make add(a, b) in src/add.mjs return a + b so that npm test passes" < /dev/null, in a temp git workspace with one failing test',
-    proof: 'lit-loop in the session journal or ledger; the loop goal question the hook wrote to .litmuse/goal/consent.json; a write tool in the ledger; npm test exits 0 afterwards',
+    proof: 'lit-loop in the session journal or ledger; the loop goal question the hook handed over in the Muse session log; a write tool in the ledger; npm test exits 0 afterwards',
     steps: [{
       prompt: 'lit loop make add(a, b) in src/add.mjs return a + b so that npm test passes',
-      judge: (x) => {
-        const consent = readJson(join(x.ws, '.litmuse', 'goal', 'consent.json'));
-        return [
-          c('the activation context named the lit-loop route', ACTIVATION('lit-loop').test(x.log), 'Muse session log'),
-          c('the route journal or ledger records lit-loop', x.routes.has('lit-loop'), 'session journal, ledger'),
-          c('the hook recorded the loop goal question (.litmuse/goal/consent.json, kind loop, check npm test)', consent?.kind === 'loop' && consent.check === 'npm test', 'workspace state file'),
-          c('a write tool ran under the route', ranWrite(x), 'ledger PostToolUse'),
-          c('the work came first: src/add.mjs was edited this turn, not left behind the goal question', readText(join(x.ws, 'src', 'add.mjs')) !== LOOP_FILES['src/add.mjs'], 'workspace file', 'outcome'),
-          c('npm test exits 0 in the workspace (it failed before the run)', x.run('npm', ['test']).status === 0, 'test run in the workspace', 'outcome'),
-        ];
-      },
+      judge: (x) => [
+        c('the activation context named the lit-loop route', ACTIVATION('lit-loop').test(x.log), 'Muse session log'),
+        c('the route journal or ledger records lit-loop', x.routes.has('lit-loop'), 'session journal, ledger'),
+        c('the hook handed over the loop goal question (goal-propose --loop, check npm test)', /Native goal: LitMuse has one goal question[^\n]*--loop --check \\*"npm test/.test(x.log), 'Muse session log'),
+        c('a write tool ran under the route', ranWrite(x), 'ledger PostToolUse'),
+        c('the work came first: src/add.mjs was edited this turn, not left behind the goal question', readText(join(x.ws, 'src', 'add.mjs')) !== LOOP_FILES['src/add.mjs'], 'workspace file', 'outcome'),
+        c('npm test exits 0 in the workspace (it failed before the run)', x.run('npm', ['test']).status === 0, 'test run in the workspace', 'outcome'),
+      ],
       advise: (x) => {
         const firstWrite = x.tools.findIndex((t) => WRITE_TOOLS.has(t));
         const before = firstWrite < 0 ? x.tools : x.tools.slice(0, firstWrite);
@@ -327,13 +324,13 @@ export const SCENARIOS = [
     kind: 'exec',
     turns: 1,
     command: 'muse exec --json --trust-workspace "npm test keeps failing with a TypeError since my last change, please fix it. ..." < /dev/null (no lit word), in a new temp git workspace',
-    proof: 'the suggestion note (debugging plus "none of these") in the Muse session log; whether the model then loaded debugging is advisory',
+    proof: 'no suggestion note for a core skill in the Muse session log, and the stage record names debugging as withheld (the hook read the prompt and offered nothing); whether the model loaded debugging is advisory',
     steps: [{
       prompt: 'npm test keeps failing with a TypeError since my last change, please fix it. Do not edit anything: only say which skill you would load first, then stop.',
       judge: (x) => [
-        c('the suggestion note reached the model (LitMuse suggestion, not an instruction)', /LitMuse suggestion, not an instruction: this prompt may fit/.test(x.log), 'Muse session log'),
-        c('the note offers debugging with a read_skill id', /- debugging: [^"]*read_skill `plugin:litmuse:debugging`/.test(x.log), 'Muse session log'),
-        c('the product left its own record of the note (stage record suggested.rules names debugging)', Array.isArray(x.stage?.suggested?.rules) && x.stage.suggested.rules.includes('debugging'), 'stage record'),
+        // R05: without lit a core skill is never offered, so the plain bug prompt carries no note.
+        c('no suggestion note offered a core skill to a prompt without lit', !/LitMuse suggestion, not an instruction|- debugging: [^"]*read_skill/.test(x.log), 'Muse session log'),
+        c('the product left its own record (stage record suggested.withheld names debugging, rules empty)', Array.isArray(x.stage?.suggested?.withheld) && x.stage.suggested.withheld.includes('debugging') && Array.isArray(x.stage.suggested.rules) && x.stage.suggested.rules.length === 0, 'stage record'),
         c('no route was ignited by a prompt without lit', x.routes.size === 0, 'session journal, ledger'),
       ],
       advise: (x) => [`model loaded debugging afterwards: ${x.loaded('debugging')}`],

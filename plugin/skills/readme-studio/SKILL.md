@@ -1,6 +1,6 @@
 ---
 name: readme-studio
-description: "READMEs: LitFamily extension (wjgoarxiv-skills, video-covers); hands over or gives install line."
+description: "READMEs: LitFamily extension (video-covers); hands over or gives install line."
 ---
 
 # readme-studio is now a LitFamily extension

@@ -157,7 +157,8 @@ Re-checked on 1.4.23 (2026-11-18), offline, binary strings and `--help` only:
   `~/.codex`, or Muse's credential file; `lib/guard.mjs` and the install tests enforce it. The block text is
   `lib/agent-file-block.md` (≤ 1 200 bytes, names only LitMuse and Muse); it is not a hook or context file, so
   changing it needs no `sync:digests` and no hook re-approval.
-- `lit` re-entry lives in `plugin/hooks/user-prompt-submit.mjs` with `lib/reentry.mjs` and the intent flags from `detectRoute`; `test/reentry.test.mjs` pins it. A continue note stays under 600 bytes and never repeats the skill re-read line; unreadable state falls back to the full activation.
+- `lit` re-entry lives in `plugin/hooks/user-prompt-submit.mjs` with `lib/reentry.mjs` and the intent flags from `detectRoute`; `test/reentry.test.mjs` pins it. A continue note stays under 600 bytes and never repeats the skill re-read line; unreadable state falls back to the full activation. The writing rule (`plugin/context/writing-prose.md`, `lib/lit-session.mjs`) rides once on a session's first `lit` prompt and on the first one after PreCompact; the 600-byte cap measures the note without it.
+- A session where the user never typed `lit` stays quiet: the suggestion tier offers only skills that load now (a moved skill only with its installed copy; when nothing is left, it sends no line), and the humanizer post-edit advisory speaks only once the route journal shows a `lit` activation (`test/quiet-no-lit.test.mjs`).
 - Add a skill on all four surfaces at once: manifest, `plugin/hooks/lib/routes.mjs`, the skill folder, and the
   description budget. `test/bundle.test.mjs` fails on an orphan.
 - `skills.lock.json` is the one pin file. `npm run sync:lock` writes its generated half (each skill's SKILL.md and
@@ -189,4 +190,12 @@ Re-checked on 1.4.23 (2026-11-18), offline, binary strings and `--help` only:
 - Bump versions only with the user's approval, in `package.json`, `plugin/.muse-plugin/plugin.json` and
   `CHANGELOG.md` together.
 - No publish, tag or push without explicit approval. Re-check Meta's brand terms for "Muse" before the first publish.
+- Always-on text keeps its clauses. `test/always-on-preservation.test.mjs` pins every model-facing sentence of the 0.1.29
+  session context, SessionStart, prompt and PostToolUse hooks, run guard text, start-work and lit-plan skills
+  (`test/fixtures/always-on-baseline.json`, hashed and checked against the release commit when git history is there). Each
+  stays verbatim or is mapped to the clauses that now carry it, with the row that changed it; restore a lost clause rather
+  than map it away.
+- The suite leaves no temp folders: `npm test` preloads `test/support/suite-temp.mjs`, which points TMPDIR (TEMP, TMP) at
+  one short `lmu-XXXXXX` folder (short for socket path limits), passes `LITMUSE_SUITE_TMP` to the test-file processes and
+  removes it when the runner exits; `sandbox()` hands it to spawned hooks. `test/suite-temp.test.mjs` pins it.
 - Local state stays untracked: `.litmuse/`, `.litclaude/`, `HANDOFF.md`, `evidence/`, `plans/`.

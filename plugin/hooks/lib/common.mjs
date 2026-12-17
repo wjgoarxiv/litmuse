@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, lstatSync, realpathSync, renameSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, lstatSync, realpathSync, renameSync, chmodSync, linkSync, unlinkSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -47,8 +47,18 @@ export function run(main) {
   }
 }
 
+// A note that must ride on whatever context this hook emits (one JSON line per hook): `leadWith` queues it, the next
+// emitContext puts it first, and `flushLeading` emits it alone when the hook had nothing else to say.
+const leading = [];
+export function leadWith(text) {
+  if (text) leading.push(text);
+}
 export function emitContext(event, text) {
-  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })}\n`);
+  const all = [...leading.splice(0), text].filter(Boolean).join('\n\n');
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: all } })}\n`);
+}
+export function flushLeading(event) {
+  if (leading.length) emitContext(event, '');
 }
 
 export function block(message) {
@@ -135,7 +145,22 @@ function dropTampered(run, file) {
     denied.commands.push(...(d.commands ?? []));
     denied.paths.push(...(d.paths ?? []));
   }
-  return { ...run, parked: [], paths: [], grants: [], snapshot: null, tampered: true, denied };
+  // A record whose seal fails cannot vouch for zero-touch: the run falls back to the ask guard.
+  return { ...run, parked: [], paths: [], grants: [], snapshot: null, autonomy: 'ask', tampered: true, denied };
+}
+
+// A parked step nobody asked for again in PARKED_STEP_TTL_MS belongs to work that moved on: it would only fill a slot
+// and, answered days later, run against a changed tree. It is dropped when the record is read (the count is kept in
+// `expired`); path boundaries keep their grant question.
+const PARKED_STEP_TTL_MS = 12 * 60 * 60 * 1000;
+function expireParked(run) {
+  if (!Array.isArray(run.parked)) return;
+  const cutoff = Date.now() - PARKED_STEP_TTL_MS;
+  const fresh = run.parked.filter((s) => !(Number(s.seen ?? s.at) < cutoff));
+  if (fresh.length === run.parked.length) return;
+  run.expired = (run.expired ?? 0) + run.parked.length - fresh.length;
+  run.parked = fresh;
+  delete run.full;
 }
 
 // Every `lit deny` is also appended to a journal beside the session record, so a record that fails its seal still
@@ -197,22 +222,92 @@ export function readSession(payload) {
     if (!state || typeof state !== 'object') throw new Error('bad state');
     if (state.run && !sealHolds(state.run, state.run_seal)) state.run = dropTampered(state.run, file);
     delete state.run_seal;
+    if (state.run) expireParked(state.run);
     return state;
   } catch {
     return { route: 'lit-plan', corrupt: true };
   }
 }
 
+// Parallel lanes write their parent's one record, each from its own hook process, so every read-modify-write of a
+// record runs under an exclusive lock file beside it (O_EXCL create). A lock whose owner is gone, or older than
+// LOCK_STALE_MS, is taken over; a wait past LOCK_WAIT_MS runs unlocked, because a hook must never hang the session.
+const LOCK_WAIT_MS = 3000;
+const LOCK_STALE_MS = 5000;
+const HELD = new Set();
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function ownerGone(lock, text) {
+  let owner = null;
+  try { owner = JSON.parse(text); } catch { /* still being written, or torn */ }
+  if (!owner || typeof owner !== 'object') {
+    try { return Date.now() - lstatSync(lock).mtimeMs > LOCK_STALE_MS; } catch { return false; }
+  }
+  if (Date.now() - Number(owner.at) > LOCK_STALE_MS) return true;
+  try { process.kill(owner.pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+}
+function takeLock(lock) {
+  const mine = JSON.stringify({ pid: process.pid, at: Date.now(), nonce: randomBytes(8).toString('hex') });
+  for (const until = Date.now() + LOCK_WAIT_MS; Date.now() < until; pause(5)) {
+    try { writeFileSync(lock, mine, { flag: 'wx' }); return mine; } catch (e) { if (e.code !== 'EEXIST') return null; }
+    let seen;
+    try { seen = readFileSync(lock, 'utf8'); } catch { continue; }
+    if (!ownerGone(lock, seen)) continue;
+    // Move the stale lock aside, then check it is the one judged stale; a fresh lock moved by mistake goes back.
+    const aside = `${lock}.stale-${process.pid}-${randomBytes(4).toString('hex')}`;
+    try { renameSync(lock, aside); } catch { continue; }
+    try { if (readFileSync(aside, 'utf8') !== seen) linkSync(aside, lock); } catch { /* another took it; retry */ }
+    try { unlinkSync(aside); } catch { /* gone */ }
+  }
+  return null;
+}
+export function withSessionLock(payload, fn) {
+  const file = sessionFile(payload);
+  if (!file || HELD.has(file) || isLink(dirname(file))) return fn();
+  mkdirSync(dirname(file), { recursive: true });
+  const lock = `${file}.lock`;
+  const mine = takeLock(lock);
+  HELD.add(file);
+  try {
+    return fn();
+  } finally {
+    HELD.delete(file);
+    try { if (mine && readFileSync(lock, 'utf8') === mine) unlinkSync(lock); } catch { /* already gone */ }
+  }
+}
+
+// A writer that read the record before a lane parked keeps that lane's steps: parked steps and path boundaries of the
+// same run numbered past the writer's counter are folded back in (the record on disk is read seal-checked, so an
+// edited one adds nothing).
+const itemNo = (x) => Number(String(x?.id ?? '').slice(1)) || 0;
+function foldNewer(payload, run) {
+  const disk = readSession(payload)?.run;
+  if (!disk || disk.id !== run.id || !(disk.seq > run.seq)) return run;
+  const newer = (list, have) => (list ?? []).filter((x) => itemNo(x) > run.seq && !have.some((h) => h.id === x.id));
+  const skipped = Array.isArray(run.skipped) || Array.isArray(disk.skipped) ? { skipped: [...(run.skipped ?? []), ...newer(disk.skipped ?? [], run.skipped ?? [])] } : {};
+  return { ...run, ...skipped, seq: disk.seq, parked: [...run.parked, ...newer(disk.parked, run.parked)], paths: [...run.paths, ...newer(disk.paths, run.paths)] };
+}
+
 export function writeSession(payload, state) {
   const file = sessionFile(payload);
   if (!file || isLink(file) || isLink(dirname(file))) return;
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}`;
-  const { run_seal: _old, ...rest } = state;
-  const body = rest.run ? { ...rest, run_seal: sealRun(rest.run) } : rest;
-  writeFileSync(tmp, `${JSON.stringify(body, null, 2)}\n`);
-  renameSync(tmp, file);
-  appendFileSync(file.replace(/\.json$/, '.journal'), `${JSON.stringify({ ts: Date.now(), route: state.route ?? null })}\n`);
+  withSessionLock(payload, () => {
+    const tmp = `${file}.tmp-${process.pid}`;
+    const { run_seal: _old, ...rest } = state;
+    if (rest.run && Array.isArray(rest.run.parked) && Array.isArray(rest.run.paths)) rest.run = foldNewer(payload, rest.run);
+    const body = rest.run ? { ...rest, run_seal: sealRun(rest.run) } : rest;
+    writeFileSync(tmp, `${JSON.stringify(body, null, 2)}\n`);
+    renameSync(tmp, file);
+    appendFileSync(file.replace(/\.json$/, '.journal'), `${JSON.stringify({ ts: Date.now(), route: state.route ?? null })}\n`);
+  });
+}
+
+/** Inside the lock: replaces `state` in place with the record on disk when it holds the same run, so a change made by
+ * a parallel lane since `state` was read is the one this read-modify-write builds on. */
+export function refreshSession(payload, state) {
+  const fresh = readSession(payload);
+  if (!fresh?.run || fresh.corrupt || fresh.run.id !== state?.run?.id) return state;
+  for (const key of Object.keys(state)) delete state[key];
+  return Object.assign(state, fresh);
 }
 
 export function activeRoute(payload) {

@@ -1,6 +1,6 @@
 ---
 name: lit-comprehend
-description: "Explain agent-written work to a person: intuition, a code walkthrough, a tiny example, a quiz."
+description: "Explain agent-written work to a person: walkthrough, example, quiz."
 goal: never
 ---
 

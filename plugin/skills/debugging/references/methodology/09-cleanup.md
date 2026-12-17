@@ -16,24 +16,19 @@ Most sessions create some combination of these artifacts. The commands below are
 
 ```bash
 # --- Temporary source edits (instrumentation statements, debug prints) ---
-git checkout <file>                              # reverts only that file
-git diff <file>                                  # verify clean
+# Delete only the lines you added, with edit_file. Never `git checkout <file>`: it also drops edits that were there before you.
+git diff <file>                                  # your debug lines are gone; earlier edits still stand
 
 # --- tmux sessions ---
 tmux kill-session -t <session-name>
 tmux ls                                          # confirm gone
 
 # --- Temp fixtures / scratch scripts ---
-rm -f /tmp/debug-*.*
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 ls /tmp/debug-*.* 2>/dev/null                    # confirm gone (ls returns non-zero when no match)
 
 # --- Background processes (debugger-attached runtimes) ---
-pkill -f 'node --inspect' || true
-pkill -f 'python -m pdb' || true
-pkill -f 'debugpy' || true
-pkill -f 'dlv' || true
-pkill -f 'gdb' || true
-pkill -f 'lldb' || true
+kill <PID in the journal>    # a name match would also end processes this session did not start
 
 # --- Debug-relevant ports confirmed free ---
 lsof -iTCP:9229 -sTCP:LISTEN -nP 2>/dev/null     # Node inspector default
@@ -51,10 +46,10 @@ unset DEBUG
 # rm -rf ~/ghidra-projects/debug-scratch
 
 # --- Core dumps from debugging (if any) ---
-rm -f ./core ./core.* ~/core.*
+rm -f <core file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # --- Playwright trace files ---
-rm -rf playwright-report/ test-results/
+rm -rf <folder in the journal>    # never a wildcard or a shared name: others may have made those
 ```
 
 ### The verify command

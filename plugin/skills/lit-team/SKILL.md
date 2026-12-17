@@ -1,6 +1,6 @@
 ---
 name: lit-team
-description: "Type lit team <goal>: this session orchestrates the team, picks how to split it, merges and verifies."
+description: "Type lit team <goal>: orchestrate child agents, merge and verify."
 ---
 
 # lit-team: this session becomes the orchestrator

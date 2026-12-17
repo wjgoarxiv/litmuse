@@ -1,8 +1,8 @@
 // The `go` half of the lit-adhd brief and of a saved lit-plan: the collector (or the Stop hook,
 // for a plan) writes this session's next-step record under `.litmuse/adhd/`, and a later
 // whole-prompt `go` claims it by rename, reads it and deletes it. The session
-// binding is the file name, so another session's record is never opened. A step older than 30
-// minutes is stale: the brief it came from no longer describes the work.
+// binding is the file name, so another session's record is never opened. A step older than 2
+// hours is stale: the brief it came from no longer describes the work.
 import { randomBytes } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -14,7 +14,7 @@ import { inOwnFolder, resolveProjectStateRoot } from './workflow-stack.mjs';
 const GO_PROMPT = /^\s*(?:(?:lit\s+)?go|ㄱㄱ|고|진행)[\s.!?]*$/iu;
 export const isGoPrompt = (prompt) => typeof prompt === 'string' && prompt.length <= 64 && GO_PROMPT.test(prompt);
 
-export const NEXT_STEP_MAX_AGE_MS = 30 * 60_000;
+export const NEXT_STEP_MAX_AGE_MS = 2 * 60 * 60_000;
 const KINDS = new Set(['resume-frame', 'approve-boundary', 'continue-work', 'start-plan', 'none']);
 
 const nextStepFile = (cwd, sessionId) => {
@@ -39,7 +39,7 @@ const realDirs = (root, dir) => {
 
 /**
  * The lit-plan half of `go`: once a planning turn has saved `plans/<slug>.md`, records it as this
- * session's `start-plan` step, so a whole-prompt `go` within 30 minutes starts start-work on it.
+ * session's `start-plan` step, so a whole-prompt `go` within 2 hours starts start-work on it.
  * Plan names outside `plans/<slug>.md` and linked state folders write nothing. Never throws.
  */
 export const putNextStep = (payload, plan, now = Date.now()) => {
@@ -68,7 +68,7 @@ export const putNextStep = (payload, plan, now = Date.now()) => {
 
 /**
  * Reads and deletes this session's next-step record. Returns `{kind, target}` when the record is
- * whole and at most 30 minutes old, otherwise null; a stale or unreadable record is deleted all
+ * whole and at most 2 hours old, otherwise null; a stale or unreadable record is deleted all
  * the same. Never throws.
  */
 export const takeNextStep = (payload, now = Date.now()) => {

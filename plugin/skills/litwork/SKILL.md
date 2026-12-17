@@ -1,6 +1,6 @@
 ---
 name: litwork
-description: "Ship one change with proof: size it, test first, make it pass, check the real surface, clean up."
+description: "Ship one change with proof: test first, pass, check the real surface."
 ---
 
 # litwork
@@ -161,7 +161,8 @@ steps, justifies no planner; plan directly in `notes.md`. Planning is never dele
 returns.
 
 **1. Bind the goal with checkable success criteria.** Call `get_goal` first. With a matching active goal, keep it
-(a `[lit:<id>]` goal from plan approval included). With none, create one from the criteria below with `create_goal`.
+(a `[lit:<id>]` goal from plan approval included). With none, create none yourself: the prompt hook hands you the one
+goal question when a goal fits, and only the user's exact `yes` to it sets one. The criteria below hold either way.
 A different active goal stays intact, and `update_goal` is reserved for verified completion or a genuine blocker. When
 a goal call is refused (policy, headless run), say so once and keep the `litgoal` record `.litmuse/goals/<slug>.json`
 authoritative. Do not invent a goal budget or limit.

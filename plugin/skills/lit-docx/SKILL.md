@@ -1,6 +1,6 @@
 ---
 name: lit-docx
-description: "Word documents (.docx): LitFamily extension (wjgoarxiv-skills, documents); hands over or gives install line."
+description: "Word documents (.docx): LitFamily extension (documents); hands over or gives install line."
 ---
 
 # lit-docx is now a LitFamily extension

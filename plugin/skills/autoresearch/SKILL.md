@@ -1,6 +1,6 @@
 ---
 name: autoresearch
-description: "Budgeted experiment loop: one change per iteration, scored by a declared metric, kept or reverted."
+description: "Budgeted experiment loop scored by a metric: keep or revert each change."
 ---
 
 # autoresearch: measured iterations under a budget

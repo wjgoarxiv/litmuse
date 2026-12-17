@@ -118,7 +118,7 @@ test('go with a start-plan record starts exactly that plan and consumes the reco
     assert.match(ctx, /approval/u, 'the typed go is the approval');
     assert.equal(existsSync(record), false, 'record deleted after use');
     const again = prompt(where, 'go');
-    assert.match(again, /Nothing on record/u, 'a second go is ordinary text');
+    assert.match(again, /LitMuse go: no plan is waiting/u, 'a second go starts nothing');
   } finally {
     rmSync(where.ws, { recursive: true, force: true });
     rmSync(where.stateHome, { recursive: true, force: true });
@@ -135,12 +135,12 @@ test('every go spelling continues; a stale record and a longer prompt do not', (
       assert.match(prompt(where, text), /lit approve/u, text);
       assert.equal(existsSync(record), false, text);
     }
-    writeFileSync(record, JSON.stringify({ kind: 'start-plan', target: { plan: 'plans/a.md' }, at: new Date(Date.now() - 31 * 60_000).toISOString() }));
-    assert.match(prompt(where, 'go'), /Nothing on record/u, '31 minutes old');
+    writeFileSync(record, JSON.stringify({ kind: 'start-plan', target: { plan: 'plans/a.md' }, at: new Date(Date.now() - 121 * 60_000).toISOString() }));
+    assert.match(prompt(where, 'go'), /LitMuse go: no plan is waiting/u, '121 minutes old');
     writeFileSync(record, JSON.stringify({ kind: 'approve-boundary', target: { workId: 'w', plan: 'plans/a.md' }, at: new Date().toISOString() }));
     const plain = raw(where, 'go ahead and delete the tests');
     assert.equal(plain.status, 0);
-    assert.doesNotMatch(plain.stdout, /lit approve|Nothing on record|LIT /, 'longer prompt is ordinary text: no go route, only the skill catalog line');
+    assert.doesNotMatch(plain.stdout, /lit approve|LitMuse go:|LIT /,'longer prompt is ordinary text: no go route, only the skill catalog line');
     assert.equal(existsSync(record), true, 'an ordinary prompt leaves the record alone');
   } finally {
     rmSync(where.ws, { recursive: true, force: true });

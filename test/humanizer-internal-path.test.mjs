@@ -103,10 +103,13 @@ test('post-tool-use reports on prose written by absolute path inside a project t
   const { base, proj } = trees();
   const dataHome = mkdtempSync(join(tmpdir(), 'litmuse-intpath-state-'));
   try {
-    const run = (path) => spawnSync(process.execPath, [join(ROOT, 'plugin', 'hooks', 'post-tool-use.mjs')], {
-      input: JSON.stringify({ tool_name: 'write_file', tool_input: { path, content: TEXT }, session_id: 'ip1', cwd: proj }),
+    const hook = (name, payload) => spawnSync(process.execPath, [join(ROOT, 'plugin', 'hooks', `${name}.mjs`)], {
+      input: JSON.stringify({ ...payload, session_id: 'ip1', cwd: proj }),
       cwd: proj, encoding: 'utf8', env: { ...process.env, XDG_STATE_HOME: dataHome },
     });
+    const run = (path) => hook('post-tool-use', { tool_name: 'write_file', tool_input: { path, content: TEXT } });
+    // The advisory speaks only in a session where `lit` fired (QUIET-NO-LIT S3).
+    hook('user-prompt-submit', { prompt: 'lit loop tidy the docs', turn_id: 't1' });
     const file = put(join(proj, 'docs', 'a.md'));
     assert.match(run(file).stdout, /en-ai-self-disclaimer/, 'absolute path, relative path and the report agree');
     assert.match(run('docs/a.md').stdout, /en-ai-self-disclaimer/);

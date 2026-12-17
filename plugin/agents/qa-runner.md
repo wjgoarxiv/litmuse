@@ -1,6 +1,6 @@
 ---
 name: qa-runner
-description: "Runs real QA scenarios through the shell, saves output only to parent-named evidence paths, and reports results with cleanup receipts."
+description: "Runs real QA scenarios; reports results and cleanup receipts."
 disallowedTools: write_file, edit_file, apply_patch, delete_file
 ---
 

@@ -142,6 +142,7 @@ test('post-tool-use keeps the ledger lines exactly', () => {
 
 test('post-tool-use runs the humanizer detector on written prose when it is importable', () => {
   const ws = workspace();
+  route(ws, 'p6');
   writeFileSync(join(ws, 'README.md'), '# Tool\n\nAs an AI language model, I cannot browse.\n');
   const r = post(ws, 'p6', 'write_file', { path: 'README.md', content: '# Tool\n\nAs an AI language model, I cannot browse.\n' });
   const text = context(r).additionalContext;

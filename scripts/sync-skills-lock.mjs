@@ -3,7 +3,8 @@
 // `policy` and `budgets` are hand-owned: a sync keeps them as written. A skill without a budget and a budget whose
 // skill is gone are violations until named: `--accept-new <id>` seeds the first budget, `--drop <id>` removes an
 // orphan one (both repeatable). While any violation stands, nothing is written and the exit is 1.
-// Only git-tracked files are measured (the pack list's plugin/skills entries when git is unavailable).
+// Only files git tracks or would track are measured (ignored files never count; a new file counts before `git add`, so
+// the lock does not depend on staging order); the pack list's plugin/skills entries when git is unavailable.
 // Raise a budget by hand when a skill grows on purpose; never lower one to pass. A skill whose body moved to
 // wjgoarxiv-skills is listed in `policy.movedStubs`: its same-name stub is exempt from the family floor only, and its
 // own budget (hand-owned like every other) holds it to stub size.
@@ -30,13 +31,14 @@ function walk(dir, acc = []) {
 }
 
 /**
- * Files under skillsDir that ship, relative to it: `git ls-files`, so untracked and ignored files (.DS_Store) never
- * count. Without git, the pack list's plugin/skills entries of the package that holds skillsDir; outside any
+ * Files under skillsDir that ship, relative to it: `git ls-files --cached --others --exclude-standard`, so ignored
+ * files (.DS_Store) never count and a new file counts before it is staged. Without git, the pack list's plugin/skills entries of the package that holds skillsDir; outside any
  * repo or package (test fixtures), every file on disk.
  */
 export function listSkillFiles(skillsDir) {
-  const git = spawnSync('git', ['ls-files', '-z', '--', '.'], { cwd: skillsDir, encoding: 'utf8' });
-  if (git.status === 0) return git.stdout.split('\0').filter(Boolean).filter((f) => existsSync(join(skillsDir, f)));
+  const git = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'], { cwd: skillsDir, encoding: 'utf8' });
+  // npm never packs .DS_Store or its `._` twins, so they never count even where no .gitignore names them.
+  if (git.status === 0) return git.stdout.split('\0').filter(Boolean).filter((f) => !/(?:^|\/)(?:\.DS_Store|\._[^/]*)$/u.test(f) && existsSync(join(skillsDir, f)));
   const pkgRoot = join(skillsDir, '..', '..');
   if (existsSync(join(pkgRoot, 'package.json')) && relative(pkgRoot, skillsDir).split('\\').join('/') === 'plugin/skills') {
     return packFiles(pkgRoot).filter((f) => f.startsWith('plugin/skills/')).map((f) => f.slice('plugin/skills/'.length));

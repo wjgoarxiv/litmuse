@@ -1,6 +1,6 @@
 ---
 name: visual-qa
-description: "Browser checks of a built UI: LitFamily extension (wjgoarxiv-skills, design); hands over or gives install line."
+description: "Browser checks of a built UI: LitFamily extension (design); hands over or gives install line."
 ---
 
 # visual-qa is now a LitFamily extension

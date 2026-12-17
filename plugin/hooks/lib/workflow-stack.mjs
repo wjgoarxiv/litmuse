@@ -49,7 +49,7 @@ const DISCIPLINE_ENTRY = Object.freeze({
   'review-work': { family: 'main', stage: 'review' },
   litresearch: { family: 'research', stage: 'decompose' },
 });
-const WORKFLOW_FAMILIES = Object.freeze({
+export const WORKFLOW_FAMILIES = Object.freeze({
   main: Object.freeze(['interview', 'plan', 'work', 'review', 'done']),
   research: Object.freeze(['decompose', 'wave', 'expand', 'verify', 'synthesis']),
   loop: Object.freeze(['PIN', 'RED', 'GREEN', 'VERIFY', 'REVIEW', 'RECORD']),

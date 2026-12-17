@@ -79,7 +79,7 @@ test('a stale or tampered question is not answered by yes', () => {
   const { consent } = proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'a4' });
   writeGoalRecord(ws, 'consent', { ...consent, hash: conditionHash('something else') });
   assert.doesNotMatch(prompt(ws, 'yes', 'a4'), /LIT IGNITED · start-work/);
-  writeGoalRecord(ws, 'consent', { ...consent, askedAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+  writeGoalRecord(ws, 'consent', { ...consent, askedAt: new Date(Date.now() - 121 * 60_000).toISOString() });
   assert.doesNotMatch(prompt(ws, 'yes', 'a4'), /LIT IGNITED · start-work/);
   assert.equal(readGoalRecord(ws, 'intent'), null);
 });
@@ -188,7 +188,7 @@ test('yes goal elsewhere does what yes does: on a goal-native question, in anoth
   assert.equal(readGoalRecord(foreign, 'intent'), null);
   const stale = project(OFFER);
   const asked = proposeGoal({ cwd: stale, planArg: 'plans/flag.md', sessionId: 'o5' }).consent;
-  writeGoalRecord(stale, 'consent', { ...asked, askedAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+  writeGoalRecord(stale, 'consent', { ...asked, askedAt: new Date(Date.now() - 121 * 60_000).toISOString() });
   assert.doesNotMatch(prompt(stale, 'yes goal', 'o5'), /LIT IGNITED · start-work/);
   assert.equal(readGoalRecord(stale, 'intent'), null);
 });

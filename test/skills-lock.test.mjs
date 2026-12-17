@@ -150,7 +150,7 @@ test('sync:lock cannot lower a floor by removing a skill, resyncing and re-addin
   }
 });
 
-test('the lock measures only git-tracked skill files: a stray .DS_Store does not change it', () => {
+test('the lock measures only files git would track: a stray .DS_Store does not change it', () => {
   // Built in a throwaway git repo: writing the stray file into the real plugin tree raced the parallel test files that
   // copy that tree for an install, which then failed with ENOENT when the file vanished mid-copy.
   const dir = mkdtempSync(join(tmpdir(), 'litmuse-lock-stray-'));
@@ -193,4 +193,19 @@ test('sync:lock refuses to write while a skill breaks its budget, and the npm sc
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a new skill file counts before it is added to git, so sync:lock does not depend on staging order', async () => {
+  const { listSkillFiles } = await import('../scripts/sync-skills-lock.mjs');
+  const repo = mkdtempSync(join(tmpdir(), 'litmuse-lock-git-'));
+  const skills = join(repo, 'plugin', 'skills', 'demo');
+  mkdirSync(skills, { recursive: true });
+  spawnSync('git', ['init', '-q'], { cwd: repo });
+  writeFileSync(join(repo, '.gitignore'), '.DS_Store\n');
+  writeFileSync(join(skills, 'SKILL.md'), 'x\n');
+  spawnSync('git', ['add', '.'], { cwd: repo });
+  writeFileSync(join(skills, 'new.mjs'), 'y\n');
+  writeFileSync(join(skills, '.DS_Store'), 'z');
+  assert.deepEqual(listSkillFiles(join(repo, 'plugin', 'skills')).sort(), ['demo/SKILL.md', 'demo/new.mjs']);
+  rmSync(repo, { recursive: true, force: true });
 });

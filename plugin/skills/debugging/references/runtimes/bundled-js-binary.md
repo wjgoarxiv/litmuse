@@ -393,12 +393,12 @@ If reverse-engineering proprietary software, the extracted source is the vendor'
 
 ```bash
 # Remove extracted bundles — they may contain proprietary source
-rm -f /tmp/extracted-bundle.js /tmp/extracted-*.js
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 rm -rf /tmp/asar-extracted/
-rm -rf /tmp/_MEI*
+rm -rf <folder in the journal>    # never a wildcard or a shared name: others may have made those
 
 # Remove strings dumps
-rm -f /tmp/*-strings.txt /tmp/*-strings-v*.txt
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # Remove Python helper scripts created for parsing
 rm -f /tmp/extract_bundled_js.py /tmp/parse_template.py

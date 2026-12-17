@@ -1,6 +1,6 @@
 ---
 name: ultra-brainstorm
-description: "Wide ideation: hundreds of light idea agents, reducers and a judge, then you pick. Asks the count first."
+description: "Wide ideation: hundreds of idea agents and a judge; asks the count first."
 goal: never
 ---
 

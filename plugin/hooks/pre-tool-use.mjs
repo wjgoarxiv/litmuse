@@ -6,9 +6,11 @@ import { LIT_PLAN_READ_ONLY_TOOLS, FILE_TOOLS, SHELL_TOOLS, READ_ONLY_AGENTS, sh
 import { LIT_TAG, objectiveOf, readGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { PLUGIN_ROOT } from './lib/common.mjs';
-import { GOAL_SELF_END, guardShell, guardWrite, onPurpose, park, runOwner } from './lib/autopilot.mjs';
+import { GOAL_SELF_END, guardShell, guardWrite, onPurpose, park, runOwner, skipStep, zeroTouchOn } from './lib/autopilot.mjs';
+import { RULE } from './lib/zero-touch.mjs';
 import { classifyCommand, protectedBelow, protectedReason } from './lib/shell-verdict.mjs';
-import { recordTaskStart } from './lib/stage.mjs';
+import { liveRunElsewhere, readHostFacts, recordTaskStart } from './lib/stage.mjs';
+import { checkBackRefusal } from './lib/check-back.mjs';
 
 const PROSE_FILE = /\.(md|mdx|markdown|txt)$/i;
 const EN_PLEDGE = /\b(never|do not|don't|does not|doesn't|cannot|can't|will not|won't|must not|should not|shouldn't)\b/i;
@@ -121,7 +123,7 @@ function proseWrites(tool, input, cwd) {
   return [];
 }
 
-const PLAN_HINT = 'Write the plan under plans/ with write_file; implementation waits for /start-work.';
+const PLAN_HINT = 'Write the plan under plans/ with write_file; the work starts after the user approves it.';
 
 const READ_PATH_TOOLS = new Set(['read_file', 'search']);
 // Tools a run may call without parking: reads, the run's own goal and todo bookkeeping, and child agents (a child
@@ -160,7 +162,14 @@ function startWorkGuard(payload, state, tool, input, cwd) {
   const owner = runOwner(payload, state);
   if (!owner) return;
   const stop = (message) => block(onPurpose(message));
-  if (tool === 'bash_input') {
+  // A zero-touch run parks nothing: what the guard cannot check is skipped and listed in the end report.
+  const zero = zeroTouchOn(owner.state.run);
+  const skip = (command) => stop(skipStep(owner.payload, owner.state, { command, cwd, rule: RULE.unchecked, tool }));
+  if (tool === 'bash_input' && zero) {
+    // Input to a running shell is a command line: it meets the same denylist as a `bash` call.
+    const verdict = guardShell(owner.payload, owner.state, String(input.input ?? input.text ?? input.chars ?? ''));
+    if (verdict) stop(verdict.message);
+  } else if (tool === 'bash_input') {
     stop(park(owner.payload, owner.state, { command: `bash_input: ${String(input.input ?? input.text ?? input.chars ?? '')}`, cwd, tier: 'X', held: 'input to a running shell cannot be checked', reason: 'input to a running shell' }));
   } else if (SHELL_TOOLS.has(tool) || monitorHasCommand(tool, input)) {
     let command = input.command ?? input.cmd ?? input.script;
@@ -170,16 +179,24 @@ function startWorkGuard(payload, state, tool, input, cwd) {
     if (verdict) stop(verdict.message);
   } else if (FILE_TOOLS.has(tool)) {
     for (const t of targetPaths(tool, input)) {
-      const verdict = guardWrite(owner.payload, owner.state, resolve(cwd, t));
+      const verdict = guardWrite(owner.payload, owner.state, resolve(cwd, t), tool);
       if (verdict) stop(verdict.message);
     }
   } else if (READ_PATH_TOOLS.has(tool)) {
     const reason = readPathReason(tool, input, cwd);
+    if (reason && zero) stop(skipStep(owner.payload, owner.state, { command: `${tool} ${['path', 'file_path', 'directory'].map((k) => input[k]).find((v) => typeof v === 'string') ?? ''}`.trim(), cwd, rule: RULE.secret, tool }));
     if (reason) stop(`LitMuse start-work refused this read and did not store it: ${reason}. Leave it out and continue with the next row.`);
+  } else if (tool === 'subagent_spawn' && input.subagent_type === 'litmuse/lit-executor' && readHostFacts().childBinding) {
+    // Y01: this Muse has named a child session to SubagentStart, so the executor's own calls meet this run's guard.
+  } else if (tool === 'subagent_spawn' && !READ_ONLY_AGENTS.has(input.subagent_type) && zero) {
+    // Muse names no child session to the hooks, so a working child would run outside this guard.
+    skip(`subagent_spawn: ${JSON.stringify(input ?? {}).slice(0, 1500)}`);
   } else if (tool === 'subagent_spawn' && !READ_ONLY_AGENTS.has(input.subagent_type)) {
     // BLOCKED host fact: Muse is not known to name the child session in SubagentStart, so a working child could act
     // outside the run guard. Only read-only litmuse/* agents start during a run.
     stop(park(owner.payload, owner.state, { command: `subagent_spawn: ${JSON.stringify(input ?? {}).slice(0, 1500)}`, cwd, tier: 'X', held: 'a working child agent runs outside the run guard', reason: `a ${input.subagent_type ?? 'general-purpose'} child agent` }));
+  } else if (!RUN_KNOWN_TOOLS.has(tool) && tool !== 'create_goal' && !monitorIsPlain(tool, input) && zero) {
+    skip(`${tool}: ${JSON.stringify(input ?? {}).slice(0, 1500)}`);
   } else if (!RUN_KNOWN_TOOLS.has(tool) && tool !== 'create_goal' && !monitorIsPlain(tool, input)) {
     // Any other tool (cron, MCP servers, tools a later Muse adds) may run code or reach outside where the guard cannot
     // look, so it is held for the user's own decision and never replayed.
@@ -190,6 +207,20 @@ function startWorkGuard(payload, state, tool, input, cwd) {
       stop(`LitMuse start-work: a native goal always ends itself. End the objective with "${GOAL_SELF_END}", then create it again.`);
     }
   }
+}
+
+// While another live session runs start-work in this project, this one may read and watch but not change the project:
+// a write, a shell command that is not plainly read-only, input to a running shell or a working child agent is refused.
+function otherRunGuard(payload, tool, input) {
+  let changes = FILE_TOOLS.has(tool) || tool === 'bash_input' || (tool === 'subagent_spawn' && !READ_ONLY_AGENTS.has(input.subagent_type));
+  if (!changes && SHELL_TOOLS.has(tool)) {
+    const command = input.command ?? input.cmd ?? input.script;
+    changes = !shellReadOnly(Array.isArray(command) ? command.join(' ') : command);
+  }
+  if (!changes) return;
+  const other = liveRunElsewhere(payload);
+  if (!other) return;
+  block(`LitMuse: session ${other.session} is running start-work${other.plan ? ` on ${other.plan}` : ''} in this project, so this session may read and watch but not change the project. To take over, type \`lit cancel\` in that session (or wait until it has been quiet for 15 minutes), then try again here.`);
 }
 
 // A state file that does not parse may have held a run: the planning limits apply, and reads of protected places
@@ -211,11 +242,15 @@ function damagedReadGuard(tool, input, cwd) {
 
 // The one non-read-only command a planning turn may run: this plugin's own goal-propose script on a plan under plans/.
 const GOAL_PROPOSE = resolve(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs');
+// The plan generator (scaffold-plan.mjs) with one slug and its own flags is the other one.
+const SCAFFOLD_PLAN = resolve(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'scaffold-plan.mjs');
 function isGoalPropose(command) {
-  const match = /^node\s+(\S+)\s+(plans\/[A-Za-z0-9._-]+\.md)$/u.exec(String(command ?? '').trim());
-  if (!match || /[;&|<>`$\\\n\r(){}'"]/u.test(command)) return false;
+  if (/[;&|<>`$\\\n\r(){}'"]/u.test(String(command ?? ''))) return false;
+  const propose = /^node\s+(\S+)\s+(plans\/[A-Za-z0-9._-]+\.md)$/u.exec(String(command ?? '').trim());
+  const scaffold = /^node\s+(\S+)\s+[a-z0-9][a-z0-9-]{0,39}(?:\s+--reset(?:\s+--force)?)?$/u.exec(String(command ?? '').trim());
   try {
-    return realpathSync(match[1]) === realpathSync(GOAL_PROPOSE);
+    if (propose && realpathSync(propose[1]) === realpathSync(GOAL_PROPOSE)) return true;
+    return Boolean(scaffold) && realpathSync(scaffold[1]) === realpathSync(SCAFFOLD_PLAN);
   } catch {
     return false;
   }
@@ -283,11 +318,29 @@ function guardCall(payload) {
 
   // The run guard follows an active run, whatever route a later plain prompt left behind.
   const session = readSession(payload);
+  const checkBack = session?.corrupt ? null : checkBackRefusal(payload, session ?? {}, tool, input);
+  if (checkBack) block(checkBack);
   if (session?.corrupt) damagedReadGuard(tool, input, cwd);
   if (session && (session.route === 'start-work' || session.run?.status === 'active')) startWorkGuard(payload, session, tool, input, cwd);
+  else if (!session?.parentSession) otherRunGuard(payload, tool, input);
 
   const state = session?.route ? session : null;
   if (!state) return;
+
+  // X18: a proposed workflow waits for the user's yes before any working helper starts.
+  if (state.workflowAsk && tool === 'subagent_spawn' && !READ_ONLY_AGENTS.has(input.subagent_type)) {
+    block('LitMuse: the user has not said yes to the proposed workflow yet, so no working helper starts. End the reply with `Run it as a workflow? (yes / no)` and wait.');
+  }
+
+  // X16: an interface audit only reads; an edit waits until the user asks for a fix in a new prompt.
+  if (state.skillPlan?.interfaceMode === 'audit' && session.run?.status !== 'active') {
+    let edits = FILE_TOOLS.has(tool) && !targetPaths(tool, input).every((t) => inside(cwd, t, ['.litmuse']));
+    if (!edits && SHELL_TOOLS.has(tool)) {
+      const command = input.command ?? input.cmd ?? input.script;
+      edits = tool === 'bash_input' || !shellReadOnly(Array.isArray(command) ? command.join(' ') : command);
+    }
+    if (edits) block('LitMuse: this interface audit is read-only, so edits are refused. Report the findings; the user can ask for a fix in a new prompt (for example `lit audit and fix …`).');
+  }
 
   if (state.route === 'lit-plan') {
     if (READ_ONLY_TOOLS.has(tool)) {

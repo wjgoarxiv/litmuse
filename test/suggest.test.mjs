@@ -6,7 +6,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, write
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATALOG_SKILLS, SUGGEST_RULES, catalogLine, firedRules, requestText } from '../plugin/hooks/lib/suggest.mjs';
+import { SUGGEST_RULES, firedRules, requestText } from '../plugin/hooks/lib/suggest.mjs';
 import { NEAR_MISS_MAX, RECALL_MIN, readHeldout, sha256 } from '../scripts/routing-eval.mjs';
 
 // Feature B: a prompt without `lit` gets a suggestion (fitting skills plus "none") or one compact catalog line, and
@@ -61,28 +61,34 @@ test('S-B-07 the eval refuses a tampered held-out file', () => {
 });
 
 test('S-B-01 "plot this csv" gets a suggestion that names the skill, offers none, and loads nothing itself', () => {
-  const ctx = submit('plot this csv');
+  const ctx = submit('plot this csv', userCopies('lit-scientific-visualization'));
   assert.match(ctx, /LitMuse suggestion, not an instruction: this prompt may fit\n- lit-scientific-visualization: /);
   assert.match(ctx, /\n- none of these\n/);
   assert.match(ctx, /Decide yes or no for each from the request itself/);
 });
 
 test('S-B-02 a Korean request fires the same rule', () => {
-  assert.match(submit('이 csv 파일 플롯 그려줘'), /- lit-scientific-visualization: /);
+  assert.match(submit('이 csv 파일 플롯 그려줘', userCopies('lit-scientific-visualization')), /- lit-scientific-visualization: /);
 });
 
-test('S-B-03 a prompt with no fitting rule gets only the compact catalog line', () => {
-  const ctx = submit('thanks');
-  assert.equal(ctx, catalogLine());
-  assert.ok(Buffer.byteLength(ctx) <= 300);
-  for (const id of CATALOG_SKILLS) assert.ok(existsSkill(id), `${id} is a LitMuse skill`);
+test('R04 a prompt with no fitting rule gets nothing added, not even a catalog line', () => {
+  assert.equal(submit('thanks'), '');
+  assert.equal(submit('hello there, how are you', userCopies('lit-docx')), '');
+});
+
+test('R05 without lit a core skill is never suggested; only an installed extra is', () => {
+  for (const prompt of ['the build fails after the merge, debug why', 'review this pull request for bugs', 'squash these commits']) {
+    assert.ok(firedRules(prompt).length, `${prompt} still fires its scored rule`);
+    assert.equal(submit(prompt, userCopies()), '', prompt);
+  }
+  assert.match(submit('plot this csv', userCopies('lit-scientific-visualization')), /- lit-scientific-visualization: /);
 });
 
 test('P2B-6 a fired suggestion leaves one record in the session\'s stage file; a catalog line, a lit prompt and a slash prompt leave none', () => {
   const stageOf = (id) => {
     try { return JSON.parse(readFileSync(join(STATE_HOME, 'litmuse', 'stage', `${id}.json`), 'utf8')); } catch { return null; }
   };
-  const ctx = submit('plot this csv');
+  const ctx = submit('plot this csv', userCopies('lit-scientific-visualization'));
   assert.match(ctx, /LitMuse suggestion/);
   const rec = stageOf(`s${n}`);
   assert.deepEqual(rec?.suggested?.rules, ['lit-scientific-visualization']);
@@ -127,7 +133,7 @@ test('R5 a tag in the user\'s own words is kept: case matters, and only agent an
   assert.deepEqual(firedRules('<teammate-message>review this pull request</teammate-message>'), []);
   assert.equal(submit('<teammate-message from="lane">review this pull request for bugs</teammate-message>'), '', 'no suggestion and no catalog line');
   assert.equal(submit('<cross-session-message from="other">what next?</cross-session-message>'), '');
-  assert.match(submit('<teammate-message>x</teammate-message> review this pull request for bugs'), /review-work/, 'the user\'s own words still count');
+  assert.match(submit('<teammate-message>x</teammate-message> plot this csv', userCopies('lit-scientific-visualization')), /lit-scientific-visualization/, 'the user\'s own words still count');
 });
 
 // --- N-MU1 a moved skill's installed user copy is the id the model loads -------------------------------------
@@ -141,22 +147,22 @@ function userCopies(...ids) {
   return { XDG_CONFIG_HOME: config };
 }
 
-test('N-MU1 the suggestion names the installed copy of a moved skill, else the stub id', () => {
+test('N-MU1 the suggestion names the installed copy of a moved skill, and offers no stub', () => {
   const prompt = 'plot this csv as a scatter chart with error bars';
   assert.deepEqual(firedRules(prompt), ['lit-scientific-visualization']);
   const withCopy = submit(prompt, userCopies('lit-scientific-visualization'));
   assert.match(withCopy, /read_skill `lit-scientific-visualization`/);
   assert.doesNotMatch(withCopy, /plugin:litmuse:lit-scientific-visualization/);
-  const stub = submit(prompt, userCopies());
-  assert.match(stub, /read_skill `plugin:litmuse:lit-scientific-visualization`/);
+  assert.equal(submit(prompt, userCopies()), '', 'QUIET-NO-LIT S1: no copy, nothing left to offer, no line at all');
 });
 
-test('N-MU1 the catalog line names an installed copy and keeps the stub id for the rest', () => {
-  const withCopy = submit('hello there, how are you', userCopies('lit-docx'));
-  assert.match(withCopy, /lit-docx \(read_skill `lit-docx`\)/);
-  assert.doesNotMatch(withCopy, /plugin:litmuse:lit-docx/);
-  assert.match(withCopy, /lit-pptx[,.]/, 'a moved skill with no copy keeps the plain entry');
-  assert.equal(submit('hello there, how are you', userCopies()), catalogLine({ XDG_CONFIG_HOME: userCopies().XDG_CONFIG_HOME }));
+test('QUIET-NO-LIT S1 without lit only loadable skills are offered; with lit a moved skill is still named', () => {
+  const none = userCopies();
+  for (const prompt of ['plot this csv', 'draw an architecture diagram of the services', 'make a slide deck from these notes']) {
+    assert.equal(submit(prompt, none), '', prompt);
+  }
+  assert.equal(submit('plot this csv, the build fails after the merge and I need to debug why', none), '', 'R05: the core debugging rule is not offered');
+  assert.match(submit('lit plot this csv', none), /lit-scientific-visualization/, 'the lit path still names the moved skill');
 });
 
 test('S-B-06 knowledge questions and near misses do not fire', () => {
@@ -166,14 +172,11 @@ test('S-B-06 knowledge questions and near misses do not fire', () => {
 });
 
 test('S-B-08 every suggestion line stays inside its byte budget', () => {
-  const ctx = submit('plot this csv and draw an architecture diagram');
+  const ctx = submit('plot this csv and draw an architecture diagram', userCopies('lit-scientific-visualization', 'lit-diagram-drawer'));
   assert.ok(Buffer.byteLength(ctx) <= 900, `${Buffer.byteLength(ctx)} B`);
   for (const line of ctx.split('\n').filter((l) => l.startsWith('- '))) assert.ok(Buffer.byteLength(line) <= 160, line);
 });
 
-function existsSkill(id) {
-  try { readFileSync(join(ROOT, 'plugin', 'skills', id, 'SKILL.md')); return true; } catch { return false; }
-}
 
 test('R4-L an absolute path is not a slash command; a real slash command still is', async () => {
   const { hasSlash } = await import('../plugin/hooks/lib/suggest.mjs');

@@ -272,18 +272,29 @@ test('lit-plan gate is unchanged: held once, even with open plan rows and a goal
   assert.ok(sessionPath(ws, 'l1', ENV));
 });
 
-test('lit-plan: a saved plan arms `go` for this session for 30 minutes', () => {
+test('lit-plan: a saved plan arms `go` for this session for 2 hours', () => {
   const ws = workspace();
   prompt(ws, 'go1', 'lit plan a cache');
   plan(ws, PLAN('approved', OPEN));
   assert.equal(stop(ws, 'go1').code, 0, 'a written plan ends the planning turn');
   const record = nextStepPath(ws, 'go1');
   assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, { plan: 'plans/cache.md' });
-  assert.match(prompt(ws, 'other', 'go').stdout, /Nothing on record/, 'another session gets nothing');
+  assert.match(prompt(ws, 'other', 'go').stdout, /LitMuse go: no plan is waiting/, 'another session gets nothing');
   const started = prompt(ws, 'go1', 'go');
   assert.match(started.stdout, /LIT IGNITED · start-work/);
   assert.match(started.stdout, /Plan: plans\/cache\.md/);
   assert.equal(existsSync(record), false, 'the record is spent');
+});
+
+test('lit-plan: a `go` 90 minutes after the plan still starts it', () => {
+  const ws = workspace();
+  prompt(ws, 'go4', 'lit plan a cache');
+  plan(ws, PLAN('approved', OPEN));
+  stop(ws, 'go4');
+  const record = nextStepPath(ws, 'go4');
+  const old = JSON.parse(readFileSync(record, 'utf8'));
+  writeFileSync(record, JSON.stringify({ ...old, at: new Date(Date.now() - 90 * 60_000).toISOString() }));
+  assert.match(prompt(ws, 'go4', 'go').stdout, /LIT IGNITED · start-work/);
 });
 
 test('lit-plan: a stale record or an odd plan name starts nothing', () => {
@@ -293,8 +304,8 @@ test('lit-plan: a stale record or an odd plan name starts nothing', () => {
   stop(ws, 'go2');
   const record = nextStepPath(ws, 'go2');
   const old = JSON.parse(readFileSync(record, 'utf8'));
-  writeFileSync(record, JSON.stringify({ ...old, at: new Date(Date.now() - 31 * 60_000).toISOString() }));
-  assert.match(prompt(ws, 'go2', 'go').stdout, /Nothing on record/, '31 minutes is too late');
+  writeFileSync(record, JSON.stringify({ ...old, at: new Date(Date.now() - 121 * 60_000).toISOString() }));
+  assert.match(prompt(ws, 'go2', 'go').stdout, /LitMuse go: no plan is waiting/, '121 minutes is too late');
   const ws2 = workspace();
   prompt(ws2, 'go3', 'lit plan a cache');
   plan(ws2, PLAN('approved', OPEN), 'my plan.md');
@@ -320,4 +331,63 @@ test('start-work: a lit prompt with a pause word releases the next Stop through 
   assert.equal(stop(ws, 'w9').code, 0);
   prompt(ws, 'w9', 'lit start plans/cache.md go on');
   assert.equal(stop(ws, 'w9').code, 2);
+});
+
+test('the no-plan hold asks for the approval question, so obeying it meets no second hold', () => {
+  const ws = workspace();
+  prompt(ws, 'np1', 'lit plan a cache layer');
+  const hold = stop(ws, 'np1').stderr;
+  assert.match(hold, /no plan file yet/);
+  assert.match(hold, /goal-propose\.mjs/);
+  assert.doesNotMatch(hold, /point the user to \/start-work/);
+});
+
+// --- sibling cross-check (2026-12-16) ------------------------------------------------------------------------
+
+test('a pause word releases the skill plan check and the owned-goal check for that turn only', () => {
+  const ws = workspace();
+  const env = noCopies();
+  at(ws, 'pw1', 'user-prompt-submit', { prompt: DECK_VIZ, turn_id: 'pw1-t1' }, env);
+  assert.equal(at(ws, 'pw1', 'stop', { turn_id: 'pw1-t1', last_assistant_message: 'Which sheet?' }, env).code, 0);
+  for (const word of ['stop here', '잠깐 멈춰', 'pause']) {
+    at(ws, 'pw1', 'user-prompt-submit', { prompt: word, turn_id: 'pw1-' + word }, env);
+    const r = at(ws, 'pw1', 'stop', { turn_id: 'pw1-' + word, last_assistant_message: 'Stopped.' }, env);
+    assert.equal(r.code, 0, word + ': ' + r.stderr);
+  }
+  at(ws, 'pw1', 'user-prompt-submit', { prompt: 'use the second sheet', turn_id: 'pw1-t3' }, env);
+  assert.equal(at(ws, 'pw1', 'stop', { turn_id: 'pw1-t3', last_assistant_message: 'Done.' }, env).code, 2, 'the check is back');
+
+  const g = workspace();
+  plan(g, PLAN('approved', '- [x] 1. Done\n'));
+  mkdirSync(join(g, '.litmuse', 'goal'), { recursive: true });
+  writeFileSync(join(g, '.litmuse', 'goal', 'owner.json'), JSON.stringify({ version: 1, id: '0123abcd', plan: 'plans/cache.md', check: 'npm test', sessionId: 'pw2', closed: null }));
+  prompt(g, 'pw2', 'lit review the cache');
+  prompt(g, 'pw2', 'stop here');
+  assert.equal(stop(g, 'pw2').code, 0);
+  prompt(g, 'pw2', 'stop the timer when the tab closes');
+  assert.match(stop(g, 'pw2').stderr, /LitMuse goal check/, 'a task that only starts with the word is no pause');
+});
+
+test('a planning turn that ends on a question is not asked for a plan file', () => {
+  const ws = workspace();
+  prompt(ws, 'pq1', 'lit plan a cache layer');
+  assert.equal(stop(ws, 'pq1', { last_assistant_message: 'One thing first.\n\nShould the cache survive a restart?' }).code, 0);
+  assert.match(stop(ws, 'pq1', { last_assistant_message: 'I looked around.' }).stderr, /no plan file yet/);
+});
+
+test('a yes answers the plan question only when a closing reply showed it', () => {
+  const PROPOSE = join(HOOKS, '..', 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs');
+  const planned = (sid, reply) => {
+    const ws = workspace();
+    prompt(ws, sid, 'lit plan a cache');
+    plan(ws, PLAN('awaiting approval', OPEN));
+    spawnSync(process.execPath, [PROPOSE, 'plans/cache.md'], { cwd: ws, encoding: 'utf8', env: ENV });
+    at(ws, sid, 'post-tool-use', { hook_event_name: 'PostToolUse', tool_name: 'bash', tool_input: { command: 'node ' + PROPOSE + ' plans/cache.md' } });
+    stop(ws, sid, reply ? { last_assistant_message: reply } : {});
+    return prompt(ws, sid, 'yes').stdout;
+  };
+  assert.doesNotMatch(planned('sh1', 'The plan is saved. Shall I also remove the old cache folder?'), /LIT IGNITED|Approval not recorded/);
+  assert.match(planned('sh2', 'Saved.\n\nApprove plan and start work? (yes / no)'), /LIT IGNITED · start-work/);
+  assert.match(planned('sh3', '계획을 저장했습니다. 승인할까요? yes / no'), /LIT IGNITED · start-work/);
+  assert.match(planned('sh4', null), /LIT IGNITED · start-work/, 'a host that sends no reply text keeps the old reading');
 });

@@ -1,5 +1,5 @@
-// Suggestions for a prompt without `lit`: gated rules offer the skills that may fit plus "none", and the model
-// decides. A rule ships only after it passes the gate on the sealed held-out half of test/fixtures/routing-eval
+// Suggestions for a prompt without `lit`: gated rules offer the installed extras that may fit plus "none", and the
+// model decides. A prompt no offered rule fits gets nothing. A rule ships only after it passes the gate on the sealed held-out half of test/fixtures/routing-eval
 // (recall >= 0.85, near-miss false positives <= 0.10); scripts/routing-eval.mjs scores it. Nothing loads by itself.
 
 import { installedCopy, movedSkill } from './moved.mjs';
@@ -70,11 +70,6 @@ export const SUGGEST_RULES = [
   },
 ];
 
-// The compact line a plain prompt carries when no rule fires: about fifteen common skills, cheap on every turn.
-export const CATALOG_SKILLS = ['lit-loop', 'lit-plan', 'start-work', 'deep-interview', 'lit-brainstorm', 'debugging', 'review-work',
-  'lit-commit', 'litresearch', 'frontend-ui-ux', 'lit-docx', 'lit-pptx', 'lit-scientific-visualization', 'lit-diagram-drawer',
-  'lit-humanizer'];
-
 // Blocks the host or another agent relays into the prompt: host notifications, a teammate's message, a message from
 // another session. Each block runs to the LAST closing tag of its kind (a fake closing tag inside the relayed text
 // cannot end it early). Tags match in the lower case the host writes. Only an agent or session block that never closes
@@ -97,11 +92,31 @@ export function requestText(prompt) {
     .replace(/`[^`\n]*`/g, ' ');
 }
 
+// A code task names source files, calls, a test command or a bug number; there "the report" (보고서) is program output,
+// so the Word stub is offered only when the prompt names a Word file (backlog 9.169). The signal reads the prompt with
+// its code spans kept, since `npm test` is usually one. A file name starts only at a token start and spans at most 200
+// characters, so a huge token stays linear.
+const CODE_TASK = /(?<![\w./-])[\w./-]{1,200}\.(?:m?[jt]sx?|cjs|py|go|rs|java|rb|php|c|cc|cpp|h|hpp|cs|kt|swift|sh|sql)\b|\b[a-z_]\w*\([^()\n]{0,40}\)|\bnpm\s+(?:test|run)\b|\bpytest\b|\b(?:regression|unit)\s+tests?\b|\bbug\s*#\d+/iu;
+const WORD_FILE = /\bword\s+(?:documents?|files?|docs?)\b|워드\s?(?:파일|문서|로)|\bdocx\b/iu;
+// A clause that says what the user will do themselves ("I'll review and push the branch myself") asks nothing of the
+// model, so it is set aside before the review rule reads the prompt (backlog 9.170).
+const SELF_ACTION = /\b(?:i|we)(?:'ll|’ll|\s+will|'m\s+going\s+to|\s+am\s+going\s+to|\s+are\s+going\s+to)\b|\bmyself\b|내가\s?(?:직접|나중에)|제가\s?(?:직접|나중에)/iu;
+const CLAUSE_BREAK = /[,.;!?\n]|\s(?:but|then|and then|now)\s|(?:고\s?나서|인데|지만)\s/iu;
+const withoutSelfActions = (text) => text.split(CLAUSE_BREAK).filter((clause) => !SELF_ACTION.test(clause)).join(' , ');
+const READS = {
+  'review-work': withoutSelfActions,
+};
+
 /** The ids of every rule a prompt fires, in table order. A knowledge question fires none. */
 export function firedRules(prompt) {
   const text = requestText(prompt);
   if (!text.trim() || KNOWLEDGE.test(text)) return [];
-  return SUGGEST_RULES.filter((r) => r.all.every((re) => re.test(text)) && !r.none.some((re) => re.test(text))).map((r) => r.id);
+  const codeTask = CODE_TASK.test(stripRelayed(prompt)) && !WORD_FILE.test(text);
+  return SUGGEST_RULES.filter((r) => {
+    if (r.id === 'lit-docx' && codeTask) return false;
+    const read = READS[r.id] ? READS[r.id](text) : text;
+    return r.all.every((re) => re.test(read)) && !r.none.some((re) => re.test(read));
+  }).map((r) => r.id);
 }
 
 // The id the model loads for a skill: a moved skill's installed user copy when there is one, else the LitMuse id
@@ -111,24 +126,24 @@ export function loadId(id, env = process.env) {
   return m && installedCopy(m, env) ? m.installs : `plugin:litmuse:${id}`;
 }
 
-export function catalogLine(env = process.env) {
-  let copies = 0;
-  const entries = CATALOG_SKILLS.map((id) => {
-    const load = loadId(id, env);
-    if (load === `plugin:litmuse:${id}`) return id;
-    copies += 1;
-    return `${id} (read_skill \`${load}\`)`;
-  });
-  return `LitMuse skills, if one fits (read_skill \`plugin:litmuse:<id>\`${copies ? ' unless another id is shown' : ''}; none is fine): ${entries.join(', ')}.`;
-}
+// Without `lit` the user asked for no skill: only a moved skill (an extra) whose copy is installed is offered. A core
+// rule (debugging, review-work, lit-commit) stays scored but is offered only on the `lit` path, and an extra's stub
+// would only hand back an install line.
+const installedExtra = (id, env) => {
+  const m = movedSkill(id);
+  return Boolean(m && installedCopy(m, env));
+};
+
+/** The fired rules a plain prompt is offered: installed extras only. */
+export const offeredRules = (prompt, env = process.env) => firedRules(prompt).filter((id) => installedExtra(id, env));
 
 /** A slash command anywhere in the prompt is the user's own route: no suggestion rides on it. */
 export const hasSlash = (prompt) => /(?:^|\s)\/[A-Za-z][\w:-]*(?=\s|$)/.test(requestText(prompt));
 
-/** The context a plain prompt gets: the fired rules with their route lines and "none", else the catalog line. */
+/** The context a plain prompt gets: the offered rules with their route lines and "none", else null. */
 export function suggestionNote(prompt, routes, env = process.env) {
-  const fired = firedRules(prompt);
-  if (!fired.length) return catalogLine(env);
+  const fired = offeredRules(prompt, env);
+  if (!fired.length) return null;
   const when = new Map(routes.map((r) => [r.id, r.when]));
   return [
     'LitMuse suggestion, not an instruction: this prompt may fit',

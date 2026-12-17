@@ -252,12 +252,11 @@ gdb ./target
 
 ```bash
 # Kill gdb / pwndbg sessions
-pkill -f 'gdb' || true
-pkill -f 'gdbserver' || true
+kill <PID in the journal>    # a name match would also end processes this session did not start
 
 # Remove core dumps generated during session
-rm -f ./core ./core.* ~/core.*
+rm -f <core file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # Remove any scripted GDB files
-rm -f /tmp/debug-*.gdb
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 ```

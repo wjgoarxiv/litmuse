@@ -1,6 +1,6 @@
 ---
 name: lit-code
-description: "Code-editing discipline: small typed units, input parsed once, tests first, clean lint and types."
+description: "Code-editing discipline: small typed units, tests first, clean lint and types."
 ---
 
 # lit-code

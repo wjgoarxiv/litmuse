@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff
-description: "Strip AI-generated bloat from named files after locking their behavior with tests."
+description: "Strip AI-generated bloat from named files, behavior locked by tests."
 ---
 
 # Lit Burnoff

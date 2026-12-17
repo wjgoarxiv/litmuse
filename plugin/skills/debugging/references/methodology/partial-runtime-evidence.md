@@ -209,14 +209,14 @@ substitute for runtime investigation of a live bug.
 
 ```bash
 # Proxy artifacts
-pkill -f mitmproxy 2>/dev/null
-rm -f ~/.mitmproxy/cache_* 2>/dev/null
+kill <PID in the journal>    # a name match would also end processes this session did not start
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # Debug log files
-rm -f /tmp/trace.log /tmp/*-debug-trace.log
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # DYLD_INSERT / LD_PRELOAD shim libraries
-rm -f /tmp/*.dylib /tmp/*.so
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 
 # Verify env vars set in your shell are not persisted
 unset HTTPS_PROXY APP_DEBUG APP_LOG_LEVEL APP_LOG_FILE 2>/dev/null

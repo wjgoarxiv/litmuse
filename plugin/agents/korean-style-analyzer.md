@@ -1,6 +1,6 @@
 ---
 name: korean-style-analyzer
-description: "Finds machine-written texture in Korean prose and returns located revision targets with reasons. Never rewrites the text."
+description: "Finds machine-written texture in Korean prose; never rewrites."
 tools: read_file, search
 ---
 

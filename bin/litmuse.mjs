@@ -11,7 +11,8 @@ import { paths } from '../lib/paths.mjs';
 import { installedPlugin, museVersion } from '../lib/muse.mjs';
 import { LATEST_DOCTOR, LATEST_INSTALL, LATEST_UPDATE, checkUpdate } from '../lib/update-check.mjs';
 import { newerThan } from '../plugin/hooks/lib/common.mjs';
-import { agentFileState, configCommand, readAgentFileSetting } from '../lib/agent-file.mjs';
+import { agentFileState, projectBlockCommand, readAgentFileSetting } from '../lib/agent-file.mjs';
+import { settingsCommand } from '../lib/settings.mjs';
 import { buildCard } from '../lib/stage-card.mjs';
 import { cardReason, cardText, watchCard } from '../lib/card-view.mjs';
 import { styleCommand } from '../lib/style.mjs';
@@ -21,6 +22,16 @@ import { markFor } from '../lib/mark.mjs';
 import { cardsFor } from '../lib/install-cards.mjs';
 import { AGENT_LINE, agentGuide } from '../lib/agent-guide.mjs';
 import { NPX, parse } from '../lib/flags.mjs';
+import { SnapshotError, restoreSnapshot } from '../plugin/hooks/lib/snapshot.mjs';
+import { resolveProjectStateRoot } from '../plugin/hooks/lib/workflow-stack.mjs';
+import { whyLines } from '../lib/why.mjs';
+import { pruneLines, pruneReport } from '../plugin/hooks/lib/prune.mjs';
+import { workflowCheckCommand, workflowStageCommand } from '../lib/workflow-cli.mjs';
+import { sessionsCommand } from '../lib/sessions.mjs';
+import { installedFolder, planHostRun } from '../lib/host-run.mjs';
+import { inviteCommand } from '../lib/invite-cli.mjs';
+import { evidenceCommand } from '../lib/evidence.mjs';
+import { publicRead, publicReadLines } from '../plugin/lib/public-read.mjs';
 
 const HELP = `LitMuse ${packageVersion()}: LitFamily workflows for Meta's Muse Code
 
@@ -35,12 +46,29 @@ Commands
                (add --watch to keep it open; q or Ctrl+C leaves)
   models       List the models and effort tiers your Muse catalog offers
   hud          Show the recommended /hud and /theme preset
-  config       agentFile on|off: the short LitFamily block in Muse's user rules file (acts at once)
+  config       Show every setting, or change one: config <key> <value> (autonomy, agentFile, mark, look,
+               motion, glyphs, accent, appearance, band, notify, style, receiptGate, verifyNudge, parkPing,
+               club, permissionMode, autoHandoff)
+  evidence     [--tab criteria|lanes|gates] [--json]: read-only view of goal criteria, lanes and gates
+  restore      <run id> [--exact]: put the project back as it was when a zero-touch run began (run it there)
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
   rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here]
                [--since 7d] [--max 12] [--session <id>]
-  extensions   list | check | install | update | remove | prune-backups: the ten LitFamily extensions as Muse
-               user skills (litmuse extensions help; writes only with --yes)
+  extensions   list | check | install | update | remove | prune-backups | prune-versions: the ten LitFamily
+               extensions as Muse user skills (litmuse extensions help; writes only with --yes)
+  agent-file   project [--dir <path>]: add or refresh the marked LitFamily block in this repo's AGENTS.md
+  public-read  <https url> [--json]: read one public page; a login wall or challenge is a STOP, never the text
+  invite       [@id]: record who invited you, on this machine only (cosmetic club look; nothing is sent)
+  sessions     The live LitMuse sessions in this project, newest first, and which one runs start-work (--json)
+  workflow-check
+               Is Muse ready for the lit workflows: plugin, hooks, agents approved (reads only; --json)
+  workflow-stage
+               <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]: the stage the
+               card shows (main, research, loop); keeps no path, prompt or command
+  prune        What Muse loads every session here, with token estimates and lines worth cutting (reads only; --json)
+  path         Print the installed plugin folder (errors when LitMuse is not installed)
+  run          [-- <muse args>]: start Muse after LitMuse is installed; --dry-run prints the command
+  why          "<prompt>": which route a prompt takes, the rule that chose it and the skill plan (writes nothing)
   uninstall    Remove the plugin from Muse and the staged bundle
   help         This text
 
@@ -52,10 +80,12 @@ Options
   --agent      Print the install guide for coding agents and stop
   --round      install, update: add the icon font for round ends when no icon font is here (macOS, Linux)
   --glyphs <g> install, update: save the ends of pills and gauges: auto (default), round or square
+  --permission-mode <m>  install, update: safe, balanced or yolo; prints the Muse flag for it (writes no Muse setting)
   --json       Machine-readable output (doctor, models)
   --no-agent-file  install: leave Muse's user rules file alone for this run
   --offline    Skip the npm update check
   --discard-modified  uninstall: also remove a bundle edited after install
+  --exact      restore: also remove files made since the snapshot
   --from <p>   extensions: use this wjgoarxiv-skills clone instead of LitMuse's cached one
   --version    Print the version`;
 
@@ -80,7 +110,7 @@ async function main() {
   const print = (line) => process.stdout.write(`${line}\n`);
   if (problem) {
     print(`${problem} Run litmuse --help for the list.`);
-    return 2;
+    return problem.startsWith('--dry-run') ? 64 : 2;
   }
   if (flags.version) {
     print(packageVersion());
@@ -136,7 +166,68 @@ async function main() {
       print(readFileSync(join(PACKAGE_ROOT, 'docs', 'hud-preset.md'), 'utf8'));
       return 0;
     case 'config':
-      return configCommand(args, env, print);
+      return settingsCommand(args, { env, print });
+    case 'agent-file':
+      return projectBlockCommand(args, { cwd: process.cwd(), flags, print });
+    case 'public-read': {
+      const result = await publicRead(args.join(' '));
+      print(flags.json ? JSON.stringify(result, null, 2) : publicReadLines(result).join('\n'));
+      return result.pass ? 0 : result.status === 'invalid-input' ? 64 : 2;
+    }
+    case 'invite':
+      return inviteCommand(args, { env, flags, print });
+    case 'evidence':
+      return evidenceCommand({ cwd: process.cwd(), env, flags, print });
+    case 'sessions':
+      return sessionsCommand({ cwd: process.cwd(), env, flags, print });
+    case 'workflow-check':
+      return workflowCheckCommand(env, flags, print);
+    case 'workflow-stage':
+      return workflowStageCommand(args, { cwd: process.cwd(), env, flags, print });
+    case 'path': {
+      const folder = installedFolder(env);
+      if (!folder) {
+        print(`LitMuse is not installed. Set it up with: ${LATEST_INSTALL}`);
+        return 1;
+      }
+      print(folder);
+      return 0;
+    }
+    case 'run': {
+      const planned = planHostRun({ env, args, dryRun: Boolean(flags.dryRun) });
+      for (const line of planned.lines) print(line);
+      return planned.code;
+    }
+    case 'prune': {
+      const report = pruneReport(process.cwd(), env);
+      print(flags.json ? JSON.stringify(report, null, 2) : pruneLines(report).join('\n'));
+      return 0;
+    }
+    case 'why': {
+      const lines = whyLines(args.join(' '));
+      if (!lines) {
+        print('Usage: litmuse why "<prompt>" (shows the route; writes nothing)');
+        return 2;
+      }
+      print(lines.join('\n'));
+      return 0;
+    }
+    case 'restore': {
+      const [runId, ...extra] = args;
+      if (!runId || extra.length) {
+        print('Usage: litmuse restore <run id> [--exact] (run it in the project folder; the run id is in the end report)');
+        return 2;
+      }
+      try {
+        const done = restoreSnapshot(resolveProjectStateRoot(process.cwd()), runId, { exact: Boolean(flags.exact) });
+        print(`Restored ${done.restored} file${done.restored === 1 ? '' : 's'} from the snapshot of run ${runId}${flags.exact ? `; removed ${done.removed.length} made since` : ''}.`);
+        return 0;
+      } catch (e) {
+        if (!(e instanceof SnapshotError)) throw e;
+        print(`restore: ${e.message}`);
+        return 1;
+      }
+    }
     case 'style':
       return styleCommand(args, env, print);
     case 'status': {

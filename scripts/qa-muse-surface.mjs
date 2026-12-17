@@ -57,7 +57,7 @@ const text = logs.map((f) => readFileSync(f, 'utf8')).join('\n');
 const described = (text.match(/skill id=\\"plugin:litmuse:[a-z-]+\\" scope=\\"plugin\\" path=\\"[^\\]+\\">\\n<description>/g) ?? []).length;
 check(`catalog lists all ${SHIPPED} LitMuse skills with descriptions`, described >= SHIPPED, `${described} entries with descriptions`);
 check('UserPromptSubmit context reached the run', /LitMuse activation: the prompt starts with the lit keyword/.test(text));
-check('SessionStart context reached the run', /LitMuse 0\.\d+\.\d+ is active in this Muse Code session/.test(text));
+check('SessionStart context reached the run', /LitMuse \d+\.\d+\.\d+ is active in this Muse Code session/.test(text));
 let ledger = '';
 try {
   const dir = join(ws, '.litmuse', 'ledger');

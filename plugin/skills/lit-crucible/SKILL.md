@@ -1,6 +1,6 @@
 ---
 name: lit-crucible
-description: "Pressure-test a brief before planning: risk lanes, failure modes and hidden constraints."
+description: "Pressure-test a brief before planning: risks, failure modes."
 goal: never
 ---
 

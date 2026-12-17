@@ -1,6 +1,6 @@
 ---
 name: lit-brainstorm
-description: "Diverge on ideas before choosing: technique rounds, clustering, scored shortlist, hand-off."
+description: "Brainstorm options, then a scored shortlist and hand-off."
 goal: never
 ---
 

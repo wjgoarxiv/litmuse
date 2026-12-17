@@ -1,6 +1,6 @@
 ---
 name: lit-pptx
-description: "PowerPoint decks: LitFamily extension (wjgoarxiv-skills, decks); hands over or gives install line."
+description: "PowerPoint decks: LitFamily extension (decks); hands over or gives install line."
 ---
 
 # lit-pptx is now a LitFamily extension

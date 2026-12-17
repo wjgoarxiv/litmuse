@@ -1,6 +1,6 @@
 ---
 name: lit-burnoff-file
-description: "Strip AI-generated residue from exactly one file, behavior unchanged. Many files: lit-burnoff."
+description: "Strip AI-generated residue from exactly one file."
 ---
 
 # Lit Burnoff File

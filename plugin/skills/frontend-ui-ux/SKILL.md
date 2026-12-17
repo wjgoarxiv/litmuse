@@ -1,6 +1,6 @@
 ---
 name: frontend-ui-ux
-description: "Interfaces: LitFamily extension (wjgoarxiv-skills, design); hands over or gives install line."
+description: "Interfaces: LitFamily extension (design); hands over or gives install line."
 ---
 
 # frontend-ui-ux is now a LitFamily extension

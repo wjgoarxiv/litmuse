@@ -227,3 +227,44 @@ test('A5 the review-plan command page is in the manifest and opens the plan revi
   assert.match(page, /^LitMuse route request: review plan \$ARGUMENTS$/m);
   assert.match(page, /read-only/i);
 });
+
+// Audit H3: a required interface companion costs an install line, a SKIP line and a possible held turn, so a code task
+// must not get one for a word such as token, table or component.
+const uiCompanion = (prompt) => matchedSkills(detectRoute(prompt).task, ROUTE_INTENTS).includes('frontend-ui-ux');
+test('ordinary code tasks plan no interface companion (near-miss false positives <= 0.10)', () => {
+  const near = [
+    'lit fix the token parser', 'lit make the database tables idempotent', 'lit review the page size in the API',
+    'lit fix the input validation in the cli', 'lit improve the component registry lookup', 'lit fix the call site of parseRow',
+    'lit build a hash table in c', 'lit design a token bucket rate limiter', 'lit create a grid search for the hyperparameters',
+    'lit fix the memory layout of the struct', 'lit why does the page cache grow', 'lit harden the form parser against bad utf-8',
+    'lit make the tables migration reversible', 'lit fix the tab character handling in the lexer', 'lit improve the interface of the Store class',
+    'lit fix the components of the velocity vector', 'lit add pagination with a page parameter to the api', 'lit create a typescript interface for the config',
+    'lit audit the token refresh code', 'lit make the csv table export faster',
+  ];
+  const hits = near.filter(uiCompanion);
+  assert.ok(hits.length / near.length <= 0.1, hits.join(' | '));
+  for (const prompt of near.slice(0, 3)) assert.ok(!uiCompanion(prompt), prompt);
+});
+test('interface requests still plan it (recall >= 0.85)', () => {
+  const should = [
+    'lit build a landing page for my product', 'lit create a dashboard for sales', 'lit redesign the settings screen', 'lit make a marketing site',
+    'lit build the pricing page', 'lit add a dark theme to the settings page', 'lit fix the button styles in the navbar', 'lit landing page for my bakery',
+    'lit polish the card components on the home page', 'lit make the signup form responsive', 'lit fix the css grid on mobile', 'lit build a design system with tokens and components',
+    'lit update the layout of the checkout page', 'lit create a React component for the date picker', 'lit improve the accessibility of the modal', 'lit restyle the data table in the admin ui',
+    'lit change the website header colour', 'lit design a wireframe for the onboarding', 'lit tidy the report page', 'lit revamp the frontend',
+  ];
+  const missed = should.filter((prompt) => !uiCompanion(prompt));
+  assert.ok(1 - missed.length / should.length >= 0.85, missed.join(' | '));
+});
+
+test('X12 lit, lit-loop, litwork or lit-hijack at the end works like at the start; the words before it are the task', () => {
+  const cases = [['fix the parser lit', 'lit-loop'], ['fix the parser lit-loop', 'lit-loop'], ['add a flag litwork', 'litwork'],
+    ['take over the stuck session lit-hijack', 'lit-hijack'], ['fix the parser LIT.', 'lit-loop'], ['로그인 버튼 고쳐줘 lit!', 'lit-loop']];
+  for (const [text, route] of cases) {
+    const hit = detectRoute(text);
+    assert.equal(hit?.route, route, text);
+    assert.equal(hit.trailing, true, text);
+    assert.ok(text.startsWith(hit.task.trim()) && hit.task.trim().length > 0, text);
+  }
+  for (const text of ['see lit-plan.md', 'the lit word in `lit`', 'a literal']) assert.equal(detectRoute(text), null, text);
+});

@@ -252,11 +252,11 @@ This is the best way to debug a specific crash repeatably — pwntools drives in
 
 ```bash
 # Remove pwntools debug scripts
-rm -f /tmp/debug-*.py
+rm -f <file in the journal>    # never a wildcard or a shared name: others may have made those
 rm -f /tmp/debug-crashes.txt
 
 # Kill orphan target processes from failed runs
-pkill -f './target' || true     # adjust to actual binary name
+kill <PID in the journal>    # a name match would also end processes this session did not start
 
 # Restore ASLR if disabled
 # echo 2 | sudo tee /proc/sys/kernel/randomize_va_space     # Linux default

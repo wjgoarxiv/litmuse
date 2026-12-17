@@ -83,3 +83,23 @@ test('the brainstorm hand-off template matches the headings deep-interview accep
   assert.deepEqual(packet, heads(block));
   assert.match(readFileSync(join(SKILLS, 'lit-brainstorm', 'SKILL.md'), 'utf8'), /\.litmuse\/brainstorm\/<slug>-handoff\.md/);
 });
+
+// A debug session takes out its own lines; a whole-file checkout or a stash also drops edits the user had there before.
+test('no debugging or benchmark recipe runs a command that drops uncommitted edits of the user', () => {
+  const files = ['debugging/references/methodology/00-setup.md', 'debugging/references/methodology/09-cleanup.md', 'lit-code/references/go/testing.md',
+    ...['go', 'node', 'python', 'rust'].map((name) => 'debugging/references/runtimes/' + name + '.md')];
+  for (const file of files) {
+    const body = readFileSync(join(SKILLS, file), 'utf8');
+    assert.doesNotMatch(body, /^git (?:checkout|restore|stash|clean|reset)\b|Revert: .git checkout/mu, file);
+  }
+});
+
+// A name match or a wildcard also reaches processes and files the user had before the session; the journal names its own.
+test('debugging cleanup ends and deletes only what the journal lists', () => {
+  const dir = join(SKILLS, 'debugging');
+  for (const file of walk(dir).filter((f) => f.endsWith('.md'))) {
+    const body = readFileSync(file, 'utf8');
+    assert.doesNotMatch(body, /^\s*(?:pkill|killall)\b|^\s*rm -\w+ [^#\n]*(?:\*|playwright-report|test-results|\.\/core\b|(?:^|\s)l?trace\.(?:out|zip))/mu, relative(dir, file));
+  }
+  assert.match(readFileSync(join(dir, 'references', 'methodology', '00-setup.md'), 'utf8'), /Kill: `kill <PID>`/);
+});

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { cardFacts, gitBranch } from '../lib/card-facts.mjs';
 import { cardText, watchView } from '../lib/card-view.mjs';
 import { STAGES, cardLines, cardState, composeCard, say } from '../lib/framed-card.mjs';
+import { contrast, toneInk } from '../lib/mark.mjs';
 import { normalizeStage } from '../plugin/hooks/lib/workflow-stack.mjs';
 import { ROOT } from './helpers.mjs';
 
@@ -55,12 +56,32 @@ test('every state names itself on the top edge', () => {
 
 test('the full card: stage map, task, tool, lanes, skills, and the context on the bottom edge', () => {
   const text = words(compose(STATES.lanes).rows).join('\n');
-  for (const part of [/interview ✓ ━━ plan ✓ ━━ .work. ━━ review · ── done ·/u, /└ task 1\/3 .* next ▸ 2\. Add the flag/u, /✓ bash · 0:12 ago/u, /●● 2 lanes 0:05/u, /┬ 2 lanes in parallel/u, /├─ ● lit-executor .*━{7} .* running 0:05/u, /└─ ✓ lit-verifier .* done 0:05/u, /● review-work · w2:p3 +review .*2\/5 running/u, /\+2 more/u, /skills .⚡ start-work. .· lit-code./u, /╰─ ctx ~12% .* ⎇ main · todo\.md ─+ active 3:12 · v1\.2\.3 ─╯/u]) assert.match(text, part);
+  for (const part of [/interview ✓ ━━ plan ✓ ━━ .work. ━━ review · ── done ·/u, /└ task 1\/3 .* next ▸ 2\. Add the flag/u, /✓ bash · 0:12 ago/u, /●● 2 lanes 0:05/u, /┬ 2 lanes in parallel/u, /├─ ● lit-executor .*━{7} .* running 0:05/u, /└─ ✓ lit-verifier .* done 0:05/u, /● review-work · w2:p3 +review .*2\/5 running/u, /\+2 more/u, /skills .start-work. .· lit-code./u, /╰─ ctx ~12% .* ⎇ main · todo\.md ─+ active 3:12 ─╯/u]) assert.match(text, part);
   assert.doesNotMatch(text, /threads:|litmuse\//u, 'no prose labels, no plugin prefix');
+  assert.doesNotMatch(text, /v1\.2\.3|[⚡↯]/u, 'no version and no bolt anywhere on the card');
   assert.match(words(compose(STATES.loop).rows).join('\n'), /PIN ✓ ━━ .RED. ━━ GREEN · .*\n.*└ criterion 1\/3 .* next ▸ C2 keeps the date line/u);
   assert.match(words(compose(STATES.review).rows).join('\n'), /scope ✓ {2}package ✗ {2}security ● {2}tests\+evidence · {2}surface ·/u);
   assert.match(words(compose(STATES.ready).rows).join('\n'), /no active route in this workspace · type lit and what you want/u);
   assert.match(words(compose(STATES.idle).rows).join('\n'), /back\? type lit adhd to catch up/u);
+});
+
+test('the card\'s LIT pill runs the Tokyo Night stops, each letter tone-on-tone at 4.5:1 or better', () => {
+  for (const [name, state] of Object.entries(STATES)) {
+    for (const t of [null, 0.6, 1.2]) {
+      const top = compose(state, { t }).rows[0];
+      const at = top.findIndex((cell) => cell?.ch === 'L');
+      const letters = top.slice(at, at + 3);
+      assert.equal(letters.map((cell) => cell.ch).join(''), 'LIT', name);
+      for (const cell of letters) {
+        assert.equal(cell.fg, toneInk(cell.bg), `${name} ${cell.ch} is tone-on-tone`);
+        assert.ok(contrast(cell.fg, cell.bg) >= 4.5, `${name} t=${t} ${cell.ch}: ${contrast(cell.fg, cell.bg).toFixed(2)}:1`);
+      }
+    }
+  }
+  const resting = compose(STATES.working, { working: false }).rows[0];
+  const fills = resting.filter((cell) => cell?.bg && /^[🔥LIT ]?$/u.test(cell.ch)).map((cell) => cell.bg);
+  assert.equal(fills[0], '#7dcfff', 'starts on Tokyo Night cyan');
+  assert.equal(fills.at(-1), '#f7768e', 'ends on Tokyo Night red');
 });
 
 test('a part with no record is left out', () => {
@@ -177,7 +198,7 @@ test('round: every fill has both ends; square: none has; nothing else differs', 
       assert.deepEqual(words(round).map((row) => row.replace(/[]/gu, ' ')), words(square));
       for (const row of round) {
         row.forEach((cell, x) => {
-          if (!cell?.bg || cell.bg === '#1a1030') return;
+          if (!cell?.bg || cell.bg === '#1a1b26') return;
           let [l, r] = [x, x];
           while (row[l]?.bg) l -= 1;
           while (row[r]?.bg) r += 1;

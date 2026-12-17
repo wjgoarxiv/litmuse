@@ -327,7 +327,9 @@ test('writeNextStep round-trips through the hook reader; a stale record is delet
   assert.ok(existsSync(path));
   assert.deepEqual(takeNextStep(payload, NOW), { kind: 'start-plan', target: { plan: 'plans/a.md' } });
   assert.equal(existsSync(path), false, 'a consumed record is deleted');
-  writeNextStep(repo, 's1', { kind: 'start-plan', target: { plan: 'plans/a.md' } }, new Date(NOW - 31 * 60_000));
+  writeNextStep(repo, 's1', { kind: 'start-plan', target: { plan: 'plans/a.md' } }, new Date(NOW - 90 * 60_000));
+  assert.deepEqual(takeNextStep(payload, NOW), { kind: 'start-plan', target: { plan: 'plans/a.md' } }, 'a record 90 minutes old still reads');
+  writeNextStep(repo, 's1', { kind: 'start-plan', target: { plan: 'plans/a.md' } }, new Date(NOW - 121 * 60_000));
   assert.equal(takeNextStep(payload, NOW), null, 'a stale record reads as nothing');
   assert.equal(existsSync(path), false, 'a stale record is deleted all the same');
   writeNextStep(repo, 's1', { kind: 'start-plan', target: { plan: 'plans/a.md' } }, new Date(NOW));

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { approvalWord } from '../plugin/hooks/lib/autopilot.mjs';
-import { CATALOG_SKILLS, SUGGEST_RULES } from '../plugin/hooks/lib/suggest.mjs';
+import { SUGGEST_RULES } from '../plugin/hooks/lib/suggest.mjs';
 
 // Organic enrollment: the autopilot and the suggestion tier are wired into the hooks the manifest declares, the
 // skills that carry the run, the package, the docs and the answer words the user types, not only present as modules.
@@ -71,8 +71,8 @@ test('the READMEs, the reference and the changelog describe both features', () =
   assert.match(released, /muse plugins approve/);
 });
 
-test('every suggestion and catalog id is a LitMuse skill that ships a SKILL.md', () => {
-  for (const id of [...SUGGEST_RULES.map((r) => r.id), ...CATALOG_SKILLS]) {
+test('every suggestion id is a LitMuse skill that ships a SKILL.md', () => {
+  for (const id of SUGGEST_RULES.map((r) => r.id)) {
     assert.ok(existsSync(join(ROOT, 'plugin', 'skills', id, 'SKILL.md')), `${id} ships a SKILL.md`);
   }
 });

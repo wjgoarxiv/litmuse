@@ -1,6 +1,6 @@
 ---
 name: lsp
-description: "Diagnostics and code navigation through checker CLIs (tsc, pyright, gopls, cargo) before and after edits."
+description: "Diagnostics and code navigation through checker CLIs (tsc, pyright, gopls, cargo)."
 ---
 
 # LSP: diagnostics and navigation without a language-server tool

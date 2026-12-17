@@ -1,6 +1,6 @@
 ---
 name: rules
-description: "Explain which rules, AGENTS.md and skills Muse loads, in what order, and how to settle conflicts."
+description: "Which rules, AGENTS.md and skills Muse loads, and in what order."
 ---
 
 # Rules

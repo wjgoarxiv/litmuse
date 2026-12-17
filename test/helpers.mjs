@@ -21,6 +21,8 @@ export function sandbox() {
     FAKE_MUSE_LOG: join(home, 'muse-calls.jsonl'),
     FAKE_MUSE_STATE: join(home, 'muse-state.json'),
     PATH: process.env.PATH,
+    // The suite's temp folder (test/support/suite-temp.mjs), so what a spawned hook or CLI leaves there goes with it.
+    ...(process.env.LITMUSE_SUITE_TMP ? { TMPDIR: process.env.LITMUSE_SUITE_TMP } : {}),
   };
   return { home, env };
 }

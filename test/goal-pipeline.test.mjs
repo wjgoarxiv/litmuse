@@ -74,7 +74,8 @@ test('consent: only an exact yes, edit or no answers, and only while the questio
   const consent = { condition, hash: conditionHash(condition), askedAt: new Date().toISOString() };
   assert.ok(consentIsLive(consent));
   assert.equal(consentIsLive({ ...consent, hash: 'tampered' }), false);
-  assert.equal(consentIsLive({ ...consent, askedAt: new Date(Date.now() - 31 * 60_000).toISOString() }), false);
+  assert.ok(consentIsLive({ ...consent, askedAt: new Date(Date.now() - 90 * 60_000).toISOString() }), 'a question 90 minutes old is still live');
+  assert.equal(consentIsLive({ ...consent, askedAt: new Date(Date.now() - 121 * 60_000).toISOString() }), false);
 });
 
 test('the planning turn may run goal-propose and nothing like it; a lit-tagged create_goal needs the armed yes', () => {
@@ -139,7 +140,7 @@ test('a saved plan with Done when holds the planning turn once until its goal qu
 
 test('SessionStart sweeps a stale question; read-only skills carry goal: never and never call create_goal', () => {
   const ws = project();
-  writeGoalRecord(ws, 'consent', { condition: 'c', hash: conditionHash('c'), askedAt: new Date(Date.now() - 3_600_000).toISOString() });
+  writeGoalRecord(ws, 'consent', { condition: 'c', hash: conditionHash('c'), askedAt: new Date(Date.now() - 121 * 60_000).toISOString() });
   sweepGoalState(ws);
   assert.equal(existsSync(join(ws, '.litmuse', 'goal', 'consent.json')), false);
   for (const id of ['lit-adhd', 'review-work', 'litresearch', 'lit-brainstorm', 'ultra-brainstorm', 'lit-crucible', 'lit-comprehend', 'lit-handoff']) {

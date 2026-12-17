@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MONO_ROWS, PIXEL_ROWS, SHARED_COLOURS, SPEC_DIGEST } from '../lib/synthwave-data.mjs';
-import { CHROME, FALLBACK, colourDepth, litPill, markFor, markRows, markSize, pillLabel, pillWidth, sample, termColumns } from '../lib/mark.mjs';
+import { CHROME, FALLBACK, PILL_STOPS, colourDepth, contrast, inkStart, litPill, markFor, markRows, markSize, pillLabel, pillWidth, sample, termColumns, toneInk } from '../lib/mark.mjs';
 import { renderCard } from '../lib/stage-card.mjs';
 import { sandbox } from './helpers.mjs';
 
@@ -81,14 +81,30 @@ test('colour depth: NO_COLOR, a pipe and a dumb terminal are off', () => {
   assert.equal(colourDepth({ env: { TERM: 'xterm' }, isTTY: true }), 'none');
 });
 
+test('every letter of the LIT pill reads at 4.5:1 or better in its own cell\'s hue', () => {
+  const hex = (codes) => `#${codes.split(';').map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+  for (const version of ['0.1.29', '1.2.3', '10.20.300']) {
+    const cells = [...litPill(version, 'truecolor').matchAll(new RegExp(`${ESC}\\[(?:38;2;(\\d+;\\d+;\\d+);)?48;2;(\\d+;\\d+;\\d+)m(.)`, 'gu'))];
+    assert.equal(cells.length, [...pillLabel(version)].length);
+    for (const [, fg, bg, ch] of cells.filter((c) => c[3].trim() && c[3] !== '🔥')) {
+      assert.ok(fg, `${ch} carries its own ink`);
+      assert.ok(contrast(hex(fg), hex(bg)) >= 4.5, `${ch} in ${version}: ${contrast(hex(fg), hex(bg)).toFixed(2)}:1`);
+      assert.equal(hex(fg), toneInk(hex(bg), inkStart(ch)), `${ch} is tone-on-tone`);
+    }
+  }
+  assert.deepEqual([...PILL_STOPS], ['#7dcfff', '#7aa2f7', '#bb9af7', '#f7768e']);
+  assert.ok(contrast(toneInk('#7dcfff', 0.48), '#7dcfff') >= 4.5, 'a dot starts lighter and still reads');
+});
+
 test('the LIT pill exists only in truecolor and keeps the card headline inside its width', () => {
   assert.equal(litPill('1.2.3', '256'), null);
   assert.equal(litPill('1.2.3', 'none'), null);
   const pill = litPill('1.2.3', 'truecolor');
   assert.equal(pill.replace(new RegExp(`${ESC}\\[[0-9;]*m`, 'gu'), ''), pillLabel('1.2.3'));
-  assert.match(pill, /\[1;38;2;11;14;20m/u, 'bold dark ink');
-  assert.ok(pill.includes(`48;2;255;194;158m `), 'starts on chrome stop 1');
-  assert.ok(pill.includes(`48;2;255;214;231m `), 'ends on chrome stop 4');
+  assert.ok(pill.startsWith(`${ESC}[1m`), 'bold letters');
+  assert.ok(pill.includes(`48;2;125;207;255m `), 'starts on Tokyo Night cyan #7dcfff');
+  assert.ok(pill.includes(`48;2;247;118;142m `), 'ends on Tokyo Night red #f7768e');
+  assert.doesNotMatch(pill, /38;2;11;14;20/u, 'no single dark ink');
   const card = { active: true, route: 'lit-loop', activeMs: 1000, kind: 'ignite', plan: null, lanes: [], goal: null, now: 0 };
   const badge = { text: pill, width: pillWidth('1.2.3') };
   const on = renderCard(card, { badge, cols: 80 }).split('\n')[0];

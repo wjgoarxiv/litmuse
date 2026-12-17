@@ -5,7 +5,11 @@ import { GOAL_STATUS, readGoalRecord, writeGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { continuationHold } from './lib/continuation.mjs';
 import { putNextStep } from './lib/next-step.mjs';
-import { markLiveness } from './lib/stage.mjs';
+import { markLiveness, recordWaiting } from './lib/stage.mjs';
+import { RESUME_LEAD, takeCompaction } from './lib/resume.mjs';
+import { decidedSkills } from './lib/skill-cores.mjs';
+import { autoHandoffDue } from './lib/auto-handoff.mjs';
+import { probeStop, receiptStop } from './lib/receipts.mjs';
 
 // The newest plan written since the route started, as `plans/<name>.md`, or null.
 function planWrittenSince(cwd, since) {
@@ -43,12 +47,13 @@ function goalQuestionMissing(cwd, saved) {
   return `LitMuse lit-plan gate: ${saved} has a \`## Done when\` block but no goal question yet. Run \`node ${join(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs')} ${saved}\` once and end the reply with what it prints (the approval question, then its answer guide), then end the turn.`;
 }
 
-// At turn end the goal LitMuse owns is checked the only way a 5 s hook can: when every row of its plan is ticked, the
+// At turn end the goal LitMuse owns is checked without running anything here: when every row of its plan is ticked, the
 // session is asked once to run the check and close the goal. Advisory; the model runs the check.
 // Independent of the live route: the goal outlives the prompt that started it. Asked once per turn (owner.askedFor).
 function ownedGoalReady(payload) {
   const cwd = workspaceOf(payload);
   const root = resolveProjectStateRoot(cwd);
+  if (readSession(payload)?.pauseTyped === true) return null;
   const owner = readGoalRecord(root, 'owner');
   const turn = payload.turn_id ?? 'turn';
   if (!owner || owner.closed || owner.sessionId !== (payload.session_id ?? null) || owner.askedFor === turn) return null;
@@ -64,16 +69,39 @@ function replyText(payload) {
   return ['last_assistant_message', 'assistant_message', 'response', 'reply'].map((k) => payload[k]).find((v) => typeof v === 'string' && v.trim()) ?? '';
 }
 
+const endsOnQuestion = (reply) => /[?？]\s*$/u.test(reply);
+
+// A lit-loop's goal question counts as asked once a closing reply showed its line (the `[lit:<id>]` tag is in it); only
+// then does the prompt hook read a `yes` as its answer. With no reply text in the payload the asked question stands.
+// A plan's question stands too, unless the reply shows neither the question nor the word `yes`: a `yes` typed after such
+// a reply answers something else. A later reply that shows it opens it again.
+function markLoopQuestion(payload) {
+  const root = resolveProjectStateRoot(workspaceOf(payload));
+  const consent = readGoalRecord(root, 'consent');
+  if (!consent || consent.answeredAt || consent.shown === true || consent.sessionId !== (payload.session_id ?? null)) return;
+  const reply = replyText(payload);
+  if (consent.kind !== 'loop') {
+    if (reply) writeGoalRecord(root, 'consent', { ...consent, shown: /Approve plan|\byes\b/iu.test(reply) });
+    return;
+  }
+  if (!reply || reply.includes(`[lit:${consent.id}]`)) writeGoalRecord(root, 'consent', { ...consent, shown: true });
+}
+
 // A planned companion counts when one of its accepted read_skill ids was loaded or the reply has `SKIP <skill>: …`.
 // Runs after the litgoal and lit-plan holds, never in a start-work run, blocks at most once per plan, and lets a turn
 // that ends on a question pass (the plan carries to the answer).
 function skillPlanHold(payload) {
   const state = readSession(payload);
   const plan = state?.skillPlan;
-  if (!plan || !Array.isArray(plan.skills) || plan.heldAt || state.corrupt || state.run?.status === 'active') return;
+  if (!plan || !Array.isArray(plan.skills) || plan.heldAt || state.pauseTyped === true || state.corrupt || state.run?.status === 'active') return;
   const reply = replyText(payload);
-  if (/[?？]\s*$/u.test(reply)) return;
+  if (endsOnQuestion(reply)) return;
   const skipped = new Set([...reply.matchAll(/^\s*SKIP\s+(?:plugin:)?(?:litmuse:)?([A-Za-z0-9_-]+)\s*:/gmu)].map((m) => m[1]));
+  // A `Skills: <id> use | <id> skip: <reason>` decision line settles its companions the same way; `use` only a cored one.
+  for (const id of decidedSkills(reply, Array.isArray(plan.decide) ? plan.decide : [])) skipped.add(id);
+  // A cored companion the first-write reminder named is not asked for again: the plan block carried its core, and
+  // loading the whole skill after the work is done only costs a turn.
+  if (plan.writeReminded && Array.isArray(plan.decide)) for (const id of plan.decide) skipped.add(id);
   const loaded = new Set(Array.isArray(state.skillsLoaded) ? state.skillsLoaded : []);
   const missing = plan.skills.filter((s) => !skipped.has(s.id) && !(s.accept ?? []).some((id) => loaded.has(id)));
   if (!missing.length) return;
@@ -93,14 +121,32 @@ const safely = (read) => {
 // The lit-plan gate holds a turn at most once, so a model that cannot write the plan still ends.
 run((payload) => {
   markLiveness(payload, 'idle');
+  if (/^\s*WAITING-ON-USER\s*:/mu.test(replyText(payload))) safely(() => recordWaiting(payload, true));
+  // Every stop takes the compaction mark, so a later run never inherits an old compaction.
+  const compacted = safely(() => takeCompaction(payload)) === true;
+  safely(() => markLoopQuestion(payload));
+  const handoff = safely(() => autoHandoffDue(payload, { running: readSession(payload)?.run?.status === 'active' }));
+  if (handoff) block(handoff);
   const goalHold = safely(() => ownedGoalReady(payload));
-  if (goalHold) block(goalHold);
+  if (goalHold) block(compacted ? `${RESUME_LEAD} ${goalHold}` : goalHold);
+  // Q01/Q02 receipts, then the Q03 interface probe: each holds at most twice per prompt and never on unreadable state.
+  const notes = [];
+  for (const gate of [receiptStop, probeStop]) {
+    const r = safely(() => {
+      const s = readSession(payload);
+      const planned = Array.isArray(s?.skillPlan?.skills) ? s.skillPlan.skills.map((k) => k.id) : [];
+      return gate(payload, { route: s?.run?.status === 'active' ? 'start-work' : s?.route ?? null, prompt: s?.turnId ?? null, planned, reply: replyText(payload) });
+    });
+    if (r?.block) block(r.block);
+    if (r?.note) notes.push(r.note);
+  }
+  if (notes.length) process.stdout.write(`${JSON.stringify({ systemMessage: notes.join(' ') })}\n`);
   const skillCheck = () => safely(() => skillPlanHold(payload));
   const state = activeRoute(payload);
   if (!state) return skillCheck();
   const turn = payload.turn_id ?? state.turnId ?? 'turn';
   if (state.route !== 'lit-plan') {
-    if (!continuationHold(payload, state)) skillCheck();
+    if (!continuationHold(payload, state, { compacted })) skillCheck();
     return;
   }
   const saved = planWrittenSince(workspaceOf(payload), state.activatedAt ?? 0);
@@ -114,7 +160,8 @@ run((payload) => {
     putNextStep(payload, saved);
     return skillCheck();
   }
-  if (state.stopHeldFor === turn) return skillCheck();
+  // A planning turn that stops to ask the user something has no plan to write yet.
+  if (state.stopHeldFor === turn || endsOnQuestion(replyText(payload))) return skillCheck();
   writeSession(payload, { ...state, stopHeldFor: turn });
-  block('LitMuse lit-plan gate: this planning turn has no plan file yet. Write the plan to plans/<slug>.md (task rows as "- [ ] N. <title>"), then end the turn and point the user to /start-work.');
+  block(`LitMuse lit-plan gate: this planning turn has no plan file yet. Write the plan to plans/<slug>.md (task rows as "- [ ] N. <title>"), run \`node ${join(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs')} plans/<slug>.md\` once, and end the reply with the approval question and answer guide it prints.`);
 });

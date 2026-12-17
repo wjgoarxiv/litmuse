@@ -30,8 +30,10 @@ function lit(ws, sid, prompt) {
   turn += 1;
   const r = runHook('user-prompt-submit', { prompt, session_id: sid, turn_id: `t${turn}`, cwd: ws }, ws);
   const ctx = r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
-  return { ...r, ctx, bytes: Buffer.byteLength(ctx) };
+  // The cap is for the note itself: the writing rule rides once on a session's first `lit` prompt (QUIET-NO-LIT S3).
+  return { ...r, ctx, bytes: Buffer.byteLength(ctx.replace(`\n${PROSE_RULE}`, '')) };
 }
+const PROSE_RULE = readFileSync(join(HOOKS, '..', 'context', 'writing-prose.md'), 'utf8').trim();
 
 const isFull = (ctx, route) => /read_skill id `plugin:litmuse:/.test(ctx) && ctx.includes(`plugin:litmuse:${route}`) && ctx.includes(`LIT IGNITED · ${route}`);
 const noReread = (ctx) => !/read_skill|plugin:litmuse:|SKILL/.test(ctx);
@@ -97,6 +99,8 @@ test('re-entry (c): a new session finds the started plan and loads start-work on
   lit(ws, 'c2', 'lit start plans/cache.md');
   const resumed = lit(ws, 'c3', 'lit continue');
   assert.ok(resumed.bytes <= CONTINUE_CAP, `${resumed.bytes} B`);
+  assert.ok(resumed.ctx.endsWith(`\n${PROSE_RULE}`), 'the new session\'s first lit prompt carries the writing rule once');
+  assert.ok(!lit(ws, 'c3', 'lit continue').ctx.includes(PROSE_RULE), 'and the next one does not');
   assert.match(resumed.ctx, /resum/i);
   assert.match(resumed.ctx, /plugin:litmuse:start-work/);
   assert.match(resumed.ctx, /plans\/cache\.md/);
@@ -286,7 +290,7 @@ test('re-entry (c): a newer unapproved draft is not resumed in place of the star
 test('re-entry (c): only an unapproved draft means nothing is active', () => {
   const ws = workspace();
   writePlan(ws, 'cache.md', '# Plan\nStatus: assumptions unconfirmed\n- [ ] 1. Wire the cache\n');
-  lit(ws, 'c9', 'lit start plans/cache.md');
+  lit(ws, 'c9', 'lit start');
   lit(ws, 'c9', 'thanks');
   const idle = lit(ws, 'c9', 'lit');
   assert.doesNotMatch(idle.ctx, /resuming/i);
@@ -317,4 +321,15 @@ test('re-entry (c): a bare lit while start-work is active still resumes without 
   assert.ok(next.bytes <= CONTINUE_CAP);
   assert.ok(noReread(next.ctx));
   assert.match(next.ctx, /plans\/a\.md/);
+});
+
+// The user's typed start (or `yes`, or `go`) approves the plan; nobody rewrites its Status header, so the header alone
+// must not turn an approved run back into a draft.
+test('re-entry (c): a plan the user approved by starting it resumes whatever its Status header says', () => {
+  const ws = workspace();
+  writePlan(ws, 'cache.md', DRAFT);
+  lit(ws, 'c12', 'lit start plans/cache.md');
+  assert.match(lit(ws, 'c12', 'lit').ctx, /resuming `start-work` on plans\/cache\.md/, 'while the route is live');
+  lit(ws, 'c12', 'thanks');
+  assert.match(lit(ws, 'c12', 'lit').ctx, /resuming `start-work` on plans\/cache\.md/, 'and after a plain prompt');
 });

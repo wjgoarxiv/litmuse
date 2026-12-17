@@ -1,6 +1,6 @@
 ---
 name: litgoal
-description: "Create, check or close a durable goal in .litmuse/goals with criteria, status and evidence."
+description: "Create, check or close a durable goal in .litmuse/goals."
 ---
 
 # litgoal
@@ -26,7 +26,7 @@ Skip the record for a bounded task that finishes inside one session: `lit-loop`'
 - Session id and ledger path: given in the LitMuse activation context. Route state is hook-owned and lives outside the workspace.
 - The native goal: `get_goal` returns Muse's goal block `{objective, status, percentComplete, currentWork?, nextWork?, createdAtMs?, updatedAtMs?}`. `status` is a free string and `percentComplete` is carried verbatim. Muse keeps one goal per session (host verbs: set, edit, pause, resume, clear; edit replaces the objective), so the criteria always live in the record.
 - The brief: the user's words, a spec in `.litmuse/interview/<slug>-spec.md`, or the Goal block of an approved `plans/<slug>.md`.
-- Supporting files (`<skill-dir>` is the directory of the SKILL.md path that `read_skill` returned): `<skill-dir>/templates/goal.json` is the record skeleton; `<skill-dir>/scripts/check-goal.mjs` validates a record and tests its evidence on disk (`node <skill-dir>/scripts/check-goal.mjs .litmuse/goals/<slug>.json [--json]`; it needs `node` and writes nothing).
+- Supporting files (`<skill-dir>` is the directory of the SKILL.md path that `read_skill` returned): `<skill-dir>/templates/goal.json` is the record skeleton; `<skill-dir>/scripts/check-goal.mjs` validates a record and tests its evidence on disk (`node <skill-dir>/scripts/check-goal.mjs .litmuse/goals/<slug>.json [--json]`; it needs `node` and writes nothing). `<skill-dir>/scripts/litgoal.mjs` is the writer for the record, steering, evidence, unknowns and status, so those parts of the record are never hand-edited: `create-goals <slug> --objective "<sentence>" --criterion "<text>"...` (a new record, every criterion open; an existing slug is refused); `steer <record> --kind <kind> --directive "<text>" --evidence <file> --rationale "<text>"` (the table under steer; free text or a directive that weakens completion is refused); `status <record>` (each criterion pass, open or `stale (<file> changed)`, open unknowns, last steering); `record-evidence <record> <cN> <file>... [--inputs <file>...]` (attaches the files, binds a pass to each input's SHA-256 so a later change reads as stale and reopens the criterion, and sets pass only when the evidence is backed); `unknown add <record> --kind KK|KU|UK|UU --text "<question>" [--critical] [--probe "<command>" | --ask-user]` (a KU, UK or UU item needs a probe, or `--ask-user` when only the user can answer it); `unknown resolve <record> <uN> --evidence <file>`; `native-worker --condition "<one line>" [--mode print|bg] [--name <n>] [--execute]` (a dry run that prints the `muse exec "/goal …"` command unless `--execute`; a condition with a slash command, a line break or secret-like text is refused with exit 64; `bg` needs `--name` and writes `.litmuse/workers/<name>.log`). An open critical unknown or a stale input blocks completion: check-goal refuses a done record with either. At turn end the Stop hook sends an active goal back to its next open criterion (a stale one first, then a critical unknown it can probe) at most 8 times or for 30 minutes from the first hold, and never when its counter `.litmuse/goals/<slug>.autoloop.json` cannot be written; a pause word ends that turn; only user questions left means stop and ask them (`needs_user_decision`).
 
 ### Schema
 
@@ -117,7 +117,7 @@ Muse keeps one goal per session, driven by three tools whose arguments follow th
 
 | `get_goal` result | Action | `native.state` |
 | --- | --- | --- |
-| no active goal | `create_goal` with `objective` set to the objective sentence | `created` |
+| no active goal | `create_goal` with `objective` set to the objective sentence, only when the user asked for a goal (`lit goal`, or a goal by name); otherwise keep the record alone | `created` or `unavailable` |
 | active goal with the same objective | adopt it, create nothing | `adopted` |
 | active goal with a different objective | adopt nothing and overwrite nothing: report the conflict, keep the record, replace the native objective only on the user's explicit word | `conflict` |
 | active goal tagged `[lit:<id>]` (set at plan approval) | adopt it; `.litmuse/goal/owner.json` names its plan and check | `adopted` |
@@ -140,7 +140,7 @@ Run by the running route (`lit-loop`, `start-work`) or by the user asking to rec
 
 ### steer (change of course)
 
-Steering is structured and evidence-backed; ordinary prose in a prompt changes nothing in the record. Every entry needs `evidence` and `rationale`; an entry without both is refused and logged as a `decision` line saying so.
+Steering is structured and evidence-backed; ordinary prose in a prompt changes nothing in the record. Write it with `litgoal.mjs steer`. Every entry needs `evidence` and `rationale`; an entry without both is refused and logged as a `decision` line saying so.
 
 | Kind | Use when | Effect |
 | --- | --- | --- |

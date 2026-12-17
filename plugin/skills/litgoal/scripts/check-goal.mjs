@@ -8,6 +8,7 @@
 // Evidence paths resolve against --root (default: the current directory).
 // Exit 0 = record valid and every claimed pass is backed; 1 = findings; 2 = usage or unreadable record.
 
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
@@ -17,6 +18,25 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 const attemptOf = (path) => Number(/-a(\d+)-/u.exec(basename(path))?.[1] ?? 1);
 const kindOf = (path) => /-(red|green|surface|cleanup)(?=[.-]|$)/u.exec(basename(path))?.[1] ?? 'other';
+
+/** The SHA-256 of a file, or null when it cannot be read. */
+export function inputHash(path) {
+  try {
+    return createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+/** X10: per criterion, the bound input files that changed or vanished since its evidence was recorded. */
+export function staleInputs(record, root = process.cwd()) {
+  const stale = {};
+  for (const c of Array.isArray(record?.criteria) ? record.criteria : []) {
+    const changed = (Array.isArray(c?.inputs) ? c.inputs : []).filter((i) => inputHash(resolve(root, String(i.path))) !== i.sha256).map((i) => String(i.path));
+    if (changed.length) stale[c.id] = changed;
+  }
+  return stale;
+}
 
 export function checkGoal(record, root = process.cwd()) {
   const problems = [];
@@ -52,12 +72,20 @@ export function checkGoal(record, root = process.cwd()) {
     if (!kinds.has('green')) gaps.push('no current-attempt green evidence');
     if (!kinds.has('surface')) gaps.push('no current-attempt surface evidence');
     if (!cleaned) gaps.push('no cleanup receipt');
+    for (const input of Array.isArray(c.inputs) ? c.inputs : []) {
+      if (inputHash(resolve(root, String(input?.path))) !== input?.sha256) gaps.push(`stale input ${input?.path}`);
+    }
     if (c.status === 'pass' && gaps.length) demotions.push({ id: c.id, gaps });
     rows.push({ id: c.id, status: c.status, attempt, evidence: files.length + ledgerRefs.length, backed: gaps.length === 0, gaps });
   }
 
   const allPass = rows.length > 0 && rows.every((r) => r.status === 'pass' && r.backed);
   const open = (record.blockers ?? []).filter((b) => b && b.resolved !== true);
+  // X09: an open critical unknown blocks completion; an open KU, UK or UU item needs a probe or a user question.
+  const unknowns = Array.isArray(record.unknowns) ? record.unknowns : [];
+  for (const u of unknowns.filter((x) => x?.status === 'open' && x.kind !== 'KK' && !x.probe && !x.askUser)) bad(`unknown ${u.id} (${u.kind}) has no probe`);
+  const critical = unknowns.filter((u) => u?.status === 'open' && u.critical);
+  if (record.status === 'done' && critical.length) bad(`status is done with an open critical unknown ${critical.map((u) => u.id).join(', ')}`);
   if (record.status === 'done' && !allPass) bad('status is done but not every criterion is a backed pass');
   if (record.status === 'done' && open.length) bad('status is done with unresolved blockers');
   if (record.status === 'done' && record.verdict?.result !== 'met') bad('status is done but verdict.result is not "met"');
@@ -65,7 +93,7 @@ export function checkGoal(record, root = process.cwd()) {
   if (record.verdict?.result === 'not met' && !record.verdict.reason) bad('verdict "not met" needs a reason');
   if (open.some((b) => b.source === 'review') && record.status === 'active') bad('open review blocker: status should be review_blocked');
 
-  return { ok: problems.length === 0 && demotions.length === 0, problems, demotions, rows, canClose: allPass && open.length === 0 && problems.length === 0 };
+  return { ok: problems.length === 0 && demotions.length === 0, problems, demotions, rows, canClose: allPass && open.length === 0 && critical.length === 0 && problems.length === 0 };
 }
 
 export function run(argv = process.argv.slice(2)) {

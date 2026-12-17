@@ -1,6 +1,6 @@
 ---
 name: lsp-setup
-description: "Pick, verify and document language servers and CLI checkers per language; prints install commands."
+description: "Pick, verify and document language checkers per language."
 ---
 
 # LSP setup: servers and checkers, verified but never installed by LitMuse

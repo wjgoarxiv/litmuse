@@ -90,6 +90,22 @@ test('foreign rules file is reported as INFO when present', async () => {
   assert.match(out.text(), /INFO foreign rules: ~\/\.claude\/CLAUDE\.md/);
 });
 
+test('doctor names the opt-in percent handoff and says when a compacted run resumes', async () => {
+  const { env } = sandbox();
+  await install({ env, flags: { yes: true, approve: true }, interactive: false, print: quiet });
+  const out = collect();
+  const code = await doctor({ env, flags: {}, print: out.print });
+  assert.equal(code, 0, out.text());
+  const line = out.text().split('\n').find((l) => l.startsWith('INFO handoff: '));
+  assert.ok(line, out.text());
+  assert.match(line, /lit-handoff auto on <percent>/);
+  assert.match(line, /session log/);
+  assert.match(line, /cannot start a compaction or a turn/);
+  assert.doesNotMatch(line, /no percent trigger|no context usage/);
+  assert.match(line, /\.litmuse\/handoff\/latest\.md/);
+  assert.match(line, /waits for your next message/);
+});
+
 test('doctor --json emits machine-readable rows', async () => {
   const { env } = sandbox();
   await install({ env, flags: { yes: true }, interactive: false, print: quiet });
@@ -111,4 +127,11 @@ test('doctor expects every skill folder, including one the manifest forgot', asy
   mkdirSync(join(copy, 'skills', 'orphan-skill'));
   writeFileSync(join(copy, 'skills', 'orphan-skill', 'SKILL.md'), '---\nname: orphan-skill\ndescription: "x"\n---\n');
   assert.ok(expectedSkillIds(copy).includes('plugin:litmuse:orphan-skill'));
+});
+
+test('C13 doctor says automatic update is off and why, and names the update command', async () => {
+  const { env } = sandbox();
+  const out = collect();
+  await doctor({ env, flags: { offline: true }, print: out.print });
+  assert.match(out.text(), /auto update.*off: an update asks you to approve the changed hooks again in Muse.*@latest update/);
 });

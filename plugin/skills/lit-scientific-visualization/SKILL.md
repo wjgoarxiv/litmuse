@@ -1,6 +1,6 @@
 ---
 name: lit-scientific-visualization
-description: "Figures from data: LitFamily extension (wjgoarxiv-skills, figures); hands over or gives install line."
+description: "Figures from data: LitFamily extension (figures); hands over or gives install line."
 ---
 
 # lit-scientific-visualization is now a LitFamily extension

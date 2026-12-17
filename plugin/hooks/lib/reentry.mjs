@@ -13,8 +13,9 @@ export function liveRoute(state) {
 const UNAPPROVED = /^Status:\s*(awaiting approval|assumptions unconfirmed)/im;
 
 // Work a bare `lit` can pick up: an approved plan under plans/ that still has an open row and was already started
-// with start-work in some session of this workspace (the hooks journal every route change).
-export function resumablePlan(cwd) {
+// with start-work in some session of this workspace (the hooks journal every route change). `approved` is the plan the
+// user approved by starting it in this session; its header may still say otherwise, because nothing rewrites it.
+export function resumablePlan(cwd, approved = null) {
   const journals = sessionPath(cwd, 'probe');
   if (!journals) return null;
   const dir = dirname(journals);
@@ -29,7 +30,7 @@ export function resumablePlan(cwd) {
   let best = null;
   for (const name of readdirSync(plans).filter((f) => f.endsWith('.md'))) {
     const text = readFileSync(join(plans, name), 'utf8');
-    if (UNAPPROVED.test(text)) continue;
+    if (UNAPPROVED.test(text) && `plans/${name}` !== approved) continue;
     const row = /^- \[ \] (\d+|F\d+)\./m.exec(text);
     const mtime = statSync(join(plans, name)).mtimeMs;
     if (row && (!best || mtime > best.mtime)) best = { file: `plans/${name}`, row: row[1], mtime };

@@ -1,6 +1,6 @@
 {
   "name": "@litfamily/litmuse",
-  "version": "0.1.30",
+  "version": "1.1.0",
   "description": "Installer for LitMuse: skills, hooks and agents that help Meta's Muse Code plan, build, check and hand off work.",
   "keywords": [
     "muse",
@@ -22,7 +22,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --import ./test/support/suite-temp.mjs test/*.test.mjs",
     "check:version": "node scripts/check-version.mjs",
     "scan:legacy-tokens": "node scripts/scan-legacy-tokens.mjs",
     "qa:muse": "node scripts/qa-muse-surface.mjs",
@@ -31,6 +31,7 @@
     "sync:digests": "node scripts/sync-hook-digests.mjs",
     "check:digests": "node scripts/sync-hook-digests.mjs --check",
     "sync:lock": "node scripts/sync-skills-lock.mjs",
+    "postinstall": "node lib/postinstall.mjs",
     "eval:routing": "node scripts/routing-eval.mjs dev"
   },
   "files": [

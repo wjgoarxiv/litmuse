@@ -130,3 +130,25 @@ test('the prompt hook appends the plan block to a full activation and records th
   const plain = JSON.parse(run('lit add a --shout flag with a test', 'plan-b').stdout);
   assert.doesNotMatch(plain.hookSpecificOutput.additionalContext, /skill-plan/);
 });
+
+test('the word architecture or 설계 alone is no risky design ask', () => {
+  for (const prompt of ['lit fix the typo in the architecture notes', 'lit draw an architecture diagram', 'lit 설계 문서 오타 고쳐줘', 'lit add arm64 to the architecture list']) {
+    assert.ok(!planFor(prompt)?.entries.some((e) => e.id === 'lit-crucible'), prompt);
+  }
+  for (const prompt of ['lit design the architecture of the sync service', 'lit change the plugin architecture', 'lit 동기화 서버 설계해줘', 'lit 플러그인 아키텍처 바꿔줘']) {
+    assert.equal(planFor(prompt).entries[1].id, 'lit-crucible', prompt);
+  }
+});
+
+test('one activation never says "load no other skill" beside a plan that requires companions', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'litmuse-plan-ws-'));
+  const env = { ...process.env, ...noCopies(), XDG_STATE_HOME: mkdtempSync(join(tmpdir(), 'litmuse-plan-state-')) };
+  const context = (prompt, sid) => JSON.parse(spawnSync(process.execPath, [join(HOOKS, 'user-prompt-submit.mjs')], {
+    input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt, session_id: sid, turn_id: 't1', cwd: ws }), cwd: ws, encoding: 'utf8', env,
+  }).stdout).hookSpecificOutput.additionalContext;
+  const planned = context('lit build the pricing page', 'conflict-a');
+  assert.match(planned, /Every skill in this plan is required/);
+  assert.doesNotMatch(planned, /load no other skill/);
+  assert.match(planned, /load only the skills the skill plan below names/);
+  assert.match(context('lit add a --shout flag with a test', 'conflict-b'), /load no other skill/);
+});

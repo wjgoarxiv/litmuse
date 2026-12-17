@@ -1,6 +1,6 @@
 ---
 name: structural-search
-description: "Find or rewrite code by syntax shape with ast-grep: preview a codemod, then apply it safely."
+description: "Find or rewrite code by syntax shape with ast-grep."
 ---
 
 # structural-search: find and rewrite code by its tree shape

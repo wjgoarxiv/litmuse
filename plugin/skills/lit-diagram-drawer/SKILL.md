@@ -1,6 +1,6 @@
 ---
 name: lit-diagram-drawer
-description: "Diagrams: LitFamily extension (wjgoarxiv-skills, figures); hands over or gives install line."
+description: "Diagrams: LitFamily extension (figures); hands over or gives install line."
 ---
 
 # lit-diagram-drawer is now a LitFamily extension
