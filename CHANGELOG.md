@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 — 2026-12-18
+
+- A start-work run no longer treats a tracked script as written by the run when git already held its exact text before the run started. A worktree checked out during a run no longer blocks its own scripts.
+- A `BLOCKED:` note after a finished sentence, or after `- `, under a plan row now marks the row.
+- The ten hook digests changed, so Muse asks you to approve the LitMuse hooks again (`muse plugins approve litmuse:hook:<id>`).
+
 ## 1.1.1 — 2026-12-17
 
 - The ctx readout on the LitMuse card now follows `lit-handoff auto on <N>`: the percent and its gauge turn yellow from N-10 and red from N, so you see the handoff coming. With auto handoff off, the colours are the same as before.

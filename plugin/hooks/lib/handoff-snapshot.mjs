@@ -1,6 +1,6 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync, writeFileSync, readdirSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { activeRoute, readSession, workspaceOf, safeId } from './common.mjs';
+import { activeRoute, readSession, rowNote, workspaceOf, safeId } from './common.mjs';
 import { clip } from './redact.mjs';
 import { inOwnFolder } from './workflow-stack.mjs';
 
@@ -55,9 +55,8 @@ function newestFiles(dir, ext) {
     .map((f) => ({ f, m: statSync(f).mtimeMs })).sort((a, b) => b.m - a.m).slice(0, 50).map((x) => x.f);
 }
 
-// Rows at column zero outside code fences, as start-work counts them. An open row with an indented `BLOCKED:` or
-// `IMPOSSIBLE:` line under it is held, not next.
-const ROW_NOTE = /^\s+(?:[-*]\s+)?(?:BLOCKED|IMPOSSIBLE):/u;
+// Rows at column zero outside code fences, as start-work counts them. An open row with a `BLOCKED:` or `IMPOSSIBLE:`
+// note under it (`rowNote`, the run's own reading) is held, not next.
 function planRows(text) {
   let fenced = false;
   const open = [];
@@ -68,7 +67,7 @@ function planRows(text) {
     if (fenced) continue;
     if (/^- \[ \] /.test(line)) open.push(last = { line, held: false });
     else if (/^- \[[xX]\] /.test(line)) { ticked += 1; last = null; }
-    else if (last && ROW_NOTE.test(line)) last.held = true;
+    else if (last && rowNote(line)) last.held = true;
     else if (/^\S/.test(line)) last = null;
   }
   return { open, ticked };

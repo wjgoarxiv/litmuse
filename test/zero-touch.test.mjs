@@ -2,7 +2,7 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -692,5 +692,77 @@ test('F2 #10: ask mode refuses a command over 4096 bytes at once, never parks or
     }
     assert.equal(state(p).run.parked.length, 0, 'nothing parked');
     assert.equal(bash(p, 'git status').code, 0, 'a normal command is unaffected');
+  } finally { cleanup(p); }
+});
+
+// A fresh checkout (a worktree the run made) gives tracked files a new time but the same bytes. A file whose exact bytes git
+// stored as an object before the run started is the project's own text, not a script this run wrote. Nothing git reports
+// (status, log, committer dates, the index) takes part, so none of it can vouch for a script the run wrote.
+const STARTS = 'import { execFileSync } from "node:child_process";\nexecFileSync(process.execPath, ["-e", "0"]);\n';
+const gitIn = (cwd, args, env = {}) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+const later = () => new Date(Date.now() + 2000);
+const pauseMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const commitTools = (p, names) => {
+  for (const name of names) writeFileSync(join(p.root, name), STARTS);
+  gitIn(p.root, ['add', ...names]);
+  gitIn(p.root, ['commit', '-q', '-m', 'tools']);
+  pauseMs(30);
+};
+
+for (const autonomy of ['zero-touch', 'ask']) {
+  test(`stored before the run (${autonomy}): a tracked unchanged script with a new time runs; edited, untracked and run-committed ones do not`, () => {
+    const p = project({ autonomy });
+    try {
+      commitTools(p, ['tool.mjs', 'edited.mjs']);
+      start(p);
+      utimesSync(join(p.root, 'tool.mjs'), later(), later());
+      writeFileSync(join(p.root, 'edited.mjs'), `${STARTS}// changed in the run\n`);
+      writeFileSync(join(p.root, 'fresh.mjs'), `${STARTS}// new in the run\n`);
+      assert.equal(bash(p, 'node tool.mjs').code, 0, 'tracked and unchanged');
+      assert.equal(bash(p, 'node edited.mjs').code, 2, 'changed after the run started');
+      assert.equal(bash(p, 'node fresh.mjs').code, 2, 'untracked');
+      gitIn(p.root, ['add', 'fresh.mjs']);
+      gitIn(p.root, ['commit', '-q', '-m', 'run commit'], { GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z', GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z' });
+      assert.equal(bash(p, 'node fresh.mjs').code, 2, 'committed by the run itself, even with an old date');
+      if (autonomy === 'ask') {
+        const held = state(p).run.parked.filter((s) => s.held);
+        assert.deepEqual(held.map((s) => s.command).sort(), ['node edited.mjs', 'node fresh.mjs'].sort(), 'only run-written scripts are held');
+      }
+    } finally { cleanup(p); }
+  });
+}
+
+test('stored before the run (ask): a script in a worktree the run checked out is not held', () => {
+  const p = project({ autonomy: 'ask' });
+  try {
+    commitTools(p, ['tool.mjs']);
+    gitIn(p.root, ['gc', '-q']);
+    start(p);
+    pauseMs(30);
+    gitIn(p.root, ['worktree', 'add', '-q', '-b', 'run-wt', join(p.root, 'build', 'wt')]);
+    const r = bash(p, 'node build/wt/tool.mjs');
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal((state(p).run.parked ?? []).length, 0, 'nothing parked or held');
+    writeFileSync(join(p.root, 'build', 'wt', 'tool.mjs'), `${STARTS}// edited\n`);
+    assert.equal(bash(p, 'node build/wt/tool.mjs').code, 2, 'an edit in the worktree is still run-written');
+    assert.ok(state(p).run.parked.some((s) => s.held && s.command === 'node build/wt/tool.mjs'));
+  } finally { cleanup(p); }
+});
+
+test('stored before the run: a pathspec-magic name and an assume-unchanged edit still count as run-written', () => {
+  const p = project();
+  try {
+    writeFileSync(join(p.root, 'tool.mjs'), 'console.log("ok");\n');
+    writeFileSync(join(p.root, 'hidden.mjs'), 'console.log("ok");\n');
+    gitIn(p.root, ['add', 'tool.mjs', 'hidden.mjs']);
+    gitIn(p.root, ['commit', '-q', '-m', 'tools']);
+    pauseMs(30);
+    start(p);
+    mkdirSync(join(p.root, 'sub'), { recursive: true });
+    writeFileSync(join(p.root, 'sub', ':(top)tool.mjs'), STARTS);
+    assert.equal(bash(p, "node 'sub/:(top)tool.mjs'").code, 2, 'pathspec magic name');
+    writeFileSync(join(p.root, 'hidden.mjs'), STARTS);
+    gitIn(p.root, ['update-index', '--assume-unchanged', 'hidden.mjs']);
+    assert.equal(bash(p, 'node hidden.mjs').code, 2, 'assume-unchanged edit');
   } finally { cleanup(p); }
 });

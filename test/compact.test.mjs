@@ -188,6 +188,18 @@ test('M02 the snapshot names the run plan, its first workable row, and a fresh H
   assert.doesNotMatch(text, /Newer plan row/);
 });
 
+// The snapshot reads a row note the way the run does: after a finished sentence it marks, inside a sentence it does not.
+test('M02 a marker after a finished sentence holds the row; one inside a sentence does not', () => {
+  const ws = workspace();
+  mkdirSync(join(ws, 'plans'), { recursive: true });
+  writeFileSync(join(ws, 'plans', 'run.md'), '# Run\n\nStatus: approved\n\n## Todos\n\n- [ ] 1. Pushed row\n  Committed 4e2775b. BLOCKED: step #1: the push needs the user\n- [ ] 2. Example row\n  If it fails, write BLOCKED: and a reason, e.g. BLOCKED: x\n\n## Done when\n\ncheck: `node ok.mjs`\n');
+  runHook('user-prompt-submit', { prompt: 'lit start plans/run.md', session_id: 'm2b', turn_id: 't1', cwd: ws }, ws);
+  compact(ws, 'm2b');
+  const text = readFileSync(latest(ws), 'utf8');
+  assert.match(text, /next open row: - \[ \] 2\. Example row/);
+  assert.match(text, /BLOCKED or IMPOSSIBLE: row 1\b/);
+});
+
 test('M02 an old HANDOFF.md is not named', () => {
   const ws = workspace();
   writeFileSync(join(ws, 'HANDOFF.md'), '# Handoff\n');

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, refreshSession, safeId, withSessionLock, workspaceOf, writeSession } from './common.mjs';
+import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, refreshSession, rowNote, safeId, withSessionLock, workspaceOf, writeSession } from './common.mjs';
 import { readStage, recordRoute, recordWaiting, stageFile } from './stage.mjs';
 import { CHECK_ALLOWLIST, FALSIFY_TIMEOUT_MS, GOAL_SELF_END } from './goal.mjs';
 import { NETWORK_READ_WHY, classifyCommand, classifyWrite, heldIsOutward, tokenize, within } from './shell-verdict.mjs';
@@ -66,7 +66,6 @@ export { GOAL_SELF_END };
 // --- plan ----------------------------------------------------------------------------------------------------
 
 const PLAN_ROW = /^- \[( |x|X)\] (\d+|F\d+)\. ?(.*)$/;
-const ROW_NOTE = /^\s+(?:[-*]\s+)?(BLOCKED|IMPOSSIBLE):\s*(.+)$/;
 const SKIP_NOTE_LINE = /^\s+(?:[-*]\s+)?SKIPPED \(lit skip-row\):/;
 const CHARTER = /^Run charter:[ \t]*commit on (\S+) in (\S+?)[ \t]*$/;
 const SCOPE_ROOT = /^Scope roots?:[ \t]*(\S+)[ \t]*\(([a-z, -]+)\)[ \t]*$/;
@@ -92,10 +91,10 @@ export function parsePlan(text) {
     const row = PLAN_ROW.exec(line);
     if (row) { rows.push({ done: row[1] !== ' ', id: row[2], title: row[3].trim(), blocked: null, blockedNotes: [], impossible: null, skipped: false, depends: [] }); inRow = true; continue; }
     if (/^#{1,6}\s/.test(line)) inRow = false;
-    const note = ROW_NOTE.exec(line);
+    const note = rowNote(line);
     if (note && rows.length && !rows[rows.length - 1].done) {
-      rows[rows.length - 1][note[1] === 'BLOCKED' ? 'blocked' : 'impossible'] = note[2].trim();
-      if (note[1] === 'BLOCKED') rows[rows.length - 1].blockedNotes.push(note[2].trim());
+      rows[rows.length - 1][note.kind === 'BLOCKED' ? 'blocked' : 'impossible'] = note.reason;
+      if (note.kind === 'BLOCKED') rows[rows.length - 1].blockedNotes.push(note.reason);
     }
     if (rows.length && SKIP_NOTE_LINE.test(line)) rows[rows.length - 1].skipped = true;
     const dep = inRow ?/^\s+(?:[-*]\s+)?Depends on\s*:\s*(.+)$/i.exec(line) : null;

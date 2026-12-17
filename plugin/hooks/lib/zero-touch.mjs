@@ -1,7 +1,9 @@
-import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { branchHeads, gitRoot, globHits, locate, protectedReason, within } from './shell-verdict.mjs';
 import { baseName, carriedText, commandOf, decodeAnsiC, findExecs, isShell, lexShell } from './shell-parse.mjs';
 
@@ -609,9 +611,108 @@ const readSmall = (path) => {
     return null;
   }
 };
+// A fresh checkout (a worktree the run made) gives tracked files a new time but the same bytes. A file whose exact bytes
+// git already stored as an object before the run started is the project's own text, not a script this run wrote. The
+// object store is read directly and no git runs, so no config, filter, pathspec, index flag or committer date the run
+// could shape takes part. Only a loose object (which must hash to its own name) or a pack index whose change time is older
+// than the run counts, and only on the project's own disk: a process cannot set a change time back there, but it can on a
+// volume it mounted. Any doubt counts the file as written by the run.
+const GIT_POINTER_BYTES = 4096;
+function objectStore(file) {
+  for (let at = dirname(file); ; at = dirname(at)) {
+    const dotGit = join(at, '.git');
+    const stats = lstatSync(dotGit, { throwIfNoEntry: false });
+    if (stats) {
+      let gitDir = dotGit;
+      try {
+        if (stats.isFile() && stats.size <= GIT_POINTER_BYTES) {
+          const pointer = /^gitdir:[ \t]*(.+?)[ \t]*$/mu.exec(readFileSync(dotGit, 'utf8'))?.[1];
+          if (!pointer) return null;
+          gitDir = resolve(at, pointer);
+        } else if (!stats.isDirectory()) return null;
+      } catch {
+        return null;
+      }
+      let common = gitDir;
+      try { common = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim()); } catch { /* a main checkout has none */ }
+      let format = 'sha1';
+      try {
+        if (/^[ \t]*objectformat[ \t]*=[ \t]*sha256[ \t]*$/imu.test(readFileSync(join(common, 'config'), 'utf8'))) format = 'sha256';
+      } catch { /* sha1 unless the repository says otherwise */ }
+      return { objects: join(common, 'objects'), format };
+    }
+    if (dirname(at) === at) return null;
+  }
+}
+const oldOnDisk = (stats, dev, since) => stats?.isFile() === true && stats.dev === dev && stats.ctimeMs < since;
+function looseBefore({ objects, format }, id, dev, since) {
+  const path = join(objects, id.slice(0, 2), id.slice(2));
+  const stats = lstatSync(path, { throwIfNoEntry: false });
+  if (!oldOnDisk(stats, dev, since) || stats.size > MAX_SCRIPT * 2) return false;
+  try {
+    return createHash(format).update(inflateSync(readFileSync(path))).digest('hex') === id;
+  } catch {
+    return false;
+  }
+}
+// A version-2 pack index: magic, version, a 256-entry fan-out table, then the sorted object names.
+function indexLists(path, want) {
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const head = Buffer.alloc(8 + 1024);
+    if (readSync(fd, head, 0, head.length, 0) !== head.length || head.readUInt32BE(0) !== 0xff744f63 || head.readUInt32BE(4) !== 2) return false;
+    let low = want[0] ? head.readUInt32BE(8 + (want[0] - 1) * 4) : 0;
+    let high = head.readUInt32BE(8 + want[0] * 4);
+    const name = Buffer.alloc(want.length);
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (readSync(fd, name, 0, name.length, head.length + middle * name.length) !== name.length) return false;
+      const order = Buffer.compare(name, want);
+      if (order === 0) return true;
+      if (order < 0) low = middle + 1;
+      else high = middle;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+function packedBefore({ objects }, id, dev, since) {
+  let names;
+  try { names = readdirSync(join(objects, 'pack')); } catch { return false; }
+  const want = Buffer.from(id, 'hex');
+  return names.some((name) => {
+    if (!name.endsWith('.idx')) return false;
+    const path = join(objects, 'pack', name);
+    return oldOnDisk(lstatSync(path, { throwIfNoEntry: false }), dev, since) && indexLists(path, want);
+  });
+}
+function storedBeforeRun(path, ctx) {
+  let dev;
+  let real;
+  let bytes;
+  try {
+    if (!ctx.root) return false;
+    dev = statSync(ctx.root).dev;
+    real = realpathSync(path);
+    if (statSync(real).size > MAX_SCRIPT) return false;
+    bytes = readFileSync(real);
+  } catch {
+    return false;
+  }
+  const store = objectStore(real);
+  if (!store) return false;
+  const id = createHash(store.format).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  return looseBefore(store, id, dev, ctx.since) || packedBefore(store, id, dev, ctx.since);
+}
+// Changed since the run started, unless git stored these exact bytes before it.
+const changedInRun = (path, at, ctx) => Boolean(ctx.since) && at >= ctx.since && !storedBeforeRun(path, ctx);
 const writtenSince = (path, ctx) => {
   const stamp = stampOf(path);
-  return Boolean(stamp && (stamp.odd || (ctx.since && stamp.at >= ctx.since)));
+  return Boolean(stamp && (stamp.odd || changedInRun(path, stamp.at, ctx)));
 };
 
 // What the text of a script says, by language: a shell script as shell text, other languages as code, an unknown one as both.
@@ -639,7 +740,7 @@ function fileRule(path, program, state) {
   const stamp = stampOf(abs);
   if (!stamp) return null;
   if (stamp.odd) return RULE.unchecked;
-  if (!state.ctx.since || stamp.at < state.ctx.since) return null;
+  if (!changedInRun(abs, stamp.at, state.ctx)) return null;
   if (stamp.size > MAX_SCRIPT) return RULE.unchecked;
   const text = readSmall(abs);
   if (text === null) return RULE.unchecked;

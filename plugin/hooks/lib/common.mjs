@@ -366,3 +366,15 @@ export function newerThan(a, b) {
   }
   return false;
 }
+
+// A `BLOCKED:` or `IMPOSSIBLE:` note under a plan row, read the same way by the run and the compaction snapshot. With inline
+// code masked, the line starts with the marker (after `- ` or `* `) or has it right after a finished sentence
+// ("Committed abc. BLOCKED: …"). A mention inside a sentence ("write BLOCKED: …"), in backticks, after "e.g." and the
+// like, or after a bare ")" is not a marker. Returns `{ kind, reason }` with the reason from the unmasked line, or null.
+const NOTE_AT_START = /^\s+(?:[-*]\s+)?(BLOCKED|IMPOSSIBLE):\s*(?=\S)/u;
+const NOTE_AFTER_SENTENCE = /^\s+\S.*?(?<!\b(?:e\.g|i\.e|etc|cf|vs))(?:[.;!?]|\.\))\s+(BLOCKED|IMPOSSIBLE):\s*(?=\S)/u;
+export function rowNote(line) {
+  const masked = String(line).replace(/`[^`]*`/gu, (span) => 'x'.repeat(span.length));
+  const hit = NOTE_AT_START.exec(masked) ?? NOTE_AFTER_SENTENCE.exec(masked);
+  return hit ? { kind: hit[1], reason: String(line).slice(hit[0].length).trim() } : null;
+}
