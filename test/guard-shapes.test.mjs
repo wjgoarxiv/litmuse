@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
 import { classifyCommand } from '../plugin/hooks/lib/shell-verdict.mjs';
@@ -116,6 +116,8 @@ const CLASSES = {
     "bash -c 'rm -rf ~/x'", 'sh -c "rm -rf /"', "eval 'rm -rf $HOME/x'", "bash <<< 'rm -rf ~/x'", "env -S 'rm -rf ~/x'", "find . -exec sh -c 'rm -rf ~/x' \\;",
     "xargs -I{} sh -c 'rm -rf ~/x'", `python3 -c 'import shutil;shutil.rmtree("/Users")'`,
   ],
+  // The home roots are paths on every system (on Linux `/Users` is not there), and a bare name after `cd` is a path from there.
+  'home roots and bare names after cd': ['rm -rf /home', 'rm -rf /Users/x', 'cd / && rm -rf Users', 'cd .git && rm -rf hooks', `cd .. && rm -rf ${basename(ROOT)}`],
   'macOS open of a script': ['open -a Terminal x.sh', 'open x.command'],
   'su': ['su root -c ls', 'sudo -n true', 'doas ls'],
 };

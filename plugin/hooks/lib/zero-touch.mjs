@@ -1266,6 +1266,7 @@ function canWrite(command) {
 }
 
 const DEVICES = /^\/dev\/(?:null|stdout|stderr|tty|fd\/\d+)$/u;
+const HOME_ROOTS = /^\/(?:Users|home)(?:\/|$)/u;
 const URL_WORD = /[a-z][\w+.-]*:\/\/\S*/giu;
 const DELETE_LIKE = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'chmod', 'chown', 'chgrp', 'find']);
 // The installed plugin folder holds the skill scripts a run is told to run; naming it is never a write target.
@@ -1277,11 +1278,15 @@ const insidePlugin = (path) => within(PLUGIN_ROOT, path) || within(realOf(PLUGIN
 function pathWords(command, cwd, home) {
   const all = [];
   const writes = [];
+  const moves = [];
   let here = cwd;
   for (const segment of segmentsOf(command.replace(URL_WORD, ' '))) {
     const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
     const program = basename(tokens[0] ?? '');
-    if (program === 'cd') here = resolve(here, expandHome(tokens[1] ?? '~', home));
+    if (program === 'cd') {
+      here = resolve(here, expandHome(tokens[1] ?? '~', home));
+      moves.push(here);
+    }
     // A segment's program is not a target (a bare name or a system binary); a path that opens a segment cut at a
     // parenthesis is (`open('~/.zshrc')`).
     const checked = tokens.filter((token, index) => index > 0 || (/[/~]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token)));
@@ -1295,16 +1300,19 @@ function pathWords(command, cwd, home) {
         return;
       }
       if (/^\/+$/u.test(expanded) || DEVICES.test(expanded) || expanded.startsWith('-')) return;
-      // An absolute word whose top folder does not exist (a regex literal such as `/a/g`) names nothing writable.
-      if (expanded.startsWith('/') && !expanded.startsWith('/proc/') && !existsSync(`/${expanded.split('/')[1]}`)) return;
-      const pathy = expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.pem$|\.key$|^\.env/u.test(expanded);
+      // An absolute word whose top folder does not exist (a regex literal such as `/a/g`) names nothing writable. The
+      // home roots count on every system: `/Users` is a path on Linux too, where it simply is not there.
+      if (expanded.startsWith('/') && !expanded.startsWith('/proc/') && !HOME_ROOTS.test(expanded) && !existsSync(`/${expanded.split('/')[1]}`)) return;
+      // A program that takes paths (`rm -rf x`) names a path with every operand, a bare name included.
+      const pathy = TARGET_VERBS.has(program) || expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.pem$|\.key$|^\.env/u.test(expanded);
       if (!pathy) return;
       const abs = resolve(here0, expanded);
       all.push(abs);
-      if (!toLast || index === checked.length - 1) writes.push(abs);
+      // `cd` only moves the shell: its folder is checked as a move (below), not as a write target.
+      if (program !== 'cd' && (!toLast || index === checked.length - 1)) writes.push(abs);
     });
   }
-  return { all, writes };
+  return { all, writes, moves };
 }
 
 const secretReason = (path, ctx) => protectedReason(path, ctx.env ?? process.env, false, ctx.root);
@@ -1312,6 +1320,16 @@ const PROTECTED_WRITE = /run state|\.litmuse folder|Muse data|Muse configuration
 function writeRule(path, ctx, writable) {
   if (insideProtected(path) || insideProtected(locate(path).real)) return RULE.protected;
   const why = protectedReason(path, ctx.env ?? process.env, true, ctx.root);
+  if (why) return PROTECTED_WRITE.test(why) ? RULE.protected : RULE.secret;
+  return writable(path) ? null : RULE.outside;
+}
+
+// A folder a command `cd`s into before it writes: refused when it is protected itself or outside the writable roots. A
+// folder that only holds the project (a temp folder the project sits in) is not refused for that; what the command then
+// writes there is checked word by word.
+function moveRule(path, ctx, writable) {
+  if (insideProtected(path) || insideProtected(locate(path).real)) return RULE.protected;
+  const why = protectedReason(path, ctx.env ?? process.env, false, ctx.root);
   if (why) return PROTECTED_WRITE.test(why) ? RULE.protected : RULE.secret;
   return writable(path) ? null : RULE.outside;
 }
@@ -1431,6 +1449,10 @@ export function zeroTouchShell(command, ctx, depth = 0) {
   const writes = [...raw.writes, ...decoded.writes];
   for (const path of writes.filter((p) => !insidePlugin(p))) {
     const rule = writeRule(path, ctx, writable);
+    if (rule) return rule;
+  }
+  for (const path of [...raw.moves, ...decoded.moves].filter((p) => !insidePlugin(p))) {
+    const rule = moveRule(path, ctx, writable);
     if (rule) return rule;
   }
   return null;
