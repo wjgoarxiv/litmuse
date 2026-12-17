@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-17
+
+- The ctx readout on the LitMuse card now follows `lit-handoff auto on <N>`: the percent and its gauge turn yellow from N-10 and red from N, so you see the handoff coming. With auto handoff off, the colours are the same as before.
+- On a narrow card the ctx readout stays; the handoff badge has its own row and never pushes ctx out.
+
 ## 1.1.0 — 2026-12-16
 
 This release moves LitMuse from 0.1.30 to 1.1.0, in step with the other LitFamily products. A start-work run now goes to its end without asking you, `lit` hands the model the key steps of the skills it plans, and a prompt without `lit` is left quiet. Every LitMuse hook changed, so Muse asks you to approve the ten hooks again (`npx @litfamily/litmuse@latest install` offers it, or run `muse plugins approve litmuse:hook:<id>`); an update also re-arms the agent approvals.
