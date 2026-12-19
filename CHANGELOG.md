@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.5 — 2026-12-19
+
+- `lit adhd recap`: a plan marked `Status: dropped` no longer lends its north star to the map, a finished `lit goal` is no longer listed as an open roadmap row, agents that run in herdr panes are named in "Running now", and the Korean next step uses the right particle after a name.
+- The README is a short walk through install, the first request, what you can type, what you see, long runs and extensions, in English and Korean. Everything else moved to `docs/reference.md` and `docs/reference_ko-KR.md`, which now open with a list of contents.
+- The card and install pictures were drawn again from the current release, and the README shows the `lit adhd recap` map.
+
 ## 1.1.4 — 2026-12-19
 
 - `doctor` counts the installed extensions against all ten (it said `10 of 9`), and `extensions check` names a same-name folder once when the project folder and a user folder are the same (run from your home folder), so the count of things to look at is no longer doubled.

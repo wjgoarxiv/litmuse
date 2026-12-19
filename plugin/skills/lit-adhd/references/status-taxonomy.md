@@ -56,5 +56,5 @@ line and never filled in from memory.
 | `resume-frame` | `lit continue` | resume the paused <skill> at <stage> | 멈춘 <skill>(<stage>)을 이어서 |
 | `approve-boundary` | `lit approve` | start-work wants <action> access to <root> | start-work가 <root> <action> 권한을 기다림 |
 | `continue-work` | `go` | keep running <plan> | <plan> 계속 진행 |
-| `start-plan` | `go` | start <plan> with start-work | <plan>을 start-work로 시작 |
+| `start-plan` | `go` | start <plan> with start-work | start-work로 "<plan>" 시작 |
 | `none` | — | no next step on record | 기록된 다음 단계 없음 |

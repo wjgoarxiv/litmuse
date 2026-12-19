@@ -154,6 +154,8 @@ test('RELEASE_CHECKLIST requires the umbrella decode-aware leak scan before any 
 
 test('docs list the lit-plan tool allowlist', async () => {
   const { LIT_PLAN_READ_ONLY_TOOLS } = await import('../plugin/hooks/lib/policy.mjs');
-  const text = readFileSync(join(ROOT, 'README.md'), 'utf8');
-  for (const tool of LIT_PLAN_READ_ONLY_TOOLS) assert.match(text, new RegExp(`\`${tool}\``), tool);
+  for (const page of ['reference.md', 'reference_ko-KR.md']) {
+    const text = readFileSync(join(ROOT, 'docs', page), 'utf8');
+    for (const tool of LIT_PLAN_READ_ONLY_TOOLS) assert.match(text, new RegExp(`\`${tool}\``), `${page}: ${tool}`);
+  }
 });

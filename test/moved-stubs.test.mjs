@@ -166,13 +166,15 @@ test('the look-first and move-aside lines run as printed in bash and zsh: whole 
   }
 });
 
-test('the README Extensions sections carry the same safe lines for any id', () => {
-  for (const f of ['README.md', 'README_ko-KR.md']) {
+test('the reference Extensions sections carry the same safe lines for any id', () => {
+  const noForce = (f, text) => assert.doesNotMatch(text, /install line again with `--force`|설치 줄을 `--force`/, `${f}: no --force advice`);
+  for (const f of ['README.md', 'README_ko-KR.md']) noForce(f, readFileSync(join(ROOT, f), 'utf8'));
+  for (const f of ['docs/reference.md', 'docs/reference_ko-KR.md']) {
     const text = readFileSync(join(ROOT, f), 'utf8');
     for (const line of [preflightLine('<skill>'), moveAsideLine('<skill>'), 'muse skills install <path to your wjgoarxiv-skills clone>/variants/litmuse/<skill> --scope user', 'muse skills uninstall <skill>']) {
       assert.ok(text.includes(line), `${f}: ${line}`);
     }
-    assert.doesNotMatch(text, /install line again with `--force`|설치 줄을 `--force`/, `${f}: no --force advice`);
+    noForce(f, text);
   }
 });
 

@@ -82,14 +82,15 @@ test('X41 postinstall prints the setup line and writes nothing', () => {
   assert.equal(pkg.scripts.postinstall, 'node lib/postinstall.mjs', 'npm runs this script on a global install');
 });
 
-test('X42 and D06 the README names one installer route and leaves app hooks untested', () => {
+test('X42 and D06 the reference names one installer route and leaves app hooks untested', () => {
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
-  assert.match(readme, /npm install -g @litfamily\/litmuse/);
-  assert.match(readme, /only prints that setup line/);
-  assert.match(readme, /no plugin marketplace/);
-  assert.match(readme, /Hooks in the Muse app are untested/);
-  assert.match(readme, /litmuse config/);
-  assert.doesNotMatch(readme, /hooks run in the Muse app/i);
+  const reference = readFileSync(join(ROOT, 'docs', 'reference.md'), 'utf8');
+  assert.match(reference, /npm install -g @litfamily\/litmuse/);
+  assert.match(reference, /only prints that setup line/);
+  assert.match(reference, /no plugin marketplace/);
+  assert.match(reference, /Hooks in the Muse app are untested/);
+  assert.match(reference, /litmuse config/);
+  for (const text of [readme, reference]) assert.doesNotMatch(text, /hooks run in the Muse app/i);
 });
 
 test('X44 a session file idle for 8 days is archived and the current session stays', () => {

@@ -372,6 +372,64 @@ describe('lit adhd recap: the journey map', () => {
     assert.equal(data.board.text.includes('Zeta'), false, 'the board does not count it either');
   });
 
+  it('a closed plan supplies no north star, whether it is the newest or the one HANDOFF points at', () => {
+    const ws = workspace();
+    const path = join(ws.repo, 'plans', '2026-12-14-north.md');
+    writeFileSync(path, readFileSync(path, 'utf8').replace('# North work\n', '# North work\n\nStatus: superseded by plans/other.md\n'));
+    utimesSync(path, at(ws.now - 4 * DAY), at(ws.now - 4 * DAY));
+    assert.equal(collect(ws).journey.northStar, null);
+    const handoff = join(ws.repo, 'HANDOFF.md');
+    writeFileSync(handoff, `${readFileSync(handoff, 'utf8')}\nnorth-star: plans/2026-12-14-north.md\n`);
+    const data = collect(ws);
+    assert.equal(data.journey.northStar, null);
+    assert.match(renderJourney(data.journey, { lang: 'ko', width: 100 }), /북극성 기록 없음/u);
+  });
+
+  it('a finished litgoal is not an open roadmap row; an open one still is', () => {
+    const ws = workspace();
+    const before = collect(ws).roadmap.progress;
+    const dir = join(ws.repo, '.litmuse', 'goals');
+    mkdirSync(dir, { recursive: true });
+    const goal = (status) => writeFileSync(join(dir, 'old.json'), JSON.stringify({ status, objective: 'Old goal', criteria: [{ id: 'c1', text: 'Evidence', status: 'open' }] }));
+    for (const closed of ['done', 'dropped', 'complete']) {
+      goal(closed);
+      assert.deepEqual(collect(ws).roadmap.progress, before, closed);
+    }
+    goal('active');
+    assert.equal(collect(ws).roadmap.progress.total, before.total + 1);
+  });
+
+  it('② names every herdr agent that ⑤ waits for, and never this pane or an idle one', () => {
+    const ws = workspace();
+    const agent = (pane_id, name, agent_status, title) => ({ pane_id, agent: name, agent_status, cwd: ws.repo, terminal_title_stripped: title });
+    const agents = [agent('w1:p1', 'claude', 'working', 'me'), agent('w1:p2', 'muse', 'working', 'fix the port'), agent('w1:p3', 'codex', 'idle', 'resting')];
+    const exec = (file, args, options) => (file === 'herdr' ? JSON.stringify({ result: { agents } }) : ws.exec(file, args, options));
+    const data = collect(ws, { env: { ...ws.env, HERDR_ENV: '1', HERDR_PANE_ID: 'w1:p1' }, exec });
+    assert.equal(data.lanes.count, 1);
+    assert.equal(data.journey.next.lanes, 1);
+    assert.deepEqual(data.journey.running.sessions, ['muse · fix the port']);
+    for (const text of [renderJourney(data.journey, { lang: 'ko', width: 100 }), renderJourney(data.journey, { lang: 'ko', width: 60 }), renderJourneyMarkdown(data.journey, { lang: 'ko' })]) {
+      assert.match(text, /다른 세션\**: muse · fix the port/u);
+      assert.doesNotMatch(text, /resting/u);
+    }
+  });
+
+  it('the Korean next step puts no particle after a plan name', () => {
+    const ws = workspace();
+    const journey = { ...collect(ws).journey, next: { source: 'ladder', kind: 'start-plan', say: null, skill: null, stage: null, title: '준비', text: null, skipped: null } };
+    for (const text of [renderJourney(journey, { lang: 'ko', width: 100 }), renderJourney(journey, { lang: 'ko', width: 60 })]) {
+      assert.match(text, /start-work로 "준비" 시작/u);
+      assert.doesNotMatch(text, /준비을/u);
+    }
+  });
+
+  it('the footer lists herdr as unread only under herdr, in the journey view too', () => {
+    const ws = workspace();
+    assert.equal(collect(ws).journey.unread.includes('herdr'), false);
+    const exec = (file, args, options) => (file === 'herdr' ? 'not json' : ws.exec(file, args, options));
+    assert.equal(collect(ws, { env: { ...ws.env, HERDR_ENV: '1' }, exec }).journey.unread.includes('herdr'), true);
+  });
+
   it('the recap route in the skill names the markdown format and the collector, and its reference holds the rules', () => {
     const skill = readFileSync(new URL('../plugin/skills/lit-adhd/SKILL.md', import.meta.url), 'utf8');
     assert.match(skill, /--recap --lang <ko\|en> --format md/u);

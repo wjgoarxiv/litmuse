@@ -51,12 +51,14 @@ test('no file in the pack is ignored by git', () => {
   assert.equal(r.stdout.trim(), '', `ignored by git: ${r.stdout.trim()}`);
 });
 
-test('README showcase: every picture a README shows exists, GitHub-only pictures stay out of the pack, no README shows the old brief picture', () => {
+test('README showcase: every picture a README or its reference page shows exists, GitHub-only pictures stay out of the pack, no page shows the old brief picture', () => {
   const pinned = JSON.parse(readFileSync(join(ROOT, 'skills.lock.json'), 'utf8')).pack;
-  const showcase = ['install-ask', 'install-done', 'card-work', 'card-loop', 'card-done', 'activation-loop', 'inbox', 'done', 'adhd-brief', 'handoff'];
+  const showcase = ['install-ask', 'install-done', 'card-work', 'card-loop', 'card-done', 'activation-loop', 'inbox', 'done', 'adhd-brief', 'handoff', 'zero-touch-end'];
   for (const [readme, verdict] of [['README.md', 'adhd-verdict-en'], ['README_ko-KR.md', 'adhd-verdict-ko']]) {
-    const text = readFileSync(join(ROOT, readme), 'utf8');
-    for (const name of [...showcase, verdict]) assert.ok(text.includes(`./docs/assets/showcase/${name}.webp`), `${readme} shows ${name}`);
+    // The reference page sits in docs/, so its `./assets/` is the README's `./docs/assets/`.
+    const reference = readFileSync(join(ROOT, 'docs', readme.replace('README', 'reference')), 'utf8').replaceAll('./assets/', './docs/assets/');
+    const text = `${readFileSync(join(ROOT, readme), 'utf8')}\n${reference}`;
+    for (const name of [...showcase, verdict, `recap-${verdict.slice(-2)}`]) assert.ok(text.includes(`./docs/assets/showcase/${name}.webp`), `${readme} or its reference shows ${name}`);
     for (const [, src] of text.matchAll(/(?:src|srcset)="\.\/(docs\/assets\/[^"]+)"/gu)) assert.ok(existsSync(join(ROOT, src)), `${readme}: ${src} exists`);
     assert.doesNotMatch(text, /lit-adhd-brief/u, `${readme}: the old brief picture is not shown`);
   }

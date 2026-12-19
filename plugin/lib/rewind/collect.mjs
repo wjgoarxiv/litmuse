@@ -447,7 +447,8 @@ const lanesOf = (sessions, herdr, sessionId, roots, env) => {
     if (session && (session === sessionId || counted.has(session))) continue;
     if (session) counted.add(session);
     const pane = typeof item.pane_id === 'string' ? item.pane_id.slice(0, 32) : 'unknown';
-    lanes.push({ id: session ?? pane, id8: pane, waiting: item.agent_status === 'blocked', worktree: 'unknown' });
+    const text = (value) => (typeof value === 'string' ? value : null);
+    lanes.push({ id: session ?? pane, id8: pane, waiting: item.agent_status === 'blocked', worktree: 'unknown', agent: { name: text(item.agent), title: text(item.terminal_title_stripped) } });
   }
   return lanes;
 };
@@ -588,14 +589,15 @@ export const collectRewind = ({
   const shownPlans = orderedPlans.slice(0, PLAN_LIMIT);
   const localGoals = (litgoal ?? []).filter((goal) => goal.local);
   // The north star: the plan a HANDOFF `north-star:` line names, else the newest plan with a north-star section. Only this
-  // folder's plans count.
+  // folder's plans count, and a dropped or superseded one sets no star.
   const handoffText = readSmallFile(join(start, 'HANDOFF.md'), budget);
   const handoffJourney = handoffText === null ? null : parseHandoffJourney(handoffText);
-  const starPlans = (plans ?? []).filter((plan) => plan.local && plan.northStar);
+  const starPlans = (plans ?? []).filter((plan) => plan.local && !plan.dropped && plan.northStar);
   const pointed = handoffJourney?.northStarPointer ? starPlans.find((plan) => plan.plan === handoffJourney.northStarPointer) : null;
   const starPlan = pointed ?? [...starPlans].sort((a, b) => (b.changedMs ?? 0) - (a.changedMs ?? 0))[0] ?? null;
   const northStar = starPlan ? { plan: starPlan.plan, title: starPlan.title, ...starPlan.northStar } : null;
-  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.map((goal) => goal.progress)];
+  // A goal record that is done or dropped is finished work, not roadmap (`complete` is the native goal word).
+  const roadmapItems = [...orderedPlans.filter((plan) => plan.local).map((plan) => plan.progress), ...localGoals.filter((goal) => !['done', 'dropped', 'complete'].includes(goal.status)).map((goal) => goal.progress)];
   const data = {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -637,6 +639,8 @@ export const collectRewind = ({
       count: lanes.length,
       waiting: lanes.filter((lane) => lane.waiting).length,
       items: lanes.slice(0, 10).map(({ id8, waiting, worktree }) => ({ id8: redact(String(id8)), waiting, worktree })),
+      // The herdr agents among them, named for the recap's "running" section.
+      agents: lanes.filter((lane) => lane.agent).map((lane) => ({ id8: redact(String(lane.id8)), agent: clipToWidth(redact(lane.agent.name ?? 'agent'), 40), title: lane.agent.title ? clipToWidth(redact(lane.agent.title), 80) : null })),
     },
   };
   data.worktreeState = roots.map((root) => worktreeStateOf(root, exec, redact));

@@ -57,9 +57,10 @@ test('every answer word the skill and READMEs teach parses as that answer', () =
   for (const text of ['Scope roots:', '`Run charter:', '`goal: native`', '## Done when']) assert.ok(plan.includes(text), `lit-plan writes ${text}`);
 });
 
-test('the READMEs, the reference and the changelog describe both features', () => {
-  for (const file of ['README.md', 'README_ko-KR.md', 'docs/reference.md', 'docs/reference_ko-KR.md']) {
+test('the reference pages the READMEs link to and the changelog describe both features', () => {
+  for (const [readme, file] of [['README.md', 'docs/reference.md'], ['README_ko-KR.md', 'docs/reference_ko-KR.md']]) {
     const text = read(file);
+    assert.ok(read(readme).includes(`/${file}#`), `${readme} links to ${file}`);
     for (const needle of ['lit approve x', 'WAITING-ON-USER', 'lit skip-row', 'goal: native', 'Run charter', 'plot this csv']) {
       assert.ok(text.includes(needle), `${file} mentions ${needle}`);
     }

@@ -36,7 +36,7 @@ test('the one place the install and doctor commands are spelled carries @latest'
 });
 
 test('no installer string or README line tells a person to run the plain install or doctor command', () => {
-  const files = [...sources(join(ROOT, 'lib')), join(ROOT, 'bin', 'litmuse.mjs'), join(ROOT, 'README.md')];
+  const files = [...sources(join(ROOT, 'lib')), join(ROOT, 'bin', 'litmuse.mjs'), join(ROOT, 'README.md'), join(ROOT, 'docs', 'reference.md')];
   const offenders = [];
   for (const f of files) {
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
