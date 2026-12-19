@@ -121,6 +121,18 @@ test('no line is wider than the terminal, at any depth, below the card\'s size l
   }
 });
 
+test('the framed card says the version it is given, the manifest one on the real command, and none when it has none', async () => {
+  const { packageVersion } = await import('../lib/bundle.mjs');
+  const real = packageVersion();
+  for (const env of [E256, ETRUE]) {
+    const edge = (version, columns = 120) => bare(cardText(STATES.working, { env, stream: tty(columns), version })).split('\n').find((line) => line.startsWith('╭'));
+    assert.ok(edge(V).includes(`🔥 LIT v${V}`), edge(V));
+    assert.ok(edge(real).includes(`🔥 LIT v${real}`), edge(real));
+    assert.ok(edge(V, 64).includes('🔥 LIT'), edge(V, 64));
+    for (const none of [undefined, 'unknown']) assert.ok(edge(none).includes('🔥 LIT') && !/ v\d|unknown/u.test(edge(none)), edge(none));
+  }
+});
+
 test('the reason a card is plain or framed is one line of `status`', () => {
   const reason = (env, stream) => cardReason({ env, stream });
   assert.equal(reason(ETRUE, tty(120)), null);

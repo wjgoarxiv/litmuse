@@ -11,6 +11,7 @@ import { ROOT, sandbox, collect, museCalls } from './helpers.mjs';
 import { extensionsCommand, extPaths } from '../lib/extensions.mjs';
 import { install } from '../lib/install.mjs';
 import { doctor } from '../lib/doctor.mjs';
+import { MOVED } from '../plugin/hooks/lib/moved.mjs';
 
 function shelf(version = 'v1', ids = ['visual-qa', 'lit-docx', 'lit-pptx']) {
   const root = mkdtempSync(join(tmpdir(), 'litmuse-shelf-'));
@@ -230,7 +231,7 @@ test('install and doctor point at the extensions verbs; the hook-side notice tex
   assert.match(out.text(), /1 thing in your extension folders needs a look: run `npx @litfamily\/litmuse extensions check`/);
   const d = collect();
   await doctor({ env, flags: { offline: true }, print: d.print });
-  assert.match(d.text(), /WARN extensions: 0 of 9 installed; 1 thing to look at; run npx @litfamily\/litmuse extensions check/);
+  assert.match(d.text(), /WARN extensions: 0 of 10 installed; 1 thing to look at; run npx @litfamily\/litmuse extensions check/);
   const help = spawnSync(process.execPath, [join(ROOT, 'bin', 'litmuse.mjs'), 'help'], { encoding: 'utf8' });
   assert.match(help.stdout, /extensions +list \| check \| install \| update \| remove \| prune-backups/);
   const hookLib = readFileSync(join(ROOT, 'plugin', 'hooks', 'lib', 'extensions.mjs'), 'utf8');
@@ -258,7 +259,7 @@ test('a personal same-name skill with no extension installed is only listed, nev
   assert.ok((await run(['list'])).text.includes(mine), 'list still names it');
   const d = collect();
   await doctor({ env, flags: { offline: true }, print: d.print });
-  assert.match(d.text(), /INFO extensions: 0 of 9 installed, nothing to fix/);
+  assert.match(d.text(), /INFO extensions: 0 of 10 installed, nothing to fix/);
 });
 
 test('a symlinked file in an edition is hashed by its content, as Muse records it', async () => {
@@ -347,4 +348,32 @@ test('a missing recorded source is INFO when the copy matches the current source
   const d = collect();
   await doctor({ env, flags: { offline: true }, print: d.print });
   assert.match(d.text(), /WARN extensions/);
+});
+
+// 2026-12-18: doctor said "10 of 9 installed" (the total was typed in), and a project scope that is the same folder
+// as a user scope (cwd = the home folder) was reported twice.
+
+test('doctor counts the installed extensions against the real total, never above it', async () => {
+  const { env, run } = setup();
+  const ids = Object.keys(MOVED);
+  await run(['install', ...ids], { from: shelf('v1', ids), yes: true });
+  const d = collect();
+  await doctor({ env, flags: { offline: true }, print: d.print });
+  assert.match(d.text(), new RegExp(`INFO extensions: ${ids.length} of ${ids.length} installed, nothing to fix`));
+});
+
+test('a project scope that is the same folder as a user scope is reported once', async () => {
+  const { home, env } = setup();
+  const run = async (args, flags = {}) => {
+    const out = collect();
+    const code = await extensionsCommand({ args, flags, env, print: out.print, cwd: home });
+    return { code, text: out.text() };
+  };
+  await run(['install', 'lit-pptx'], { from: shelf(), yes: true });
+  const mine = personal(home, '.claude/skills', 'lit-pptx');
+  const c = await run(['check']);
+  assert.equal(c.code, 1);
+  assert.equal(c.text.split(`${mine} (`).length - 1, 1, `the folder is reported once:\n${c.text}`);
+  assert.match(c.text, /outranks the extension/);
+  assert.doesNotMatch(c.text, /is shadowed/);
 });

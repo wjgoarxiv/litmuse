@@ -74,10 +74,10 @@
     },
     "lit-adhd": {
       "minSkillBytes": 27000,
-      "maxSkillBytes": 32000,
+      "maxSkillBytes": 32500,
       "minFiles": 4,
       "maxFiles": 6,
-      "maxBytes": 49000
+      "maxBytes": 52000
     },
     "lit-brainstorm": {
       "minSkillBytes": 19900,
@@ -391,12 +391,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 31533,
-        "sha256": "7ef340024aadf3cab969806452d23b9d53a41900696be1c72a9ad50ea6cea12c"
+        "bytes": 32132,
+        "sha256": "69c44aa9de1b03faf85f671e00168f491fc2ce51f3cd6944c5940c68da207dfa"
       },
-      "files": 4,
-      "bytes": 47257,
-      "sha256": "d2d13a82d2efd8810cf611bdee6b538c60888e233fce9e609531bfa8243ce60c"
+      "files": 5,
+      "bytes": 51073,
+      "sha256": "236925bf5e11cf643afde1980b6339b41193da0a834e5f0284b67cc158d1b792"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -530,8 +530,8 @@
         "sha256": "f04187b0af18343bb712e30160e33a909fc06c217a9f0f824e86ab14482d2fdc"
       },
       "files": 9,
-      "bytes": 99972,
-      "sha256": "1c0a5fb53eab3a7104ed5d7adff62aca30684ad7241ec2e611aa2130a7bfde0b"
+      "bytes": 100078,
+      "sha256": "eb9fc482c4b0621e6ce3776db15f3a37cf68a744608a06ad117701f9a50c2479"
     },
     "lit-pptx": {
       "skillMd": {
@@ -853,6 +853,7 @@
     "plugin/lib/rewind/board.mjs",
     "plugin/lib/rewind/collect.mjs",
     "plugin/lib/rewind/gauge.mjs",
+    "plugin/lib/rewind/journey.mjs",
     "plugin/lib/rewind/next-step.mjs",
     "plugin/lib/rewind/rainbow.mjs",
     "plugin/lib/rewind/redact.mjs",
@@ -953,6 +954,7 @@
     "plugin/skills/frontend-ui-ux/SKILL.md",
     "plugin/skills/lit-adhd/SKILL.md",
     "plugin/skills/lit-adhd/references/card-examples.md",
+    "plugin/skills/lit-adhd/references/journey-map.md",
     "plugin/skills/lit-adhd/references/status-taxonomy.md",
     "plugin/skills/lit-adhd/scripts/rewind.mjs",
     "plugin/skills/lit-brainstorm/SKILL.md",

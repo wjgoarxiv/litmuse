@@ -4,6 +4,7 @@ Status: <fill: approved | awaiting approval | assumptions unconfirmed>
 Structure check: `node <skill-dir>/scripts/check-plan.mjs --check plans/{{slug}}.md` prints PLAN_STRUCTURE_PASS before execution.
 
 ## TL;DR (for humans)
+<!-- Optional: a line "Summary-ko: 한 줄 요약" here names this plan in the Korean lit adhd recap. -->
 <!-- Fill this LAST, after the detailed plan exists, so it summarizes the real plan. Plain language: no file paths, no row numbers, no agent names. -->
 
 **What you will get:** <fill last: deliverables in human terms, 1-2 sentences>

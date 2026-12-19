@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4 — 2026-12-19
+
+- `doctor` counts the installed extensions against all ten (it said `10 of 9`), and `extensions check` names a same-name folder once when the project folder and a user folder are the same (run from your home folder), so the count of things to look at is no longer doubled.
+- The terminal card `litmuse status --card` shows the version on its LIT pill (`🔥 LIT v1.1.4`); when the top edge is too short for it, the version is dropped first and the pill stays.
+- `lit adhd recap` is now a journey map. It draws five sections from records only: the road of finished plans on one route in date order with `k/n` bars, what runs now, what waits on you (unpushed commits of your worktrees, parked start-work steps, sessions that asked something, HANDOFF `Ask` items, a cancelled run), the distance to the north star (bars count only when their measuring plan row is ticked; otherwise `unknown`) with the roadmap total, and one next step in a heavy frame, followed by what could not be read. `--lang ko|en` sets the labels and a plan's `Summary-ko:` line names it in Korean. It draws at 100 columns and degrades to a vertical route down to 60, counts Hangul and emoji-presentation glyphs (`⏳ ✅ ⭐`) as two columns, wears the LIT colours only on a terminal that allows them (truecolor from `COLORTERM`, 256 colours from `TERM`, none with `NO_COLOR` or `TERM=dumb`), and has `--glyphs ascii` (also chosen by a non-UTF-8 locale) and `--format md` for a chat reply. A plan with `Status: dropped` is no longer open work. `lit adhd recap <session>` and `lit adhd detail` keep the per-session cards.
+- The hooks are unchanged, so Muse does not ask you to approve them again. The recap command that the activation line names does not yet carry `--format md`; the skill tells the model to add it, and the line itself changes with the next hook release.
+
 ## 1.1.3 — 2026-12-19
 
 - Extensions install from one y/N answer. In a terminal, `extensions install`, `update` and `remove` print the plan and then ask `Install now? [y/N]` (`Update now?`, `Remove now?`); Enter is No and a yes does the whole job with no second command. `--yes`, `--dry-run`, `--json`, CI and a run with no terminal never ask. A failed install shows Muse's real error and one next step, and is never reported installed.

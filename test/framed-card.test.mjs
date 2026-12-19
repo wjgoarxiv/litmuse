@@ -54,11 +54,30 @@ test('every state names itself on the top edge', () => {
   assert.match(words(compose(STATES.working, { working: false }).rows)[0], /WORK ○/u);
 });
 
+test('the pill carries the version next to LIT, drops it first when the top edge is short, and never says vunknown', () => {
+  const top = (state, opts) => words(compose(state, opts).rows)[0];
+  for (const [name, state] of Object.entries(STATES)) assert.ok(top(state).includes('🔥 LIT v1.2.3'), `${name}: ${top(state)}`);
+  // At 63 columns (the narrowest framed card) a long title leaves no room for the version: it goes before the state word does.
+  const long = [card({ threads: { rows: [thread()], omitted: 0 } }), facts({ frames: [frame({ skill: 'review-work' }), frame({ skill: 'start-work' }), frame({ skill: 'lit-loop', family: 'loop', stage: 'RED' })] })];
+  const edge = top(long, { width: 63 });
+  assert.ok(edge.includes('🔥 LIT') && !edge.includes('v1.2.3'), edge);
+  assert.match(edge, /RED ●/u, 'the state word stays when the version goes');
+  assert.ok(top(long, { width: 99 }).includes('🔥 LIT v1.2.3'));
+  // The narrowest framed width still draws the card with no crash, and the edge stays 63 cells.
+  assert.equal(compose(STATES.working, { width: 63 }).rows[0].length, 63);
+  for (const version of [undefined, null, '', 'unknown']) {
+    const view = composeCard(...STATES.working, { width: 99, round: true, working: true, version });
+    const line = view.grid(null)[0].map((cell) => cell?.ch ?? ' ').join('');
+    assert.ok(line.includes('🔥 LIT') && !/ v/u.test(line.slice(0, line.indexOf('WORK'))) && !/unknown/u.test(line), `${version}: ${line}`);
+  }
+});
+
 test('the full card: stage map, task, tool, lanes, skills, and the context on the bottom edge', () => {
   const text = words(compose(STATES.lanes).rows).join('\n');
   for (const part of [/interview ✓ ━━ plan ✓ ━━ .work. ━━ review · ── done ·/u, /└ task 1\/3 .* next ▸ 2\. Add the flag/u, /✓ bash · 0:12 ago/u, /●● 2 lanes 0:05/u, /┬ 2 lanes in parallel/u, /├─ ● lit-executor .*━{7} .* running 0:05/u, /└─ ✓ lit-verifier .* done 0:05/u, /● review-work · w2:p3 +review .*2\/5 running/u, /\+2 more/u, /skills .start-work. .· lit-code./u, /╰─ ctx ~12% .* ⎇ main · todo\.md ─+ active 3:12 ─╯/u]) assert.match(text, part);
   assert.doesNotMatch(text, /threads:|litmuse\//u, 'no prose labels, no plugin prefix');
-  assert.doesNotMatch(text, /v1\.2\.3|[⚡↯]/u, 'no version and no bolt anywhere on the card');
+  assert.doesNotMatch(text, /[⚡↯]/u, 'no bolt anywhere on the card');
+  assert.equal(text.split('v1.2.3').length - 1, 1, 'the version is said once, in the pill');
   assert.match(words(compose(STATES.loop).rows).join('\n'), /PIN ✓ ━━ .RED. ━━ GREEN · .*\n.*└ criterion 1\/3 .* next ▸ C2 keeps the date line/u);
   assert.match(words(compose(STATES.review).rows).join('\n'), /scope ✓ {2}package ✗ {2}security ● {2}tests\+evidence · {2}surface ·/u);
   assert.match(words(compose(STATES.ready).rows).join('\n'), /no active route in this workspace · type lit and what you want/u);
@@ -79,7 +98,7 @@ test('the card\'s LIT pill runs the Tokyo Night stops, each letter tone-on-tone 
     }
   }
   const resting = compose(STATES.working, { working: false }).rows[0];
-  const fills = resting.filter((cell) => cell?.bg && /^[🔥LIT ]?$/u.test(cell.ch)).map((cell) => cell.bg);
+  const fills = resting.filter((cell) => cell?.bg && /^[🔥LIT v0-9.]?$/u.test(cell.ch)).map((cell) => cell.bg);
   assert.equal(fills[0], '#7dcfff', 'starts on Tokyo Night cyan');
   assert.equal(fills.at(-1), '#f7768e', 'ends on Tokyo Night red');
 });
