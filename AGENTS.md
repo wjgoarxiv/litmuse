@@ -25,6 +25,14 @@ any family feature in Muse's own plugin idiom.
   (`test/card-depth.test.mjs`).
 - `lib/glyphs.mjs` — the one rule for round or square ends (environment, saved `--glyphs` choice, auto) and the `ROUND_ENDS:`
   line; the card and the installer cards both ask it. `lib/icon-font.mjs` is the opt-in font of `--round`.
+- `lib/ask.mjs`, `lib/extensions.mjs` — extensions install from one y/N answer. In an interactive terminal (stdin and stdout
+  TTY, no `CI`) `extensions install|update|remove` print the plan and ask `Install now? [y/N]` (Enter = No); `--yes`,
+  `--dry-run`, `--json`, CI and a run with no terminal never ask. At the end of `install` and `update` the person is offered
+  the pack once (`packOffer`/`runPackOffer`); a No is kept in `$XDG_DATA_HOME/litmuse/extension-offer.json`, the product's own
+  `--yes` is not consent, and a run with no terminal prints one line. The moved-skill stubs tell the agent to ask one y/N and
+  run `extensions install <id> --yes` itself. Hook text under `plugin/hooks/` and `plugin/context/` still lists the manual
+  lines (the first-session notice and the activation line); changing it forces every user to re-approve the hooks, so it stays
+  until a hook release. Tests: `test/extensions-yesno.test.mjs`, `test/moved-stubs.test.mjs`.
 - `lib/flags.mjs`, `lib/agent-guide.mjs` — every flag the CLI takes (an unknown one exits 2) and the `install --agent` guide.
   `test/agent-guide.test.mjs` binds the guide, the flags, the installer's questions and both README prompts.
 - `test/` — `node --test`; `test/fixtures/fake-muse.mjs` stands in for the host, so tests never touch the real

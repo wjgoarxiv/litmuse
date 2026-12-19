@@ -39,23 +39,17 @@ function sessionStart(env, sessionId, source = 'startup') {
   return JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
 }
 
-test('a fresh install tells the user about LitFamily extensions, with the shelf and the install lines', async () => {
+test('a fresh install without a terminal prints one line about the LitFamily extensions and the command that asks y/N', async () => {
   const { env } = sandbox();
   const out = collect();
   assert.equal(await install({ env, flags: { yes: true, approve: true }, interactive: false, print: out.print }), 0);
   const text = out.text();
-  assert.match(text, /LitFamily extensions/);
-  assert.match(text, /core is complete and works on its own/);
-  assert.ok(text.includes(SHELF), 'names the extension shelf');
-  assert.ok(text.includes(`git clone ${SHELF}`), 'the clone line');
-  assert.ok(text.includes(LINE), 'the Muse install line the stubs print');
-  assert.match(text, /refuses a folder that is already there/, 'says an occupied folder stops the install');
-  assert.match(text, /extensions install <skill>` moves an old copy aside first/, 'and names the verb that moves it aside');
-  for (const id of Object.keys(MOVED)) assert.ok(text.includes(id), id);
-  assert.match(text, /full LitFamily experience/);
+  const lines = text.split('\n').filter((l) => /LitFamily extensions/.test(l));
+  assert.equal(lines.length, 1, 'one line, not a command list');
+  assert.match(lines[0], /extensions install --all \(it asks y\/N\)/);
+  assert.doesNotMatch(text, /git clone https:\/\/github\.com\/wjgoarxiv/, 'the manual lines are no longer the first thing a user sees');
+  for (const family of ['decks', 'documents', 'sheets', 'figures', 'design', 'video covers']) assert.ok(lines[0].includes(family), family);
   assert.doesNotMatch(text, /litmuse\/runtime/, 'a fresh install has no leftovers to name');
-  const block = text.slice(text.indexOf('LitFamily extensions')).split('\nStatus:')[0].trim().split('\n');
-  assert.ok(block.length >= 6 && block.length <= 11, `${block.length} lines`);
   assert.ok(text.indexOf('LitFamily extensions') < text.indexOf('Status: Ready'), 'shown before the closing status line');
 });
 

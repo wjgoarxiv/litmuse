@@ -262,6 +262,7 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
    - Keep every default? (yes)
    - Add the short LitFamily block to Muse's user rules file? (yes; for no, add --no-agent-file to every install and update command below; it lasts one run)
    - Approve the LitMuse hooks and agents? (no; I run the muse plugins approve commands myself)
+   - Install the LitFamily extensions (decks, documents, figures and the rest) now? (no; the installer asks only a person at a terminal, and --yes is not an answer; I add them later with "extensions install --all", which asks y/N)
    - Install for every project? (yes; for the current project only, add --scope project)
    - Round or square ends on the status card? (auto; or add --glyphs round or --glyphs square)
    Tell me about the icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. On Windows it adds none.
@@ -372,7 +373,7 @@ The capture is one new side chat that asks `/lit-brainstorm` for names for a sma
 
 ### Extensions
 
-LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. The installer says this when you install or update, and the first Muse session after it says it once more.
+LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. In a terminal, `install` and `update` offer the ten with one y/N at the end (a No is remembered, so the next update does not ask); without a terminal they print one line, and the first Muse session after such a run says it once more.
 
 The picture puts the core on the left, which ships with LitMuse, beside ten stubs that keep their ids and `lit` routes and each point to their Muse edition on the shelf. The row below is one install in four steps: check every folder Muse reads for the same name, move an occupied folder aside, copy the edition into Muse's user skills, and let Muse record it in its lock.
 
@@ -426,7 +427,7 @@ To update, run the three lines again. To remove one, run the second line and the
 
 </details>
 
-**Let LitMuse run the lines.** `npx @litfamily/litmuse extensions install <skill>` runs the same steps and keeps Muse's lock as the receipt. Every verb that writes first prints its plan and changes nothing until you add `--yes`.
+**Let LitMuse run the lines.** `npx @litfamily/litmuse extensions install <skill>` runs the same steps and keeps Muse's lock as the receipt. Every verb that writes first prints its plan. In a terminal it then asks `Install now? [y/N]` (`Update now?` and `Remove now?` for the others; Enter means No), and a yes does the whole job with no second command. `--yes` skips the question; `--dry-run`, `--json`, CI and a run with no terminal never ask and change nothing without `--yes`. The product's own `--yes` on `install` or `update` is not an answer to the pack question, which is only asked of a person. In a Muse session, when a request needs an extension that is not installed, the stub asks you one y/N question and, on a yes, runs the install itself and carries on; a No is not asked again in that session.
 
 <details>
 <summary>The <code>extensions</code> verbs and what each one checks</summary>

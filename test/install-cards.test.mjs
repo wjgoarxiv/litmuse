@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -15,7 +15,17 @@ import { uninstall } from '../lib/uninstall.mjs';
 import { readAgentFileSetting } from '../lib/agent-file.mjs';
 import { expectedApprovals } from '../lib/approvals.mjs';
 import { displayWidth } from '../plugin/lib/rewind/gauge.mjs';
-import { FAKE_MUSE, ROOT, collect, museCalls, sandbox, setMuseState } from './helpers.mjs';
+import { FAKE_MUSE, ROOT, collect, museCalls, sandbox as plainSandbox, setMuseState } from './helpers.mjs';
+
+// The installers below ask about approvals and the rules file. A remembered No to the extensions offer keeps that
+// third question (and its network clone) out of them; the offer has its own test further down.
+function sandbox() {
+  const made = plainSandbox();
+  const dir = join(made.env.XDG_DATA_HOME, 'litmuse');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'extension-offer.json'), '{"declined":true}\n');
+  return made;
+}
 
 const TERM = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'en_US.UTF-8', LITMUSE_GLYPHS: 'basic' };
 const ROUND = { ...TERM, LITMUSE_GLYPHS: 'round' };
@@ -355,6 +365,16 @@ test('a card install asks the same two questions in the same order and stores th
   assert.match(asked[0].card.note, /Muse runs plugin hooks and agents only after you approve them/);
   assert.match(screen, new RegExp(`! Approvals +${total} \\(\\d+ hooks, \\d+ agents\\) still to approve`));
   assert.equal(printed.text(), '');
+});
+
+test('the pack offer is a third card question, last, with a No default; a No is remembered', async () => {
+  const { env } = plainSandbox();
+  const { cards, asked } = installer([false, false, false]);
+  assert.equal(await install({ env, flags: {}, interactive: true, ask: cards.ask, print: () => {}, cards }), 0);
+  assert.deepEqual(asked.map((a) => [a.card.tag, a.card.title, a.defaultYes ?? false]), [['LIT 1/3', 'Approvals', false], ['LIT 2/3', 'Rules file', true], ['LIT 3/3', 'Extensions', false]]);
+  assert.match(asked[2].card.note, /wjgoarxiv-skills/);
+  assert.match(asked[2].card.note, /nothing of yours is moved or deleted/);
+  assert.equal(JSON.parse(readFileSync(join(env.XDG_DATA_HOME, 'litmuse', 'extension-offer.json'), 'utf8')).declined, true);
 });
 
 test('the first card has a dim pointer for agents in its empty row and no extra height; ROUND_ENDS closes the cards', async () => {

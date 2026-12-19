@@ -251,6 +251,7 @@ Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes
    - 모두 기본값으로 할까? (예)
    - Muse 사용자 규칙 파일에 짧은 LitFamily 블록을 넣을까? (예, 넣지 않으려면 아래의 모든 install, update 명령에 --no-agent-file 추가, 한 번의 실행에만 적용돼)
    - LitMuse 훅과 에이전트를 승인할까? (아니요, muse plugins approve 명령은 내가 직접 실행해)
+   - LitFamily 확장(덱, 문서, 그림 등)을 지금 설치할까? (아니요; 설치기는 터미널 앞의 사람에게만 묻고 --yes는 답이 아닙니다. 나중에 "extensions install --all"로 추가하며, 그때 y/N을 묻습니다)
    - 모든 프로젝트에 설치할까? (예, 지금 프로젝트에만 하려면 --scope project 추가)
    - 상태 카드의 끝은 둥글게 할까, 네모로 할까? (auto, 정하려면 --glyphs round 또는 --glyphs square 추가)
    아이콘 글꼴도 알려 줘: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 macOS는 ~/Library/Fonts, Linux는 ${XDG_DATA_HOME:-~/.local/share}/fonts 에 추가해. Windows에서는 추가하지 않아.
@@ -361,7 +362,7 @@ Meta의 Muse 제품은 두 가지입니다. 이 README가 다루는 Muse Code는
 
 ### 확장
 
-LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일을 만드는 스킬 열 개(덱, 문서, 시트, 그림, 디자인, 영상 커버)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 설치기는 설치하거나 업데이트할 때 이 내용을 알려 주고, 그 뒤 첫 Muse 세션에서도 한 번 더 알려 줍니다.
+LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일을 만드는 스킬 열 개(덱, 문서, 시트, 그림, 디자인, 영상 커버)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 터미널에서 `install`과 `update`는 끝에 y/N 한 번으로 열 개를 설치할지 묻고(아니요는 기억하므로 다음 업데이트에서는 묻지 않습니다), 터미널이 없으면 한 줄만 보여 주며, 그런 실행 뒤 첫 Muse 세션에서 한 번 더 알려 줍니다.
 
 그림 왼쪽의 핵심은 LitMuse와 함께 설치되고, 오른쪽 스텁 열 개는 id와 `lit` 경로를 그대로 지키면서 저마다 확장 선반에 있는 Muse판을 가리킵니다. 그 아래 줄은 설치 한 번을 네 단계로 보여 줍니다. Muse가 읽는 폴더에서 같은 이름을 살피고, 이미 있는 폴더를 옆으로 옮기고, Muse판을 Muse 사용자 스킬로 복사하면, Muse가 잠금 파일에 기록합니다.
 
@@ -415,7 +416,7 @@ muse skills install <path to your wjgoarxiv-skills clone>/variants/litmuse/<skil
 
 </details>
 
-**LitMuse에게 맡기기.** `npx @litfamily/litmuse extensions install <skill>`은 같은 단계를 실행하고, 영수증은 계속 Muse의 잠금 파일입니다. 무언가를 쓰는 명령은 모두 계획부터 보여 주고, `--yes`를 붙이기 전에는 아무것도 바꾸지 않습니다.
+**LitMuse에게 맡기기.** `npx @litfamily/litmuse extensions install <skill>`은 같은 단계를 실행하고, 영수증은 계속 Muse의 잠금 파일입니다. 무언가를 쓰는 명령은 모두 계획부터 보여 줍니다. 터미널에서는 그다음 `Install now? [y/N]`(update와 remove는 `Update now?`, `Remove now?`, Enter는 아니요)을 묻고, 예라고 답하면 두 번째 명령 없이 끝까지 진행합니다. `--yes`는 질문을 건너뜁니다. `--dry-run`, `--json`, CI, 터미널이 없는 실행은 묻지 않고 `--yes` 없이는 아무것도 바꾸지 않습니다. `install`이나 `update`에 붙인 제품 자체의 `--yes`는 확장 묶음 질문에 대한 답이 아니며, 그 질문은 사람에게만 합니다. Muse 세션에서 요청에 설치되지 않은 확장이 필요하면 스텁이 y/N 질문을 한 번 하고, 예라고 답하면 직접 설치한 뒤 이어서 진행합니다. 아니요는 그 세션에서 다시 묻지 않습니다.
 
 <details>
 <summary><code>extensions</code> 명령과 각각이 살피는 것</summary>

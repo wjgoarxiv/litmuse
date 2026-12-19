@@ -76,10 +76,11 @@ test('interactive install asks one yes/no for the approvals', async () => {
     const { env } = sandbox();
     const questions = [];
     const out = collect();
-    await install({ env, flags: {}, interactive: true, print: out.print, ask: async (q) => { questions.push(q); return answer; } });
+    // The pack offer (test/extensions-yesno.test.mjs) is its own question; a No keeps this test off the network.
+    await install({ env, flags: {}, interactive: true, print: out.print, ask: async (q) => { questions.push(q); return /LitFamily extension/.test(q) ? false : answer; } });
     const approvalQuestions = questions.filter((q) => /21/.test(q));
     assert.equal(approvalQuestions.length, 1);
-    assert.equal(questions.length - approvalQuestions.length, 1, 'plus the one rules-file question');
+    assert.equal(questions.length - approvalQuestions.length - questions.filter((q) => /LitFamily extension/.test(q)).length, 1, 'plus the one rules-file question');
     for (const id of expectedApprovalIds()) assert.match(out.text(), new RegExp(id.replace('/', '\\/')));
     const approvals = museCalls(env).filter((c) => c[1] === 'approve').length;
     assert.equal(approvals, answer ? 21 : 0);
@@ -282,9 +283,9 @@ test('after an update the installer asks once for the 11 reset agent approvals',
   const { env } = sandbox();
   await install({ env, flags: { yes: true, approve: true }, interactive: false, print: () => {} });
   const questions = [];
-  await install({ env, flags: {}, interactive: true, print: () => {}, ask: async (q) => { questions.push(q); return true; } });
-  assert.equal(questions.length, 1);
-  assert.match(questions[0], /\b11\b/);
+  await install({ env, flags: {}, interactive: true, print: () => {}, ask: async (q) => { questions.push(q); return !/LitFamily extension/.test(q); } });
+  assert.equal(questions.filter((q) => !/LitFamily extension/.test(q)).length, 1);
+  assert.match(questions.find((q) => !/LitFamily extension/.test(q)), /\b11\b/);
   const second = museCalls(env).filter((c) => c[1] === 'approve').slice(21).map((c) => c[2]);
   assert.equal(second.length, 11);
   assert.ok(second.every((id) => id.includes(':agent_definition:')));

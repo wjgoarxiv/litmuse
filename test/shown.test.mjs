@@ -21,10 +21,10 @@ test('the extensions notice is printed once; a same-text reinstall leaves it out
   const { env } = sandbox();
   const first = await run(env);
   assert.match(first, /LitFamily extensions/);
-  assert.match(first, /Muse refuses a folder that is already there/);
+  assert.match(first, /extensions install --all \(it asks y\/N\)/);
   const second = await run(env);
   assert.doesNotMatch(second, /LitFamily extensions/);
-  assert.doesNotMatch(second, /Muse refuses a folder that is already there/);
+  assert.doesNotMatch(second, /extensions install --all/);
   assert.match(second, /Status: Ready/, 'the closing status line is never skipped');
   const lines = readFileSync(record(env), 'utf8').trim().split('\n');
   assert.equal(lines.length, 1, 'one record for one text');

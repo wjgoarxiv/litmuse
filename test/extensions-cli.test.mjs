@@ -221,12 +221,12 @@ test('without --from it keeps a sparse clone in its own cache; an unreachable so
   assert.match(readFileSync(join(p.skills, 'visual-qa', 'SKILL.md'), 'utf8'), /edition v2/);
 });
 
-test('install and doctor point at the extensions verbs; the hook-side notice is the 0.1.12 text', async () => {
+test('install and doctor point at the extensions verbs; the hook-side notice text is unchanged', async () => {
   const { env, home } = setup();
   personal(home, '.config/muse/skills', 'lit-docx');
   const out = collect();
   assert.equal(await install({ env, flags: { yes: true, approve: true }, interactive: false, print: out.print }), 0);
-  assert.match(out.text(), /npx @litfamily\/litmuse extensions install <skill>` moves an old copy aside first/);
+  assert.match(out.text(), /extensions install --all \(it asks y\/N\)/, 'one line, and the command asks before it installs');
   assert.match(out.text(), /1 thing in your extension folders needs a look: run `npx @litfamily\/litmuse extensions check`/);
   const d = collect();
   await doctor({ env, flags: { offline: true }, print: d.print });

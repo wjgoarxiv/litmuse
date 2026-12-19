@@ -18,6 +18,7 @@ import { expectedSkillIds, doctor } from '../lib/doctor.mjs';
 import { install } from '../lib/install.mjs';
 import { uninstall } from '../lib/uninstall.mjs';
 import { readLock } from '../scripts/sync-skills-lock.mjs';
+import { NPX } from '../lib/flags.mjs';
 
 const SKILLS = join(PLUGIN_DIR, 'skills');
 const HOOKS = join(PLUGIN_DIR, 'hooks');
@@ -99,6 +100,28 @@ for (const [id, [family, folder, installs]] of Object.entries(MOVED)) {
     assert.doesNotMatch(text, /muse skills install [^\n`]*--force|install line again with `--force`/, 'never installs with --force (it merges)');
     assert.doesNotMatch(text, /\brm -r/, 'never deletes a user folder');
     assert.doesNotMatch(moveAsideLine(id), /muse\/skills\/[^"]*extension-backups/, 'the backup sits outside the scanned skills folder');
+  });
+
+  test(`${id}: a missing extension is offered with one y/N, and a yes installs it and carries on in the same session`, () => {
+    const text = stubText(id);
+    const plan = `${NPX} extensions install ${id}`;
+    assert.ok(text.includes(`${plan}\` with no \`--yes\``), 'looks at the plan first, without --yes');
+    assert.ok(text.includes(`${plan} --yes\` yourself`), 'on an explicit yes the agent runs the install itself');
+    assert.match(text, /one question,\s+yes or no/, 'one yes/no question');
+    assert.match(text, /user's\s+language/, 'in the user\'s language');
+    assert.match(text, /Muse's question tool/, 'the host question UI when there is one');
+    assert.match(text, /name\s+them all and ask once/, 'several missing extensions: ask once');
+    assert.match(text, /do not ask again this session/, 'a No is not asked twice');
+    assert.match(text, /No, unclear, or a failed install/, 'no, unclear and a failed install all install nothing');
+    assert.match(text, /show the real\s+error/, 'a failed install shows the real error');
+    assert.ok(text.includes(`read_skill id \`${id}\`; if`) && text.includes(`read_file \`\${XDG_CONFIG_HOME:-$HOME/.config}/muse/skills/${id}/SKILL.md\``), 'continues from the installed copy, with the real path');
+    assert.match(text, /new\s+Muse session picks it up/, 'says so when a reload is needed');
+    assert.match(text, /permission prompt\s+still applies/, 'the host permission prompt stays');
+    assert.match(text, /Add no `--allow-shadow` unless the user agrees/, 'no --allow-shadow without asking');
+    assert.match(text, /Never install without an explicit yes in this conversation; the default is No/);
+    assert.match(text, /Never move, rename or delete a same-name skill of the user's yourself/);
+    assert.doesNotMatch(text, /Never run the install line for the user unasked|Show it and let them choose/, 'the old hand-over-and-stop rule is gone');
+    assert.match(text, /Install now\? \[y\/N\]/, 'says the terminal command asks the same question');
   });
 
   test(`${id}: the stub is a stub: SKILL.md alone, small, with no body instructions left`, () => {

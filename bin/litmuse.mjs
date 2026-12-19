@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { install } from '../lib/install.mjs';
 import { uninstall } from '../lib/uninstall.mjs';
 import { doctor } from '../lib/doctor.mjs';
@@ -18,6 +17,7 @@ import { cardReason, cardText, watchCard } from '../lib/card-view.mjs';
 import { styleCommand } from '../lib/style.mjs';
 import { runRewindCli } from '../plugin/lib/rewind/collect.mjs';
 import { extensionsCommand } from '../lib/extensions.mjs';
+import { askYesNo } from '../lib/ask.mjs';
 import { markFor } from '../lib/mark.mjs';
 import { cardsFor } from '../lib/install-cards.mjs';
 import { AGENT_LINE, agentGuide } from '../lib/agent-guide.mjs';
@@ -89,15 +89,7 @@ Options
   --from <p>   extensions: use this wjgoarxiv-skills clone instead of LitMuse's cached one
   --version    Print the version`;
 
-async function ask(question, { defaultYes = false } = {}) {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const answer = (await rl.question(question)).trim();
-    return defaultYes ? !/^n/i.test(answer) : /^y(es)?$/i.test(answer);
-  } finally {
-    rl.close();
-  }
-}
+const ask = askYesNo;
 
 async function main() {
   const { command, args, flags, problem } = parse(process.argv.slice(2));
@@ -116,7 +108,7 @@ async function main() {
     print(packageVersion());
     return 0;
   }
-  if (command === 'extensions') return extensionsCommand({ args, flags, env, print });
+  if (command === 'extensions') return extensionsCommand({ args, flags, env, print, interactive, ask });
   if (flags.help || command === 'help') {
     print(markFor({ env }));
     print(HELP);

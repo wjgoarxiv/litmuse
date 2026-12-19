@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3 — 2026-12-19
+
+- Extensions install from one y/N answer. In a terminal, `extensions install`, `update` and `remove` print the plan and then ask `Install now? [y/N]` (`Update now?`, `Remove now?`); Enter is No and a yes does the whole job with no second command. `--yes`, `--dry-run`, `--json`, CI and a run with no terminal never ask. A failed install shows Muse's real error and one next step, and is never reported installed.
+- At the end of `install` and `update` in a terminal, LitMuse offers the extensions that need nothing moved aside with one y/N instead of the command list. A No is remembered in LitMuse's own data folder, so the next update does not ask. The product's own `--yes` is not consent: it, and a run with no terminal, print one line.
+- The ten moved-skill stubs tell the model to ask one y/N in your language, run `extensions install <id> --yes` itself on a yes, and carry on with the installed skill in the same session (or say a new session is needed). A No is not asked again that session, nothing is installed on an unclear answer, and a same-name skill of yours is never moved or deleted by the model.
+- The hooks are unchanged, so Muse does not ask you to approve them again. The activation line and the first-session notice, which live in hook code, still list the manual lines until a hook release.
+
 ## 1.1.2 — 2026-12-18
 
 - A start-work run no longer treats a tracked script as written by the run when git already held its exact text before the run started. A worktree checked out during a run no longer blocks its own scripts.

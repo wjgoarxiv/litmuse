@@ -57,11 +57,10 @@ the install Muse loads this one and reports those as shadowed. A project copy in
 
 ### Or let LitMuse run the lines
 
-`npx @litfamily/litmuse extensions install visual-qa` runs steps 1 to 3 for you. It prints the plan first, stops and names
-any same-name skill in another folder Muse reads (that one is never touched), moves an occupied folder aside into
-`extension-backups/`, then calls `muse skills install`. Nothing changes until you add `--yes`. `--from <clone>` uses
-your own clone; without it LitMuse keeps a shallow clone in its cache. `extensions update`, `extensions remove visual-qa`,
-`extensions check`, `extensions list` and `extensions prune-backups` cover the rest, with the same `--yes` rule.
+`npx --yes @litfamily/litmuse@latest extensions install visual-qa` runs steps 1 to 3 for you. It prints the plan, names any same-name skill in another folder Muse
+reads (that one is never touched), and in a terminal asks `Install now? [y/N]` (Enter = No); a yes installs, with no
+second command. `--yes` installs without asking; with no terminal and no `--yes` it only prints the plan. It moves an
+occupied folder aside into `extension-backups/` and calls `muse skills install`. `--from <clone>` uses your own clone. `extensions update`, `remove`, `check`, `list` and `prune-backups` cover the rest.
 
 ### Update
 
@@ -86,13 +85,24 @@ The copy and this stub do not collide. The stub is the plugin skill `plugin:litm
    without it, a user-scope `visual-qa` in the catalog (or in `muse skills list --source user`) means it is.
 2. **Installed:** load it with read_skill id `visual-qa` (the user skill, without the `plugin:litmuse:` prefix) and
    follow it for the whole request. This stub adds no rules of its own.
-3. **Not installed, asked for directly:** reply in a few lines: what the skill makes, that it is now a LitFamily extension in the `design`
-   family of wjgoarxiv-skills, the three lines above (look first, move an occupied folder aside, install) or the one `extensions install` line, and that a new session picks it up. Build nothing and write no
-   files in its place.
-4. **Not installed, inside a lit workflow:** Inside a lit workflow or a review-work lane that asks for visual-qa, record that visual-qa is not installed, give no visual verdict (the lane is BLOCKED, not passed), and name the install line once in the final report.
+3. **Not installed:** offer it with one y/N, never a list of commands for the user to type. First run
+   `npx --yes @litfamily/litmuse@latest extensions install visual-qa` with no `--yes`; it only prints the plan. Then say in a few lines, in the user's
+   language, what the skill makes, that it is a LitFamily extension in the `design` family of wjgoarxiv-skills, and what the plan would move aside, or the STOP it printed. Ask one question,
+   yes or no, with Muse's question tool if this session has one, else in plain text. Several missing extensions: name
+   them all and ask once.
+4. **Yes, said in words:** run `npx --yes @litfamily/litmuse@latest extensions install visual-qa --yes` yourself. Muse's own permission prompt
+   still applies. Add no `--allow-shadow` unless the user agrees to the folder it names. On a failure show the real
+   error and its next step, then go to 5. On success carry on with the original request: read_skill id `visual-qa`; if
+   this session does not list it yet, read_file `${XDG_CONFIG_HOME:-$HOME/.config}/muse/skills/visual-qa/SKILL.md` with the
+   real path filled in and follow it, its relative paths from that folder; if neither loads, say in one line that a new
+   Muse session picks it up.
+5. **No, unclear, or a failed install:** install nothing more and do not ask again this session. Build nothing and write
+   no files in its place. Asked directly: say in one line that `npx --yes @litfamily/litmuse@latest extensions install visual-qa` adds it later. Inside a lit workflow:
+   record in the ledger that `visual-qa` is not installed, leave its deliverable open (never mark it done), name that line
+   once in the final report, and carry on with the rest of the work.
 
 ## Hard stops
 
 - Never make a visual verdict from reading source code, or screenshots described but not taken. A stand-in made without the skill is not its output.
 - Never claim a render, QA or done verdict the moved skill did not produce.
-- Never run the install line for the user unasked: it writes into their Muse config. Show it and let them choose.
+- Never install without an explicit yes in this conversation; the default is No. Never move, rename or delete a same-name skill of the user's yourself: only the command does, and the question says so first.
