@@ -41,7 +41,7 @@ The installer shows every place it will write to, then asks up to four short que
 | --- | --- | --- |
 | Approvals | No | Let Muse run LitMuse's 10 hooks and 11 agents |
 | Rules file | Yes | A short LitFamily block in Muse's own rules file |
-| Auto handoff | Keeps your setting | At what share of the context LIT writes a handoff note, off to 99% |
+| Auto handoff | Keeps your setting (off at first; 40% is a good start) | At what share of the context LIT writes a handoff note, off to 99% |
 | Extensions | No | The ten skills that make decks, documents, figures and films |
 
 **Press `y` at Approvals.** Muse runs a plugin's hooks and agents only after you approve them, and the word `lit` is
@@ -120,6 +120,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | --- | --- | --- |
 | Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
 | Think before building | `lit plan <task>` | A written plan in `plans/`. No code changes until you answer `yes` |
+| Check a plan before or during a run | `lit crucible` | The likeliest ways the plan fails, or mid-run one verdict: `CONTINUE`, `FIX` or `STOP` |
 | Let a plan run on its own | `yes` to that plan | The whole plan worked through, then one report |
 | Clear up a vague idea | `lit interview <idea>` | Questions until the goal is clear |
 | Have work reviewed | `lit review` | A review from five angles, problems first |
