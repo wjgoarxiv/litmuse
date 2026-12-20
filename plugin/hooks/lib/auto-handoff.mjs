@@ -1,10 +1,13 @@
 // M03: `lit-handoff auto on <percent> [compact]`, `off`, `status`. The choice is kept per project in
-// `.litmuse/handoff/auto.json`; no percent is built in. The Stop hook reads Muse's own context estimate (context-usage.mjs)
+// `.litmuse/handoff/auto.json` (an explicit `off` is kept there too, as `{"off":true}`). When a project has no file, the
+// user's default applies: `autoHandoffDefault` in LitMuse's config.json, which the installer's dial and `litmuse config`
+// write. No percent is built in, so with neither it is off. The Stop hook reads Muse's own context estimate (context-usage.mjs)
 // and, the first time a session reaches the percent, saves the snapshot and asks the model once for a lit-handoff note.
 // A hook cannot start a compaction in Muse, so `compact` keeps the reminder to type `/compact` (host limit).
 // M06: the context-pressure notice, raised only by a record Muse wrote about the context itself.
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { sessionFile, workspaceOf } from './common.mjs';
 import { contextUsage, hostContextEvent } from './context-usage.mjs';
 import { inOwnFolder, resolveProjectStateRoot } from './workflow-stack.mjs';
@@ -15,16 +18,62 @@ const NO_COMPACT = 'LitMuse cannot start a compaction in Muse (a hook has no suc
 
 const settingPath = (payload) => join(resolveProjectStateRoot(workspaceOf(payload)), '.litmuse', 'handoff', 'auto.json');
 
-/** The saved choice: { percent, compact } when valid, { invalid: true } when the file does not add up, else null. */
-export function readAutoHandoff(payload) {
+const percentOk = (v) => Number.isInteger(v) && v >= 1 && v <= 99;
+const MAX_USER_FILE = 64 * 1024;
+const INVALID = Symbol('invalid');
+
+const dataHome = (env) => (isAbsolute(env.XDG_DATA_HOME ?? '') ? resolve(env.XDG_DATA_HOME) : join(env.HOME || homedir(), '.local', 'share'));
+
+/** The user's default from LitMuse's config.json: a percent, 'off', INVALID for a value that does not add up, or undefined when unset or the file is unusable (a link, a folder, too large, not an object). */
+function userDefault(env) {
+  try {
+    const file = join(dataHome(env), 'litmuse', 'config.json');
+    const st = lstatSync(file);
+    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_USER_FILE) return undefined;
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !('autoHandoffDefault' in saved)) return undefined;
+    const value = saved.autoHandoffDefault;
+    return value === 'off' || percentOk(value) ? value : INVALID;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The user default alone, for `config` and the installer: { state: 'on', percent } | { state: 'off' } | { state: 'invalid' } | { state: 'unset' }. */
+export function userAutoHandoff(env = process.env) {
+  const value = userDefault(env);
+  if (value === undefined) return { state: 'unset' };
+  if (value === INVALID) return { state: 'invalid' };
+  return value === 'off' ? { state: 'off' } : { state: 'on', percent: value };
+}
+
+function projectChoice(payload) {
   const file = settingPath(payload);
   try {
-    if (lstatSync(file).isSymbolicLink()) return { invalid: true };
+    if (lstatSync(file).isSymbolicLink()) return { state: 'invalid' };
     const saved = JSON.parse(readFileSync(file, 'utf8'));
-    return Number.isInteger(saved?.percent) && saved.percent >= 1 && saved.percent <= 99 ? { percent: saved.percent, compact: saved.compact === true } : { invalid: true };
+    if (saved?.off === true) return { state: 'off' };
+    return percentOk(saved?.percent) ? { state: 'on', percent: saved.percent, compact: saved.compact === true } : { state: 'invalid' };
   } catch {
-    return existsSync(file) ? { invalid: true } : null;
+    return existsSync(file) ? { state: 'invalid' } : null;
   }
+}
+
+/** What is in force here and where it comes from: { state: 'on' | 'off' | 'invalid', percent?, compact?, source: 'project' | 'user' | 'default' }. A project's own choice (an explicit off too) wins over the user default. */
+export function autoHandoffState(payload, env = process.env) {
+  const project = projectChoice(payload);
+  if (project) return { ...project, source: 'project' };
+  const user = userAutoHandoff(env);
+  if (user.state === 'on') return { state: 'on', percent: user.percent, compact: false, source: 'user' };
+  if (user.state === 'invalid') return { state: 'invalid', source: 'user' };
+  return { state: 'off', source: user.state === 'off' ? 'user' : 'default' };
+}
+
+/** The choice in force: { percent, compact, source } when on, { invalid: true, source } when a setting does not add up, else null. */
+export function readAutoHandoff(payload, env = process.env) {
+  const now = autoHandoffState(payload, env);
+  if (now.state === 'on') return { percent: now.percent, compact: now.compact, source: now.source };
+  return now.state === 'invalid' ? { invalid: true, source: now.source } : null;
 }
 
 function save(payload, value) {
@@ -44,13 +93,19 @@ export function answerAutoHandoff(payload) {
   const [, verb, arg, compact] = m;
   const word = verb.toLowerCase();
   if (word === 'status') {
-    const now = readAutoHandoff(payload);
-    if (!now) return 'Automatic handoff is off for this project.';
-    if (now.invalid) return 'Automatic handoff: the saved setting does not add up (handoff ⚠); type `lit-handoff auto on <percent>` or `lit-handoff auto off`.';
-    return `Automatic handoff is on at ${now.percent}%${now.compact ? ' (compact asked; ' + NO_COMPACT + ')' : ''}.`;
+    const now = autoHandoffState(payload);
+    const where = { project: 'this project', user: 'your default for every project', default: 'the product default' }[now.source];
+    if (now.state === 'invalid') {
+      return now.source === 'user'
+        ? 'Automatic handoff: your saved default does not add up (handoff ⚠); run `litmuse config autoHandoffDefault <percent|off>`, or type `lit-handoff auto on <percent>` for this project.'
+        : 'Automatic handoff: the saved setting does not add up (handoff ⚠); type `lit-handoff auto on <percent>` or `lit-handoff auto off`.';
+    }
+    if (now.state === 'off') return now.source === 'default' ? 'Automatic handoff is off for this project.' : `Automatic handoff is off for this project (${now.source === 'project' ? 'set here' : 'your default for every project is off'}).`;
+    return `Automatic handoff is on at ${now.percent}% (${where}${now.source === 'user' ? '; `lit-handoff auto off` or `on <percent>` changes it for this project only' : ''})${now.compact ? ` (compact asked; ${NO_COMPACT})` : ''}.`;
   }
   if (word === 'off') {
-    rmSync(settingPath(payload), { force: true });
+    // An explicit off is a choice: it is kept, so a user default cannot turn the handoff back on here.
+    if (!save(payload, { off: true })) return 'Automatic handoff could not be saved in this folder; nothing changed.';
     return 'Automatic handoff is off for this project.';
   }
   const percent = /^\d{1,2}%?$/u.test(arg ?? '') ? Number.parseInt(arg, 10) : NaN;

@@ -139,11 +139,11 @@ The agents are lit-planner, lit-executor, lit-verifier, qa-runner, quality-revie
 
 The bottom row of the picture covers why an update may ask again, what install leaves alone, and the one file it writes only after you agree ([the rules-file block](#a-short-block-in-muses-own-rules-file)). Muse re-arms the agent approvals whenever the plugin is updated, and the hook approvals whenever a hook's code changed, so after an update the installer asks once more for those; until then Muse does not run the hooks that wait. In `doctor`, each capability that still waits for approval appears as `APPROVAL NEEDED` together with the exact command.
 
-At a terminal a first install asks up to three questions: the approvals (default No), the [rules-file block](#a-short-block-in-muses-own-rules-file) (default Yes) and the [extensions](#extensions) (default No). A question that has nothing left to settle is skipped.
+At a terminal a first install asks up to four questions: the approvals (default No), the [rules-file block](#a-short-block-in-muses-own-rules-file) (default Yes), the [automatic handoff percent](#automatic-handoff) (a dial; Enter keeps what is set, off at first) and the [extensions](#extensions) (default No). A question that has nothing left to settle is skipped.
 
 `install`, `update`, `doctor` and `--help` open with the synthwave LIT mark, so you can tell at a glance which tool is talking. It is drawn for the terminal it lands in: full colour in a truecolor or 256-colour terminal, the same picture without colour when colour is off (`NO_COLOR`, `TERM=dumb`, an 8-colour terminal), and the single line `LIT · muse code` when the output goes to a pipe, a log or the model's bash tool, or the window is narrower than 24 columns. `doctor --json` prints no mark.
 
-In a terminal window of at least 40 columns and 12 rows, the plan, the questions, the work and the closing summary are drawn as cards. A question names its step (`LIT 1/3`), says in one sentence what Yes does and what No leaves alone, and marks the default: press `y` or `n`, or move with the arrow keys or `Tab` and press Enter. In the approvals question, `l` prints all the hooks and agents before you answer. Esc answers nothing, and Ctrl+C stops the installer. `NO_COLOR` keeps the cards without colour and a locale without UTF-8 draws them in ASCII. With `--yes`, `--dry-run`, `TERM=dumb`, `LITMUSE_AGENT_FILE` set, a pipe or CI, the same text prints as plain lines.
+In a terminal window of at least 40 columns and 12 rows, the plan, the questions, the work and the closing summary are drawn as cards. A question names its step (`LIT 1/4`), says in one sentence what Yes does and what No leaves alone, and marks the default: press `y` or `n`, or move with the arrow keys or `Tab` and press Enter. In the approvals question, `l` prints all the hooks and agents before you answer. Esc answers nothing, and Ctrl+C stops the installer. `NO_COLOR` keeps the cards without colour and a locale without UTF-8 draws them in ASCII. With `--yes`, `--dry-run`, `TERM=dumb`, `LITMUSE_AGENT_FILE` set, a pipe or CI, the same text prints as plain lines.
 
 The closing panel lists what was written and where. This one comes from a test stand-in for Muse; no live Muse session was involved.
 
@@ -159,6 +159,7 @@ Inside Muse, `/skills` lists the LitMuse skills and `/plugins` shows the plugin.
 - **`--scope project`** installs for one project.
 - **`--round`** adds the icon font that holds the round ends when no icon font is here ([Round ends](#round-ends)).
 - **`--glyphs auto|round|square`** saves the ends you want; a later plain install keeps the choice.
+- **`--auto-handoff <1-99|off>`** sets the percent of context at which LIT writes a handoff note, for every project, and skips the dial. Anything else (`0`, `100`, a word) ends the run with exit code 2 before anything is written. `install --yes` without it never changes the setting.
 - **`--agent`** prints the install guide for coding agents and does nothing else.
 
 A flag the installer does not know ends the run with exit code 2 before anything is written.
@@ -208,7 +209,7 @@ The note that the PreCompact hook leaves before Muse compacts a session:
 
 Muse's `/hud` is a fixed list of on/off fields, so plugins add nothing to it. LitMuse keeps its own live record of the route, the plan progress and the child agents running right now, and `/lit-status` and `litmuse status --card` show it. The recommended `/hud` and theme preset for the terminal chrome around the card lives in [hud-preset.md](./hud-preset.md).
 
-In a dark terminal of 64 columns or more with 256 colours or truecolor the card is framed (at 256 colours it is the same card in the nearest palette colours). On macOS Terminal.app, whose default profile is light and 256-colour only, the card stays plain unless `COLORFGBG` says the ground is dark (`COLORFGBG=15;0`) or you set `LITMUSE_CARD=framed`; `LITMUSE_CARD=plain` turns the frame off anywhere, and `litmuse status` prints one `card:` line that says which card you get and why. The top edge holds the `LIT` pill with the installed version (`🔥 LIT v1.1.5`; a narrow card leaves the version out), the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. A shell command still running has its own row with its clock (secrets in it are masked), and `‖ waiting on you` shows when a run waits on your answer. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, on a gauge that moves at every percent, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
+In a dark terminal of 64 columns or more with 256 colours or truecolor the card is framed (at 256 colours it is the same card in the nearest palette colours). On macOS Terminal.app, whose default profile is light and 256-colour only, the card stays plain unless `COLORFGBG` says the ground is dark (`COLORFGBG=15;0`) or you set `LITMUSE_CARD=framed`; `LITMUSE_CARD=plain` turns the frame off anywhere, and `litmuse status` prints one `card:` line that says which card you get and why. The top edge holds the `LIT` pill with the installed version (`🔥 LIT v1.1.6`; a narrow card leaves the version out), the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. A shell command still running has its own row with its clock (secrets in it are masked), and `‖ waiting on you` shows when a run waits on your answer. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, on a gauge that moves at every percent, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
 
 At rest the card is dim and shows `READY`, with the next open row when there is a plan:
 
@@ -247,6 +248,8 @@ The card reads the hook-kept state under `~/.local/state/litmuse/`, outside the 
 A long session fills the model's context, and when Muse compacts it, detail drops out of the summary. So the PreCompact hook writes a handoff file before the compaction, and SessionStart reads the fresh file back into the conversation after it. Type `lit handoff` before you stop and `lit adhd recap --en` when you return; the handoff names what was built, how it was checked, and what is left.
 
 To get the note before Muse compacts on its own, type `lit-handoff auto on 60` (any percent from 1 to 99; `off` and `status` work too). LitMuse then reads Muse's own estimate of how full the context is from its session log and, the first time a session reaches that percent, saves the handoff and asks once for a note. No hook can start a compaction in Muse, so the note ends with a reminder to type `/compact`. A compaction while the session sits idle resumes at your next message, and `litmuse doctor` says so. `litmuse config autoHandoff 60` does the same from a shell.
+
+The installer asks once, with a dial, at what percent this should run for every project: ←/→ move 5 points, ↑/↓ move 1, a typed number sets it, `o` turns it off and Enter keeps what the card shows. It starts at the value in force (off the first time; 80 is a good start), and the answer is saved as `autoHandoffDefault` in LitMuse's `config.json`. A project's own `lit-handoff auto on <percent>` wins over that default, and so does a typed `lit-handoff auto off`, which is kept as a choice. `lit-handoff auto status`, `litmuse doctor`, the card and the Stop hook all read the same value and `status` and `doctor` say where it comes from. Change it later with `litmuse config autoHandoffDefault <percent|off>`, with `install --auto-handoff <percent|off>`, or by running install again. The default is a setting like the others in `config.json`: uninstall leaves it there.
 
 The hook answers with one recorded line:
 
@@ -461,8 +464,8 @@ of its code, so an update that changes a hook asks you again.
 
 ### Checks around a turn
 
-- **Automatic handoff.** `lit-handoff auto on <percent>` (1-99; no default), `off`, `status`, per project in
-  `.litmuse/handoff/auto.json`. Stop reads Muse's own context estimate from the session log and, the first time a
+- **Automatic handoff.** `lit-handoff auto on <percent>` (1-99; off until the install dial or `config autoHandoffDefault` sets a default), `off`, `status`, per project in
+  `.litmuse/handoff/auto.json` (an explicit `off` is kept there as a choice and beats the user default). Stop reads Muse's own context estimate from the session log and, the first time a
   session reaches the percent, saves the snapshot and asks once for a handoff note. `on <percent> compact` is accepted
   but cannot compact: no hook can start a compaction in Muse, so the note ends with a reminder to type `/compact`.
 - **Context pressure.** When Muse's session log records a model call that failed on the context limit, or a
@@ -842,7 +845,8 @@ exits 64 and changes nothing.
 | `mark` | on, meta, off | files the extension engines make: visible mark and metadata, metadata only, or neither; from the next session start, the model runs each engine with `LITCLAUDE_MARK=<value>` |
 | `club` | on, off | the card's club look after an invite |
 | `permissionMode` | safe, balanced, yolo | nothing in Muse: LitMuse prints the Muse flag for it (`muse --approval-mode on-request`, `muse --yolo`) |
-| `autoHandoff` | off, 1-99 | this project's handoff percent, the same as `lit-handoff auto` |
+| `autoHandoff` | off, 1-99 | this project's handoff percent, the same as `lit-handoff auto`; until the project has its own, it shows your default |
+| `autoHandoffDefault` | off, 1-99 | the handoff percent for every project, which the installer's dial sets; a project's own setting wins |
 | `autoUpdate`, `attribution` | off (host-no) | an update asks for hook approvals again, so LitMuse never updates by itself; Muse adds no co-author line |
 
 An update makes Muse ask you to approve the changed hooks again, so LitMuse never updates itself (`autoUpdate`), and Muse adds no co-author line to commits (`attribution`). `config` lists both as host limits.

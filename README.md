@@ -21,9 +21,9 @@ pick up.
 
 <p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md">Reference</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#safety">Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
-<p align="center"><img src="./docs/assets/readme/demo.webp" width="960" alt="A silent loop of Muse Code with a second pane running `litmuse status --card --watch`. After the prompt &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot;, the card shows lit-loop active, plan 0/3 and goal 0/1, two running lanes, lit-executor and lit-verifier, and the plan rows being ticked. At 3/3 DONE ✓ sits on the card's top edge; fifteen minutes later the card idles under a dimmed sunset." /></p>
+<p align="center"><img src="./docs/assets/readme/demo.webp" width="960" alt="A silent loop of Muse Code with a second pane running `litmuse status --card --watch`, in eight captioned steps. After the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot;, the reply opens with LIT IGNITED · lit-loop and the card lights its map at PIN. Writing the test moves it to RED, the fix moves it to GREEN, and the passing test with node greet.js --shout Ada printing HELLO, ADA! moves it to VERIFY. A second reader, lit-verifier, shows up as a lane on the card and finishes, and the summary lists what was checked." /></p>
 
-The loop above is one request from start to finish. Muse works in the upper pane. In the lower one, LitMuse's card lights up the route, counts the plan rows as they are ticked, and ends on `DONE ✓`.
+The loop above is one request from start to finish. Muse works in the upper pane. In the lower one, LitMuse's card names the route, moves along its map as the test fails and then passes, and shows the second reader while it checks the result.
 
 <p align="center"><sub>The card is LitMuse's own output, filmed with an earlier release, so it looks a little different today. The Muse screen around it is redrawn, and the last scene is fifteen minutes later.</sub></p>
 
@@ -35,12 +35,13 @@ You need Node.js 20 or newer and Muse Code, signed in once. Run this from any fo
 npx @litfamily/litmuse@latest install
 ```
 
-The installer shows every place it will write to, then asks up to three short questions.
+The installer shows every place it will write to, then asks up to four short questions.
 
 | Question | Enter means | What it is about |
 | --- | --- | --- |
 | Approvals | No | Let Muse run LitMuse's 10 hooks and 11 agents |
 | Rules file | Yes | A short LitFamily block in Muse's own rules file |
+| Auto handoff | Keeps your setting | At what share of the context LIT writes a handoff note, off to 99% |
 | Extensions | No | The ten skills that make decks, documents, figures and films |
 
 **Press `y` at Approvals.** Muse runs a plugin's hooks and agents only after you approve them, and the word `lit` is
@@ -75,6 +76,7 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
    - Add the short LitFamily block to Muse's user rules file? (yes; for no, add --no-agent-file to every install and update command below; it lasts one run)
    - Approve the LitMuse hooks and agents? (no; I run the muse plugins approve commands myself)
    - Install the LitFamily extensions (decks, documents, figures and the rest) now? (no; the installer asks only a person at a terminal, and --yes is not an answer; I add them later with "extensions install --all", which asks y/N)
+   - At what percent of context should LIT write a handoff note, 1 to 99 or off? (off; for a percent, add --auto-handoff 80 to the install line, 80 is a good start; it holds for every project)
    - Install for every project? (yes; for the current project only, add --scope project)
    - Round or square ends on the status card? (auto; or add --glyphs round or --glyphs square)
    Tell me about the icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. On Windows it adds none.

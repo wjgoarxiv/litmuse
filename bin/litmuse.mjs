@@ -17,7 +17,7 @@ import { cardReason, cardText, watchCard } from '../lib/card-view.mjs';
 import { styleCommand } from '../lib/style.mjs';
 import { runRewindCli } from '../plugin/lib/rewind/collect.mjs';
 import { extensionsCommand } from '../lib/extensions.mjs';
-import { askYesNo } from '../lib/ask.mjs';
+import { askPercent, askYesNo } from '../lib/ask.mjs';
 import { markFor } from '../lib/mark.mjs';
 import { cardsFor } from '../lib/install-cards.mjs';
 import { AGENT_LINE, agentGuide } from '../lib/agent-guide.mjs';
@@ -48,7 +48,7 @@ Commands
   hud          Show the recommended /hud and /theme preset
   config       Show every setting, or change one: config <key> <value> (autonomy, agentFile, mark, look,
                motion, glyphs, accent, appearance, band, notify, style, receiptGate, verifyNudge, parkPing,
-               club, permissionMode, autoHandoff)
+               club, permissionMode, autoHandoff, autoHandoffDefault)
   evidence     [--tab criteria|lanes|gates] [--json]: read-only view of goal criteria, lanes and gates
   restore      <run id> [--exact]: put the project back as it was when a zero-touch run began (run it there)
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
@@ -80,6 +80,7 @@ Options
   --agent      Print the install guide for coding agents and stop
   --round      install, update: add the icon font for round ends when no icon font is here (macOS, Linux)
   --glyphs <g> install, update: save the ends of pills and gauges: auto (default), round or square
+  --auto-handoff <p>  install, update: write a handoff note at this percent of context (1-99), or off; every project
   --permission-mode <m>  install, update: safe, balanced or yolo; prints the Muse flag for it (writes no Muse setting)
   --json       Machine-readable output (doctor, models)
   --no-agent-file  install: leave Muse's user rules file alone for this run
@@ -143,7 +144,7 @@ async function main() {
         const u = await checkUpdate(env);
         if (u.latest && newerThan(u.latest, packageVersion())) print(`update: ${u.latest} available (${LATEST_INSTALL})`);
       }
-      return install({ env, flags, interactive, ask: cards?.ask ?? ask, print, cards });
+      return install({ env, flags, interactive, ask: cards?.ask ?? ask, askPercent, print, cards });
     }
     case 'uninstall':
       return uninstall({ env, flags, interactive, print, cards: cardsFor({ env, flags }) });

@@ -17,9 +17,9 @@ LitMuse를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Muse는 먼저 
 
 <p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-화면을-봅니다">화면 예시</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md">참고 문서</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#안전">안전</a> &nbsp; <a href="./README.md">English</a></p>
 
-<p align="center"><img src="./docs/assets/readme/demo-ko.webp" width="960" alt="Muse Code 옆 창에서 `litmuse status --card --watch`를 돌리는 무음 반복 영상입니다. 프롬프트 &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot; 뒤에 카드는 lit-loop 활성, 계획 0/3, 목표 0/1, 실행 중인 lit-executor와 lit-verifier 두 레인, 하나씩 체크되는 계획 행을 보여 줍니다. 3/3이 되면 DONE ✓가 카드 윗줄에 놓이고, 15분 뒤 카드는 어두워진 노을 아래서 쉽니다." /></p>
+<p align="center"><img src="./docs/assets/readme/demo-ko.webp" width="960" alt="Muse Code 옆 창에서 `litmuse status --card --watch`를 돌리는 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 답변이 LIT IGNITED · lit-loop로 시작하고 카드가 지도의 PIN을 밝힙니다. 테스트를 쓰면 RED로, 코드를 고치면 GREEN으로 옮겨 가고, 테스트가 통과하고 node greet.js --shout Ada가 HELLO, ADA!를 출력하면 VERIFY로 갑니다. 두 번째 검토자 lit-verifier가 카드에 레인으로 나타났다가 끝나고, 마지막 요약이 무엇을 확인했는지 적습니다." /></p>
 
-위 영상은 요청 하나가 끝나기까지의 한 판입니다. 위쪽 창에서는 Muse가 일하고, 아래쪽 창에서는 LitMuse 카드가 경로를 밝히고 계획 줄이 체크될 때마다 개수를 올리다가 `DONE ✓`로 끝납니다.
+위 영상은 요청 하나가 끝나기까지의 한 판입니다. 위쪽 창에서는 Muse가 일하고, 아래쪽 창에서는 LitMuse 카드가 경로를 알려 주고, 테스트가 실패했다가 통과하는 동안 지도를 따라 움직이며, 두 번째 검토자가 결과를 확인하는 모습도 보여 줍니다.
 
 <p align="center"><sub>카드는 LitMuse가 직접 만든 출력입니다. 이전 릴리스로 찍어서 지금과 모양이 조금 다릅니다. 그 주변의 Muse 화면은 다시 그린 것이고, 마지막 장면은 15분 뒤입니다.</sub></p>
 
@@ -31,12 +31,13 @@ Node.js 20 이상과, 한 번 로그인해 둔 Muse Code가 있으면 됩니다.
 npx @litfamily/litmuse@latest install
 ```
 
-설치기는 어디에 무엇을 쓸지 먼저 모두 보여 주고, 짧은 질문을 최대 세 개 합니다.
+설치기는 어디에 무엇을 쓸지 먼저 모두 보여 주고, 짧은 질문을 최대 네 개 합니다.
 
 | 질문 | Enter를 누르면 | 무엇을 묻나 |
 | --- | --- | --- |
 | Approvals | 아니요 | LitMuse의 훅 10개와 에이전트 11개를 Muse가 실행해도 되는지 |
 | Rules file | 예 | Muse 규칙 파일에 짧은 LitFamily 구역을 넣을지 |
+| Auto handoff | 지금 설정 유지 | 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸지, 끔부터 99%까지 |
 | Extensions | 아니요 | 발표자료, 문서, 그림, 영상을 만드는 스킬 열 개를 지금 설치할지 |
 
 **Approvals에서는 `y`를 누르세요.** Muse는 사용자가 승인한 뒤에만 플러그인의 훅과 에이전트를 실행하는데, `lit`이라는 말을
@@ -70,6 +71,7 @@ Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes
    - Muse 사용자 규칙 파일에 짧은 LitFamily 블록을 넣을까? (예, 넣지 않으려면 아래의 모든 install, update 명령에 --no-agent-file 추가, 한 번의 실행에만 적용돼)
    - LitMuse 훅과 에이전트를 승인할까? (아니요, muse plugins approve 명령은 내가 직접 실행해)
    - LitFamily 확장(덱, 문서, 그림 등)을 지금 설치할까? (아니요; 설치기는 터미널 앞의 사람에게만 묻고 --yes는 답이 아닙니다. 나중에 "extensions install --all"로 추가하며, 그때 y/N을 묻습니다)
+   - 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸까, 1에서 99 사이 또는 끔? (끔, 퍼센트를 정하려면 install 명령에 --auto-handoff 80 추가, 80이 무난한 시작값이고 모든 프로젝트에 적용돼)
    - 모든 프로젝트에 설치할까? (예, 지금 프로젝트에만 하려면 --scope project 추가)
    - 상태 카드의 끝은 둥글게 할까, 네모로 할까? (auto, 정하려면 --glyphs round 또는 --glyphs square 추가)
    아이콘 글꼴도 알려 줘: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 macOS는 ~/Library/Fonts, Linux는 ${XDG_DATA_HOME:-~/.local/share}/fonts 에 추가해. Windows에서는 추가하지 않아.

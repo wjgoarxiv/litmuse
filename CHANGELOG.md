@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.6 — 2026-12-20
+
+- The installer asks at what percent of context LIT should write a handoff note, with a dial: ←/→ move 5 points, ↑/↓ move 1, a typed number sets it, `o` turns it off and Enter keeps what is set. The answer is a default for every project, saved as `autoHandoffDefault` in LitMuse's `config.json`; a project's own `lit-handoff auto on <percent>` still wins, and so does a typed `lit-handoff auto off`. Without a card the installer asks one plain question. `install --auto-handoff <1-99|off>` (and `update`) sets it without a question; `--yes`, `--dry-run`, `--json`, CI and a run with no terminal never ask and never change it. `litmuse config autoHandoffDefault <percent|off>` changes it later, and `lit-handoff auto status`, `litmuse doctor`, the status card and the Stop hook all read the same value.
+- The ten hook digests changed, so Muse asks you to approve every LitMuse hook again (`muse plugins approve litmuse:hook:<id>`): session-start, user-prompt-submit, pre-tool-use, post-tool-use, post-tool-use-failure, stop, subagent-start, subagent-stop, session-end and pre-compact.
+- The demo film in the README is new, in English and Korean: one real request from the first word to the finished card.
+
 ## 1.1.5 — 2026-12-19
 
 - `lit adhd recap`: a plan marked `Status: dropped` no longer lends its north star to the map, a finished `lit goal` is no longer listed as an open roadmap row, agents that run in herdr panes are named in "Running now", and the Korean next step uses the right particle after a name.

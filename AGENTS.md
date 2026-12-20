@@ -14,6 +14,10 @@ any family feature in Muse's own plugin idiom.
 - `lib/` + `bin/litmuse.mjs` — the dependency-free installer, doctor, models, uninstall.
 - `lib/install-cards.mjs` — the install and uninstall cards on a person's terminal. Without cards (`cardsFor()` returns null) the
   plain lines stay byte-identical (`test/install-cards.test.mjs`).
+  The auto handoff dial (`cards.dial`, an `ask` card with `dial: true`) is the last question before the extensions offer; its answer is the
+  user-level `autoHandoffDefault` in `config.json`, read through `plugin/hooks/lib/auto-handoff.mjs` (project file, even an explicit
+  `off`, wins; then the default). Changing that file changes every hook digest, so a release that touches it makes Muse ask for all
+  ten hook approvals again (`test/handoff-dial.test.mjs`, `test/auto-handoff-default.test.mjs`).
 - `lib/card-view.mjs`, `lib/framed-card.mjs`, `lib/card-facts.mjs`, `lib/sunset.mjs` — the status card on a person's terminal: the
   framed card, what it reads, the sunset scene and `--watch`. Muse draws no plugin text, so this is the only surface that
   can move. The scene may use only cells that hold no text, and a part with no record is left out; a pipe, `--json`, NO_COLOR,
