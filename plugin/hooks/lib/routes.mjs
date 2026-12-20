@@ -166,7 +166,11 @@ function uiBuildIntent(task) {
 const RESTART_WORDS = new Set(['new', 'restart']);
 const CONTINUE_WORDS = new Set(['continue', 'resume']);
 const SEPARATORS = /^[\s:,.!?]+/;
-const firstWord = (s) => (/^([^\s:,.!?]+)/.exec(s)?.[1] ?? '').toLowerCase();
+// A route word is a word of its own: a `.` that goes on into an ASCII letter, digit, `_` or `-` (`review.md`, `recap.md`)
+// joins a file name, and a `_` or `/` joins a name or a path, so none of them picks a route. Any other `.` is a full stop
+// (`review.`, `lit...`, `lit review.고쳐줘`), as it was.
+const firstWord = (s) => (/^((?:[^\s:,.!?]|\.(?=[A-Za-z0-9_-]))+)/.exec(s)?.[1] ?? '').toLowerCase();
+const WORD_END = String.raw`(?=$|[\s:,!?]|\.(?![A-Za-z0-9_-]))`;
 // `lit` as the object of a Korean modifier that says it was applied or switched on ("lit 바른게 좋네", "lit 켠 쪽",
 // "lit 적용한 버전") names the product in conversation; it is not the activation word (backlog 9.174). Only these
 // modifiers count, so an ordinary request after `lit` ("lit 수정한거 확인해줘") keeps the route.
@@ -217,10 +221,10 @@ function detectLeading(prompt) {
     return { route: 'lit-adhd', keyword: null, bare: false, resume: false, restart: false, trailing: false };
   }
   // lit-recap moved into lit-adhd: its old names open the recap view with a one-line moved note.
-  if (/^\/?(?:litmuse:)?lit-?recap(?=$|[\s:,.!?])/.test(text)) {
+  if (new RegExp(String.raw`^\/?(?:litmuse:)?lit-?recap${WORD_END}`).test(text)) {
     return { route: 'lit-adhd', keyword: 'recap', bare: false, resume: false, restart: false, trailing: false, recap: true, movedFrom: 'lit-recap' };
   }
-  const m = /^([A-Za-z][A-Za-z-]*)(?=$|[\s:,.!?])/.exec(text);
+  const m = new RegExp(String.raw`^([A-Za-z][A-Za-z-]*)${WORD_END}`).exec(text);
   if (!m) return null;
   const token = m[1];
   const lower = token.toLowerCase();

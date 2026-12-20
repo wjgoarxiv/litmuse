@@ -17,7 +17,6 @@
 // PreToolUse refuses a `create_goal` whose objective carries a `[lit:<id>]` tag without a matching armed intent, so
 // no LitMuse-tagged goal exists without the user's yes. LitMuse only ever closes a goal it owns; a goal the user set
 // by hand is reported and left alone.
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,8 +26,7 @@ import { inOwnFolder } from './workflow-stack.mjs';
 export const GOAL_DIR = join('.litmuse', 'goal');
 export const GOAL_MAX_CHARS = 500;
 export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
-// One cap for the lit-loop proposal's dry run and the Stop driver's Done-when check, inside the Stop hook's 100 s timeout:
-// a check the question accepts can also close the run.
+// The cap for the Stop driver's Done-when check, inside the Stop hook's 100 s timeout.
 export const FALSIFY_TIMEOUT_MS = 90_000;
 export const LIT_TAG = /\[lit:([0-9a-f]{8})\]\s*$/u;
 
@@ -81,8 +79,8 @@ const JUDGMENT_WORDS = [
 ];
 // A success that is only an outward action proves nothing about the work and cannot be undone.
 const OUTWARD_ONLY = /^\s*(?:git\s+push|npm\s+publish|pnpm\s+publish|yarn\s+publish|gh\s+(?:release|pr\s+merge)|git\s+tag)\b/iu;
-// Check commands the dry run and the Stop driver's Done-when check (autopilot.mjs) may run, always without a shell. One
-// list for both, so a check the approval question accepts can also close the run. Anything else is refused before it runs.
+// Check commands the Stop driver's Done-when check (autopilot.mjs) may run, always without a shell. The approval question
+// lints against this same list, so a check it accepts can also close the run. Anything else is refused before it runs.
 export const CHECK_ALLOWLIST = [
   /^npm (?:test|run [\w:.-]+)(?: --[\w-]+)*$/u,
   /^node --test(?: [\w./*-]+)*$/u,
@@ -172,23 +170,12 @@ export function detectCheck(cwd) {
   return null;
 }
 
-/** A lit-loop has no unticked rows to keep its goal false, so its check must fail right now. */
-export function falsifyLoop({ cwd, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) {
-  const [cmd, ...args] = check.split(/\s+/u);
-  const result = run(cmd, args, { cwd, encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'ignore', 'ignore'], shell: false });
-  if (result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM') return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  if (result.error || result.status === 127) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0) return { ok: false, reason: `\`${check}\` already passes, so the goal would be met at once; write the failing test first` };
-  return { ok: true, exit: result.status };
-}
-
 /**
  * The lit-loop question and its consent record (kind "loop", no plan), or the one `No goal set: <reason>` line.
- * Pure: the caller writes the record. falsifyNow: false skips the dry run (the prompt hook cannot wait on a test run and only
- * needs to know that a goal can be built). The model asks through goal-propose --loop when the work ends, and that dry
- * run refuses a check that already passes.
+ * Pure: the caller writes the record. Like the plan form, it runs nothing from the project: the model runs its own RED
+ * check as ordinary work, a finished run asks no question, and the check first runs after the user's yes.
  */
-export function buildLoopConsent({ cwd, check, objective, now = Date.now(), timeoutMs, run, falsifyNow = true, sessionId = null } = {}) {
+export function buildLoopConsent({ check, objective, now = Date.now(), sessionId = null } = {}) {
   const goal = normalizeLoopObjective(String(objective ?? ''));
   const command = String(check ?? '').trim();
   if (!goal) return { line: GOAL_STATUS.skipped('name what the loop should finish') };
@@ -196,8 +183,6 @@ export function buildLoopConsent({ cwd, check, objective, now = Date.now(), time
   if (!built.ok) return { line: GOAL_STATUS.skipped(built.reason) };
   const lint = lintCondition(built.condition, command);
   if (!lint.ok) return { line: GOAL_STATUS.skipped(lint.reasons.join('; ')) };
-  const dry = falsifyNow ? falsifyLoop({ cwd, check: command, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) }) : { ok: true };
-  if (!dry.ok) return { line: GOAL_STATUS.skipped(dry.reason) };
   const consent = { version: 1, kind: 'loop', goal: true, condition: built.condition, hash: conditionHash(built.condition), id: built.id, plan: null, check: command, objective: goal, sessionId, askedAt: new Date(now).toISOString() };
   return { line: GOAL_STATUS.loopAsked(built.condition), guide: answerGuide('loop', built.condition), consent };
 }

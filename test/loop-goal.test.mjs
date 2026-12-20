@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOAL_STATUS, buildLoopConsent, compileLoopCondition, consentIsLive, detectCheck, falsifyLoop, lintCondition, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from '../plugin/hooks/lib/goal.mjs';
+import { GOAL_STATUS, buildLoopConsent, compileLoopCondition, consentIsLive, detectCheck, lintCondition, normalizeLoopObjective, readGoalRecord, writeGoalRecord } from '../plugin/hooks/lib/goal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOOKS = join(HERE, '..', 'plugin', 'hooks');
@@ -68,38 +68,34 @@ test('detectCheck reads the project test command from its manifest', () => {
   }
 });
 
-test('the loop dry run needs a check that fails now; passing, hanging and unrunnable checks ask nothing', () => {
-  const run = (status, extra = {}) => () => ({ status, ...extra });
-  assert.equal(falsifyLoop({ cwd: '.', check: 'npm test', run: run(1) }).ok, true);
-  assert.match(falsifyLoop({ cwd: '.', check: 'npm test', run: run(0) }).reason, /already passes/);
-  assert.match(falsifyLoop({ cwd: '.', check: 'npm test', run: run(null, { error: { code: 'ETIMEDOUT' } }) }).reason, /did not finish/);
-  assert.match(falsifyLoop({ cwd: '.', check: 'npm test', run: run(127) }).reason, /cannot run/);
-  assert.equal(buildLoopConsent({ cwd: '.', check: 'npm test', objective: 'o', run: run(0) }).consent, undefined);
-  assert.match(buildLoopConsent({ cwd: '.', check: 'rm -rf x', objective: 'o', falsifyNow: false }).line, /^No goal set: `rm -rf x` is not an allowlisted test command .*npm test.*go on without a goal\)$/u);
-  assert.equal(buildLoopConsent({ cwd: '.', check: 'npm test', objective: '  ', falsifyNow: false }).line, 'No goal set: name what the loop should finish');
-  const ok = buildLoopConsent({ cwd: '.', check: 'npm test', objective: 'o', run: run(1), sessionId: 's' });
+test('the loop question runs nothing: it is built from the check name, the objective and the lint alone', () => {
+  const ran = [];
+  assert.match(buildLoopConsent({ cwd: '.', check: 'rm -rf x', objective: 'o' }).line, /^No goal set: `rm -rf x` is not an allowlisted test command .*npm test.*go on without a goal\)$/u);
+  assert.equal(buildLoopConsent({ cwd: '.', check: 'npm test', objective: '  ' }).line, 'No goal set: name what the loop should finish');
+  const ok = buildLoopConsent({ cwd: '.', check: 'npm test', objective: 'o', sessionId: 's', run: (...args) => ran.push(args) });
   assert.equal(ok.consent.kind, 'loop');
   assert.equal(ok.consent.plan, null);
   assert.equal(ok.consent.sessionId, 's');
   assert.ok(consentIsLive(ok.consent));
+  assert.deepEqual(ran, [], 'no process is started to build the question');
+  assert.doesNotMatch(`${ok.line}\n${ok.guide}`, /already passes|failed|ran |dry/iu, 'the question claims no run of the check');
 });
 
-test('goal-propose --loop dry-runs the check: a failing one records the question, a passing or unlisted one records nothing', () => {
+test('goal-propose --loop runs nothing before the yes: a passing or a failing check both record the question, an unlisted one records nothing', () => {
   const ws = project();
   mkdirSync(join(ws, 'scripts'));
-  writeFileSync(join(ws, 'scripts', 'red.mjs'), 'process.exit(1);\n');
-  writeFileSync(join(ws, 'scripts', 'green.mjs'), 'process.exit(0);\n');
+  const marker = join(ws, 'ran.txt');
+  writeFileSync(join(ws, 'scripts', 'red.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'x'); process.exit(1);\n`);
+  writeFileSync(join(ws, 'scripts', 'green.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'x'); process.exit(0);\n`);
   const cli = (...args) => spawnSync(process.execPath, [PROPOSE, ...args], { cwd: ws, encoding: 'utf8', env });
   const red = cli('--loop', '--check', 'node scripts/red.mjs', 'make', 'the', 'export', 'work');
   assert.match(red.stdout, /^Set goal for this lit-loop: \/goal `node scripts\/red\.mjs` exits 0 and this is done: make the export work \[lit:[0-9a-f]{8}\]\? \(yes \/ no\)\n\n> \*\*▶ Answer: set goal for this lit-loop\*\*\n/);
   assert.equal(readGoalRecord(ws, 'consent').kind, 'loop');
-  const ws2 = project();
-  mkdirSync(join(ws2, 'scripts'));
-  writeFileSync(join(ws2, 'scripts', 'green.mjs'), 'process.exit(0);\n');
-  const cli2 = (...args) => spawnSync(process.execPath, [PROPOSE, ...args], { cwd: ws2, encoding: 'utf8', env });
-  assert.match(cli2('--loop', '--check', 'node scripts/green.mjs', 'obj').stdout, /^No goal set: `node scripts\/green\.mjs` already passes/);
-  assert.match(cli2('--loop', '--check', 'rm -rf x', 'obj').stdout, /^No goal set: `rm -rf x` is not an allowlisted test command .*npm test.*go on without a goal\)\n$/);
-  assert.equal(existsSync(join(ws2, '.litmuse', 'goal', 'consent.json')), false, 'a refusal records nothing');
+  assert.equal(existsSync(marker), false, 'the failing check was not run');
+  assert.match(cli('--loop', '--check', 'node scripts/green.mjs', 'obj').stdout, /^Set goal for this lit-loop: \/goal `node scripts\/green\.mjs` exits 0 and this is done: obj /);
+  assert.equal(existsSync(marker), false, 'the passing check was not run either');
+  assert.match(cli('--loop', '--check', 'rm -rf x', 'obj').stdout, /^No goal set: `rm -rf x` is not an allowlisted test command .*npm test.*go on without a goal\)\n$/);
+  assert.equal(readGoalRecord(ws, 'consent'), null, 'a refusal records nothing and drops the earlier loop question');
 });
 
 test('the first lit-loop or litwork activation with an objective and a test command names the goal command, and only running it records the question', () => {
@@ -113,7 +109,7 @@ test('the first lit-loop or litwork activation with an objective and a test comm
   assert.ok(match, ctx);
   assert.equal(match[1], 'fix the parser');
   assert.match(ctx, /LIT IGNITED · lit-loop/);
-  assert.match(ctx, /Do the work of this run first: the question never replaces it\. [^\n]*Otherwise it records the question: end the reply that closes this turn's work with the line the script prints, asked once, and under it the answer guide it prints/);
+  assert.match(ctx, /Do the work of this run first: the question never replaces it\. [^\n]*end the reply that closes this turn's work with the line the script prints, asked once, and under it the answer guide it prints/);
   assert.doesNotMatch(ctx, /End your first reply/);
   const skill = readFileSync(join(HERE, '..', 'plugin', 'skills', 'lit-loop', 'SKILL.md'), 'utf8');
   assert.match(skill, /Do the work first: the question never replaces it/, 'the loop text says the same');
@@ -130,28 +126,28 @@ test('the first lit-loop or litwork activation with an objective and a test comm
   assert.match(prompt(project(), 'lit tidy the readme and fix the bug', 'L3'), /LIT IGNITED · lit-loop[\s\S]*goal-propose\.mjs --loop/, 'a plain `lit <task>` runs lit-loop');
 });
 
-// D-GV3: the model asks through goal-propose --loop when the work ends, which dry-runs the check; a finished run asks
-// nothing and arms nothing, and an earlier question is dropped.
+// D-GV3: the model asks through goal-propose --loop when the work ends unfinished; the script runs nothing (the model
+// runs its own RED check), a finished run asks nothing and arms nothing, and a refused check drops an earlier question.
 test('D-GV3 the hook and the skill send the end of the work through goal-propose --loop, which drops a stale question', () => {
   const ws = project();
   const ctx = prompt(ws, 'lit loop fix the parser', 'GV3');
   assert.match(ctx, /When the check already passed in this turn, the work is finished: run nothing more, ask nothing and set no goal/);
   assert.ok(ctx.includes(`When the turn ends with the work unfinished, run \`node ${PROPOSE} --loop --check "npm test" 'fix the parser'\` once`), ctx);
   assert.doesNotMatch(ctx, /<objective>/, 'the hook names the real objective, not a placeholder');
-  assert.match(ctx, /a check that passes prints `No goal set: <reason>`: then ask nothing/);
+  assert.match(ctx, /it runs nothing and records the question, or prints `No goal set: <reason>`: then ask nothing/);
+  assert.doesNotMatch(ctx, /runs the check again/);
   const skill = readFileSync(join(HERE, '..', 'plugin', 'skills', 'lit-loop', 'SKILL.md'), 'utf8');
   assert.match(skill, /the work is finished: run nothing more[^\n]*When the turn ends with the work unfinished, run `node <skill-dir-of-lit-plan>\/scripts\/goal-propose\.mjs --loop --check "<check>" <objective>` once/);
-  assert.match(skill, /a check that already passes[^\n]*prints `No goal set: <reason>` and drops any earlier question/);
+  assert.match(skill, /The script runs nothing[^\n]*a check that is not an allowlisted test command prints `No goal set: <reason>`[^\n]*drops any earlier question/);
+  assert.doesNotMatch(skill, /runs the check again|runs the check once/);
   assert.match(skill, /end the reply that closes this turn's work with the line the script prints/);
   assert.match(ctx, /end the reply that closes this turn's work with the line the script prints/);
 
-  mkdirSync(join(ws, 'scripts'));
-  writeFileSync(join(ws, 'scripts', 'green.mjs'), 'process.exit(0);\n');
   ask(ws, 'lit new loop fix the parser', 'GV3');
   assert.equal(readGoalRecord(ws, 'consent').kind, 'loop', 'an earlier question stands');
-  const done = spawnSync(process.execPath, [PROPOSE, '--loop', '--check', 'node scripts/green.mjs', 'fix', 'the', 'parser'], { cwd: ws, encoding: 'utf8', env });
-  assert.match(done.stdout, /^No goal set: `node scripts\/green\.mjs` already passes/);
-  assert.equal(readGoalRecord(ws, 'consent'), null, 'a yes on the finished work arms nothing');
+  const refused = spawnSync(process.execPath, [PROPOSE, '--loop', '--check', 'rm -rf x', 'fix', 'the', 'parser'], { cwd: ws, encoding: 'utf8', env });
+  assert.match(refused.stdout, /^No goal set: `rm -rf x` is not an allowlisted test command/);
+  assert.equal(readGoalRecord(ws, 'consent'), null, 'a refusal drops the earlier question');
 });
 
 test('D-GV3 the command the hook prints, run as printed, asks and records the question', () => {
@@ -183,7 +179,7 @@ test('no question for a repeat, litgoal, a plan, a bare lit, or a goal already o
   writeGoalRecord(closed, 'owner', { condition: 'c [lit:0123abcd]', id: '0123abcd', plan: null, check: 'npm test', sessionId: 'R5', closed: { status: 'complete', at: 'x' } });
   assert.match(prompt(closed, 'lit loop and more', 'R5'), COMMAND, 'a closed goal frees the session');
   const pending = project();
-  const planned = buildLoopConsent({ cwd: pending, check: 'npm test', objective: 'earlier', falsifyNow: false, sessionId: 'someone' });
+  const planned = buildLoopConsent({ cwd: pending, check: 'npm test', objective: 'earlier', sessionId: 'someone' });
   writeGoalRecord(pending, 'consent', planned.consent);
   assert.doesNotMatch(prompt(pending, 'lit loop fix it', 'R6'), /Native goal/, 'a pending question is never replaced');
   assert.equal(readGoalRecord(pending, 'consent').objective, 'earlier');

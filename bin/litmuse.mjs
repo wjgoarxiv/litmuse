@@ -242,7 +242,7 @@ async function main() {
       print(`bundle ${st.state}${st.version ? ` (${st.version})` : ''} · Muse plugin ${plugin ? `installed ${plugin.version ?? ''}`.trim() : 'not installed'}`);
       if (!flags.offline) {
         const u = await checkUpdate(env);
-        if (u.latest && u.latest !== packageVersion()) print(`update: ${u.latest} available (${LATEST_INSTALL})`);
+        if (u.latest && newerThan(u.latest, packageVersion())) print(`update: ${u.latest} available (${LATEST_INSTALL})`);
       }
       print(`agent file ${readAgentFileSetting(env).mode === 'off' ? 'off' : agentFileState({ path: paths(env).museRules, version: packageVersion() })}`);
       // One line on the status card of this terminal, so a card that is plain or missing is never a silent fallback.

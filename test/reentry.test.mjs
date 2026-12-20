@@ -309,7 +309,12 @@ test('re-entry (c): start-work honours the plan it names, every time, in full', 
   assert.doesNotMatch(again.ctx, /b\.md/);
   const other = lit(ws, 'c10', 'lit start plans/b.md');
   assert.ok(isFull(other.ctx, 'start-work'));
-  assert.doesNotMatch(other.ctx, /plans\/a\.md/);
+  // The Plan: line and the run line name only plans/b.md; plans/a.md appears once, in the replaced-run note.
+  assert.match(other.ctx, /\nPlan: plans\/b\.md\. /);
+  assert.match(other.ctx, /LitMuse start-work run: plans\/b\.md\./);
+  assert.equal((other.ctx.match(/plans\/a\.md/g) ?? []).length, 1);
+  assert.match(other.ctx, /The earlier run on plans\/a\.md was replaced by this start, not finished: its rows were still open;/);
+  assert.doesNotMatch(other.ctx.split('\n').filter((line) => !line.startsWith('The earlier run on')).join('\n'), /plans\/a\.md/);
   assert.equal(readState(ws, 'c10').route, 'start-work');
 });
 

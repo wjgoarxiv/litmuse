@@ -117,3 +117,12 @@ test('install says nothing about updates on the newest version, with --offline, 
     assert.doesNotMatch((await cli(['install', '--dry-run', '--json'], checkingEnv(url))).stdout, /update:/);
   });
 });
+
+test('F status names a newer release, and never offers an older one as an update', async () => {
+  await withRegistry('99.0.0', async (url) => {
+    assert.ok((await cli(['status'], checkingEnv(url))).stdout.includes(`update: 99.0.0 available (${LATEST_INSTALL})`));
+  });
+  await withRegistry('0.0.1', async (url) => {
+    assert.doesNotMatch((await cli(['status'], checkingEnv(url))).stdout, /update:/);
+  });
+});

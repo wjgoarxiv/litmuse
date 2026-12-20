@@ -289,7 +289,7 @@ export function recordWaiting(raw, on, env = process.env) {
 // Liveness: each session's last hook event as one small record, `stage/liveness/<session>.json`, apart from the
 // stage record so a tool call never rewrites `latest.json`. PostToolUse and its failure twin say `alive`, Stop says
 // `idle`, SessionEnd says `ended`. The card reads these to sort other sessions into running, idle and gone. A
-// repeat of the same state inside 30 s writes nothing, so a busy session costs one write per half minute.
+// repeat of the same state inside 30 s writes nothing unless the stage record is newer than the mark, so a busy session costs one write per half minute.
 export const LIVENESS_STATES = Object.freeze(['alive', 'idle', 'ended']);
 const LIVENESS_REPEAT_MS = 30_000;
 // A herdr pane id is short and plain (`w2B:p3`); anything else is dropped rather than stored.
@@ -316,7 +316,10 @@ export function markLiveness(payload, state, { env = process.env, now = Date.now
     if (isLink(root) || !safeDir(dir)) return false;
     const file = join(dir, `${id}.json`);
     const prev = isLink(file) ? null : readStage(file);
-    if (prev && prev.state === state && now - Date.parse(prev.at) < LIVENESS_REPEAT_MS) return false;
+    // A repeat is skipped only while nothing newer happened: a stage record written since the last mark (a new prompt, a wait)
+    // means the mark is stale, so a second Stop inside the window still lands.
+    const stageUpdated = Number(readStage(stageFile(workspaceOf(payload), id, env))?.updated) || 0;
+    if (prev && prev.state === state && now - Date.parse(prev.at) < LIVENESS_REPEAT_MS && stageUpdated <= Date.parse(prev.at)) return false;
     const cwd = workspaceOf(payload);
     const pane = typeof env.HERDR_PANE_ID === 'string' && PANE_ID.test(env.HERDR_PANE_ID) ? env.HERDR_PANE_ID : null;
     return atomicWrite(file, { version: 1, session: id, state, at: new Date(now).toISOString(), cwd, workspace: workspaceHash(cwd), pane });

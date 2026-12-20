@@ -517,12 +517,12 @@
     },
     "lit-loop": {
       "skillMd": {
-        "bytes": 25918,
-        "sha256": "f034b3a9abdc3d9f82f531f8cad6d25179fabcb083703527bd6e54d27f6085ff"
+        "bytes": 26343,
+        "sha256": "9ea0ace3c75db565f05f031cc35a5c364fbb0871f51c2fcf6aa5eb4fd864aa7c"
       },
-      "files": 1,
-      "bytes": 25918,
-      "sha256": "5ce1027830b761156804ae6203b48316f7c1b76024c827a90ece375fc23a86e0"
+      "files": 2,
+      "bytes": 28455,
+      "sha256": "d5f803c012fc25722dd248fdab380b583ebaf85f3ba9d47134ede65b61a7800c"
     },
     "lit-plan": {
       "skillMd": {
@@ -530,8 +530,8 @@
         "sha256": "784a47092c5d32314635548cc9826bbe4f4d117fb1908cb41502a898ce0c7fb7"
       },
       "files": 9,
-      "bytes": 100310,
-      "sha256": "96c733c0bfbb86f243048e61511d0db52495f9f04983fac3bdfa3d2c34934be6"
+      "bytes": 100274,
+      "sha256": "5ff4c5690e1e3d0c0e59a3f55baa6ffbd08e384f50d995dcbcc7d5cf1c04b758"
     },
     "lit-pptx": {
       "skillMd": {
@@ -1154,6 +1154,7 @@
     "plugin/skills/lit-init/SKILL.md",
     "plugin/skills/lit-init/references/deep-repository-map.md",
     "plugin/skills/lit-loop/SKILL.md",
+    "plugin/skills/lit-loop/scripts/stage.mjs",
     "plugin/skills/lit-plan/SKILL.md",
     "plugin/skills/lit-plan/references/intent-routes.md",
     "plugin/skills/lit-plan/references/muse-surfaces.md",

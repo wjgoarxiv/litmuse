@@ -10,9 +10,9 @@
 // the answer guide follow any question, for the model to render under it. An unreadable plan prints that reason alone. It never starts work or sets a goal; only the user's exact `yes` does both. The lit-plan write guard allows
 // this one command during a planning turn.
 // `node <skill-dir>/scripts/goal-propose.mjs --loop --check "<check>" <objective...>` is the lit-loop form: a run with no
-// plan asks one goal question once its failing check exists (the check must fail now; a check that already passes, cannot
-// run or is not allowlisted records nothing and prints only `No goal set: <reason>`). Its `yes` arms the goal and starts no
-// start-work.
+// plan asks one goal question once its own failing check exists. Like the plan form it runs nothing from the project; a
+// check that is not allowlisted records nothing and prints only `No goal set: <reason>`. Its `yes` arms the goal and
+// starts no start-work.
 import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,8 +63,8 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), sessionId = null }
   return { line: GOAL_STATUS.asked(built.condition), guide: answerGuide('plan', built.condition), consent };
 }
 
-export function proposeLoopGoal({ cwd, check, objective, now = Date.now(), timeoutMs, run, sessionId = null } = {}) {
-  const proposed = buildLoopConsent({ cwd, check, objective, now, timeoutMs, run, sessionId });
+export function proposeLoopGoal({ cwd, check, objective, now = Date.now(), sessionId = null } = {}) {
+  const proposed = buildLoopConsent({ check, objective, now, sessionId });
   const root = resolveProjectStateRoot(cwd);
   if (proposed.consent) writeGoalRecord(root, 'consent', proposed.consent);
   // A refusal also drops an earlier loop question, so a `yes` cannot arm a goal for work that is done.

@@ -186,7 +186,7 @@ Every picture on this page that shows a card, a hook or a report is real output 
 
 <p align="center"><img src="./assets/showcase/done.webp" width="820" alt="The Stop hook once every row is ticked and node ok.mjs passed: plans/2026-11-30-quoted-commas.md is complete." /></p>
 
-**The short answer after a break.** `lit adhd recap` draws the journey map you saw in the README. Plain `lit adhd` is shorter.
+**The short answer after a break.** `lit adhd recap` draws the journey map you saw in the README. Plain `lit adhd` is shorter. A word after `recap` picks the language (`en`, `english`, `ko`, `korean`, `영어로`, `한국어로`) only when nothing but language words and at most one id follow `recap` (`lit recap english homework session` stays Korean); anything else that looks like an id names a session. A route word counts only as a word of its own, so a file name or path (`lit continue HANDOFF.md`, `lit review.md`) never picks a route. A dot joins a name only before an ASCII letter, digit, `_` or `-`; a full stop or an ellipsis (`lit review.`, `lit... fix this`, `lit review.고쳐줘`) is punctuation, and a hyphen compound (`code-review`) stays one word, as before. A start that names a plan that does not exist starts nothing and leaves the run you have as it is; a start of another plan in the same session replaces the run and says whether the earlier one was finished or replaced (a failed check, open rows or an unreadable plan mean replaced), without running its `Done when` check.
 
 `lit adhd` runs `litmuse rewind`, a collector that reads your Muse sessions, plans and Git and answers in about six lines: what changed
 since you last looked, the one thing to do now, and the text to type. It answers in Korean by default; type `lit adhd --en`, or
@@ -209,7 +209,7 @@ The note that the PreCompact hook leaves before Muse compacts a session:
 
 Muse's `/hud` is a fixed list of on/off fields, so plugins add nothing to it. LitMuse keeps its own live record of the route, the plan progress and the child agents running right now, and `/lit-status` and `litmuse status --card` show it. The recommended `/hud` and theme preset for the terminal chrome around the card lives in [hud-preset.md](./hud-preset.md).
 
-In a dark terminal of 64 columns or more with 256 colours or truecolor the card is framed (at 256 colours it is the same card in the nearest palette colours). On macOS Terminal.app, whose default profile is light and 256-colour only, the card stays plain unless `COLORFGBG` says the ground is dark (`COLORFGBG=15;0`) or you set `LITMUSE_CARD=framed`; `LITMUSE_CARD=plain` turns the frame off anywhere, and `litmuse status` prints one `card:` line that says which card you get and why. The top edge holds the `LIT` pill with the installed version (`🔥 LIT v1.1.8`; a narrow card leaves the version out), the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. A shell command still running has its own row with its clock (secrets in it are masked), and `‖ waiting on you` shows when a run waits on your answer. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, on a gauge that moves at every percent, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
+In a dark terminal of 64 columns or more with 256 colours or truecolor the card is framed (at 256 colours it is the same card in the nearest palette colours). On macOS Terminal.app, whose default profile is light and 256-colour only, the card stays plain unless `COLORFGBG` says the ground is dark (`COLORFGBG=15;0`) or you set `LITMUSE_CARD=framed`; `LITMUSE_CARD=plain` turns the frame off anywhere, and `litmuse status` prints one `card:` line that says which card you get and why. The top edge holds the `LIT` pill with the installed version (`🔥 LIT v1.1.9`; a narrow card leaves the version out), the workflow and, on the right, its state (`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`). Under it come the stages of the run with the current one as a pill, then the plan or goal with a gauge and the next open row, then the tool that finished last. A shell command still running has its own row with its clock (secrets in it are masked), and `‖ waiting on you` shows when a run waits on your answer. Each thread and child agent has a row with its own gauge or clock, and the planned skills stand under them. The bottom edge holds how full the context is, on a gauge that moves at every percent, the git branch, the plan file and how long the run has lasted. A part LitMuse has no record for is left out. Elsewhere the card is plain text: the workflow and its time, the plan with its ticked and total rows and the next open row, and the lanes.
 
 At rest the card is dim and shows `READY`, with the next open row when there is a plan:
 
@@ -760,15 +760,16 @@ the model once to run the check and close the goal on exit 0; `lit cancel` close
 A lit-loop or litwork run with no plan gets one question of its own. When the project has a test command (`npm test`,
 `pytest`, `cargo test`, `go test ./...`) and the prompt names an objective, the prompt hook records the question at the
 run's first activation, without running any test, and tells the model to do the run's work first, then run `goal-propose.mjs --loop`
-once (it runs the check again, and a check that already passes means the work is finished: it drops the question) and, only when
-that still prints the question, end the reply that closes the work with
+once when the work ends unfinished (the script runs nothing; the model runs its own failing check as ordinary work, and a run that is
+already finished asks no question) and, only when
+that prints the question, end the reply that closes the work with
 ``Set goal for this lit-loop: /goal `npm test` exits 0 and this is done: <objective> [lit:4c7a9a52]? (yes / no)``. Muse shows no
 hook text, so the question depends on the model repeating it, together with the answer guide the hook hands over (`yes`
 sets the goal and the loop goes on, `no` goes on without one). An exact `yes` from the asking session, on the next prompt
 only, arms the goal and tells the model to set it with `create_goal`; it starts no start-work. `no`, `edit` and any other
 prompt drop the question. Without a test command the model asks after its failing check with
-`goal-propose.mjs --loop --check "<check>" <objective>`, which runs the check once and prints `No goal set: <reason>` when
-it already passes, cannot run or is not an allowlisted test command. A request that ends with `lit`, `lit-loop` or `litwork` asks
+`goal-propose.mjs --loop --check "<check>" <objective>`, which runs nothing and prints `No goal set: <reason>` when
+the check is not an allowlisted test command. A request that ends with `lit`, `lit-loop` or `litwork` asks
 the same question, with the words before that word as the objective. No question is asked for a repeat, `lit goal`, a
 plan, a bare `lit`, `lit continue` or `lit resume`, or a session that already holds an open goal or a pending question.
 
@@ -870,7 +871,7 @@ Other commands:
   the text, or `PUBLIC_READ_STOP: <status> <reason>` for a login wall, a challenge, not found, a rate limit or an error.
   It sends no cookie. litresearch uses it for a page it must cite.
 - `litmuse workflow-check [--json]` says whether Muse is ready for the lit workflows (plugin, hooks, agents approved);
-  it approves nothing. `litmuse workflow-stage <family> <stage>` sets the stage the card shows.
+  it approves nothing. `litmuse workflow-stage <family> <stage>` sets the stage the card shows; the lit-loop skill reaches REVIEW and RECORD with its bundled `skills/lit-loop/scripts/stage.mjs`.
 - `litmuse extensions prune-versions` explains that Muse keeps one copy of each extension; the copies LitMuse moved
   aside are backups (`extensions prune-backups`).
 - `litmuse path` prints the installed plugin folder, or the install line when LitMuse is not installed.

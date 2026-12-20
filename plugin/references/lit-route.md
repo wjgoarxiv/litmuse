@@ -12,7 +12,7 @@ Multi-step, risky or long work follows the full loop. Define checkable success c
 
 ## Native goal (lit-loop and litwork without a test command)
 
-Native goal: LitMuse can set a goal for this run. Once one failing check proves the objective (after the RED test), run `node <plugin>/skills/lit-plan/scripts/goal-propose.mjs --loop --check "<check>" <objective>` and end that reply with the line it prints, asked once. Only the user's exact `yes` on a later prompt arms it, and you then call create_goal with that exact objective; do not call create_goal for this run before that. When it prints `No goal set: <reason>`, or no single check proves the objective, go on without a goal and keep the ledger authoritative. Never type or send /goal yourself. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none.
+Native goal: LitMuse can set a goal for this run. Once one failing check proves the objective (after the RED test), run `node <plugin>/skills/lit-plan/scripts/goal-propose.mjs --loop --check "<check>" <objective>` and end that reply with the line it prints, asked once. Only the user's exact `yes` on a later prompt arms it, and you then call create_goal with that exact objective; do not call create_goal for this run before that. When it prints `No goal set: <reason>`, or no single check proves the objective, go on without a goal and keep the ledger authoritative. Never type or send /goal yourself. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none. The script runs nothing: the failing check is yours to run as ordinary work, and work that is already finished asks no question.
 
 ## Subagent lanes
 

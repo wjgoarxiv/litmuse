@@ -181,7 +181,7 @@ Muse 안에서 `/skills`는 LitMuse 스킬을, `/plugins`는 플러그인을 보
 
 <p align="center"><img src="./assets/showcase/done.webp" width="820" alt="모든 행이 체크되고 node ok.mjs가 통과한 뒤의 Stop 훅: plans/2026-11-30-quoted-commas.md가 완료되었습니다." /></p>
 
-**쉬고 돌아왔을 때의 짧은 답.** `lit adhd recap`은 README에서 본 여정 지도를 그립니다. 그냥 `lit adhd`는 더 짧습니다.
+**쉬고 돌아왔을 때의 짧은 답.** `lit adhd recap`은 README에서 본 여정 지도를 그립니다. 그냥 `lit adhd`는 더 짧습니다. `recap` 뒤의 `en`, `english`, `ko`, `korean`, `영어로`, `한국어로`는 그 뒤에 언어 낱말과 아이디 하나 말고는 아무것도 없을 때만 언어를 고르고(`lit recap english homework session`은 한국어 그대로), 그 밖에 아이디처럼 생긴 말은 세션 이름으로 읽습니다. 경로나 파일 이름(`lit continue HANDOFF.md`, `lit review.md`) 속의 낱말은 루트를 고르지 않고, 따로 떨어진 낱말만 고릅니다. 점은 바로 뒤에 영문 글자, 숫자, `_`, `-`가 올 때만 이름을 잇습니다. 마침표나 말줄임표(`lit review.`, `lit... fix this`, `lit review.고쳐줘`)는 문장부호이고, 하이픈으로 이은 낱말(`code-review`)은 전과 같이 한 낱말입니다. 없는 계획을 이름으로 든 시작은 아무것도 시작하지 않고 지금 돌던 실행을 그대로 둡니다. 같은 세션에서 다른 계획을 시작하면 실행이 바뀌고, 앞 실행이 끝난 것인지 바뀐 것인지(확인 실패, 남은 행, 읽을 수 없는 계획이면 바뀐 것) 알려 주며 `Done when` 확인은 돌리지 않습니다.
 
 `lit adhd`가 실행하는 수집기 `litmuse rewind`는 Muse 세션과 계획, Git을 읽고 여섯 줄쯤으로 답합니다. 마지막으로 본 뒤 무엇이 바뀌었는지, 지금
 할 일 하나, 그대로 입력할 말입니다. 기본은 한국어이고 `lit adhd --en`이나 `litmuse rewind --lang en`이면 영어로 답하며, `--detail`은 세션별 브리프를 더하고 `--recap`은 여정 지도를 그립니다.
@@ -203,7 +203,7 @@ Muse가 세션을 압축하기 전에 PreCompact 훅이 남기는 기록입니�
 
 Muse의 `/hud`는 켜고 끄는 고정 항목 목록이라서 플러그인 글은 올릴 수 없습니다. 그래서 LitMuse는 경로, 계획 진행, 지금 돌고 있는 자식 에이전트를 담은 자체 실시간 기록을 두고, `/lit-status`와 `litmuse status --card`로 보여 줍니다. 카드 주변 터미널 모양의 추천 `/hud`와 테마 프리셋은 [hud-preset.md](./hud-preset.md)에 있습니다.
 
-어두운 터미널이 64칸 이상이고 256색 또는 truecolor이면 카드에 테두리가 생깁니다(256색에서는 같은 카드를 가장 가까운 팔레트 색으로 그립니다). 기본 프로필이 밝고 256색뿐인 macOS Terminal.app에서는 `COLORFGBG`가 어두운 배경이라고 알리거나 `LITMUSE_CARD=framed`를 주지 않는 한 글로만 된 카드가 나오고, `LITMUSE_CARD=plain`은 어디서나 테두리를 끕니다. `litmuse status`는 `card:` 한 줄로 어떤 카드가 왜 나오는지 알려 줍니다. 위쪽 테두리 왼쪽에는 설치된 버전이 적힌 `LIT` 알약(`🔥 LIT v1.1.8`, 좁은 카드에서는 버전을 뺍니다)과 워크플로 이름, 오른쪽에는 상태(`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`)가 있습니다. 그 아래로 단계가 이어지고 지금 단계는 알약으로 보이며, 다음 줄에 계획이나 목표의 게이지와 다음 행, 방금 끝난 도구가 나옵니다. 아직 돌고 있는 셸 명령은 시간과 함께 따로 한 줄을 받고(안에 든 비밀 값은 가립니다), 실행이 내 답을 기다리면 `‖ waiting on you`가 뜹니다. 스레드와 자식 에이전트는 한 줄씩 게이지나 시간을 달고, 그 밑에 쓰기로 한 스킬이 있습니다. 아래쪽 테두리에는 1퍼센트마다 움직이는 게이지로 컨텍스트가 찬 정도, git 브랜치, 계획 파일, 실행 시간이 적힙니다. 기록이 없는 항목은 나오지 않습니다. 다른 터미널에서는 글로만 된 카드가 나옵니다. 워크플로와 실행 시간, 체크한 행과 전체 행과 다음 행, 레인을 적습니다.
+어두운 터미널이 64칸 이상이고 256색 또는 truecolor이면 카드에 테두리가 생깁니다(256색에서는 같은 카드를 가장 가까운 팔레트 색으로 그립니다). 기본 프로필이 밝고 256색뿐인 macOS Terminal.app에서는 `COLORFGBG`가 어두운 배경이라고 알리거나 `LITMUSE_CARD=framed`를 주지 않는 한 글로만 된 카드가 나오고, `LITMUSE_CARD=plain`은 어디서나 테두리를 끕니다. `litmuse status`는 `card:` 한 줄로 어떤 카드가 왜 나오는지 알려 줍니다. 위쪽 테두리 왼쪽에는 설치된 버전이 적힌 `LIT` 알약(`🔥 LIT v1.1.9`, 좁은 카드에서는 버전을 뺍니다)과 워크플로 이름, 오른쪽에는 상태(`RED ●`, `YOUR TURN ●`, `DONE ✓`, `idle`)가 있습니다. 그 아래로 단계가 이어지고 지금 단계는 알약으로 보이며, 다음 줄에 계획이나 목표의 게이지와 다음 행, 방금 끝난 도구가 나옵니다. 아직 돌고 있는 셸 명령은 시간과 함께 따로 한 줄을 받고(안에 든 비밀 값은 가립니다), 실행이 내 답을 기다리면 `‖ waiting on you`가 뜹니다. 스레드와 자식 에이전트는 한 줄씩 게이지나 시간을 달고, 그 밑에 쓰기로 한 스킬이 있습니다. 아래쪽 테두리에는 1퍼센트마다 움직이는 게이지로 컨텍스트가 찬 정도, git 브랜치, 계획 파일, 실행 시간이 적힙니다. 기록이 없는 항목은 나오지 않습니다. 다른 터미널에서는 글로만 된 카드가 나옵니다. 워크플로와 실행 시간, 체크한 행과 전체 행과 다음 행, 레인을 적습니다.
 
 쉴 때 카드는 어두워지고 `READY`를 보여 주며, 계획이 있으면 다음에 할 행도 함께 보여 줍니다.
 
@@ -728,11 +728,11 @@ lit-plan이 `goal-propose.mjs`를 돌려, `goal: native` 계획이면 이 블록
 계획 없이 도는 lit-loop이나 litwork도 질문을 하나 받습니다. 프로젝트에 테스트 명령(`npm test`, `pytest`, `cargo test`,
 `go test ./...`)이 있고 프롬프트에 목표가 있으면, 프롬프트 훅이 첫 활성화 때 테스트는 돌리지 않고 질문만 기록한 뒤
 모델에게 이번 일을 먼저 하라고 합니다. 검사가 이미 통과했으면 일이 끝난 것이므로 아무것도 묻지 않습니다. 일이 덜 끝난 채 턴이
-끝날 때만 모델이 `goal-propose.mjs --loop`를 한 번 돌리고, 답의 끝에
+끝날 때만 모델이 `goal-propose.mjs --loop`를 한 번 돌리는데, 이 스크립트는 아무것도 실행하지 않고 질문만 기록합니다. 모델은 답의 끝에
 ``Set goal for this lit-loop: /goal `npm test` exits 0 and this is done: <목표> [lit:4c7a9a52]? (yes / no)`` 줄과 답 안내를
 붙입니다. Muse는 훅 글을 보여 주지 않으므로 질문은 모델이 옮겨 적어야 보입니다. 다음 프롬프트에서 같은 세션이
 정확히 `yes`라고 하면 목표가 걸리고 start-work는 시작하지 않으며, 다른 답은 질문을 버립니다. 테스트 명령이 없는 프로젝트에서는 실패하는 검사를 확인한 뒤 모델이
-`goal-propose.mjs --loop --check "<검사>" <목표>`로 물으며, 그 검사가 이미 통과하거나 돌릴 수 없거나 허용된 테스트 명령이 아니면
+`goal-propose.mjs --loop --check "<검사>" <목표>`로 물으며, 이 스크립트도 아무것도 실행하지 않고, 검사가 허용된 테스트 명령이 아니면
 `No goal set: <이유>`를 출력합니다. 요청이 `lit`, `lit-loop`,
 `litwork`로 끝나도 같은 질문을 하고, 그 단어 앞의 말이 목표가 됩니다. 같은 경로를 다시 부를 때, `lit goal`, 계획,
 `lit`만 친 경우, `lit continue`나 `lit resume`, 이미 열린 목표나 답을 기다리는 질문이 있는 세션에서는 묻지 않습니다.
@@ -835,7 +835,7 @@ LitMuse의 것입니다.
   `PUBLIC_READ_PASS`와 본문, 로그인 벽·챌린지·없음·요청 제한·오류면 `PUBLIC_READ_STOP: <상태> <이유>`입니다. 쿠키는
   보내지 않습니다. litresearch가 인용할 페이지에 씁니다.
 - `litmuse workflow-check [--json]`은 Muse가 lit 워크플로를 돌릴 준비가 됐는지(플러그인, 훅, 에이전트 승인) 알려
-  줍니다. 아무것도 승인하지 않습니다. `litmuse workflow-stage <family> <stage>`는 카드에 보일 단계를 정합니다.
+  줍니다. 아무것도 승인하지 않습니다. `litmuse workflow-stage <family> <stage>`는 카드에 보일 단계를 정합니다. lit-loop 스킬은 번들된 `skills/lit-loop/scripts/stage.mjs`로 REVIEW와 RECORD 단계에 닿습니다.
 - `litmuse extensions prune-versions`는 Muse가 확장마다 사본 하나만 둔다는 것을 알려 줍니다. LitMuse가 옆으로 옮긴
   사본은 백업입니다(`extensions prune-backups`).
 - `litmuse path`는 설치된 플러그인 폴더를 한 줄로 보여 줍니다. 설치되지 않았으면 설치 줄을 내고 0이 아닌 상태로 끝납니다.

@@ -93,7 +93,7 @@ function markLoopQuestion(payload) {
 function skillPlanHold(payload) {
   const state = readSession(payload);
   const plan = state?.skillPlan;
-  if (!plan || !Array.isArray(plan.skills) || plan.heldAt || state.pauseTyped === true || state.corrupt || state.run?.status === 'active') return;
+  if (!plan || !Array.isArray(plan.skills) || plan.heldAt || plan.skipTurn === (payload.turn_id ?? 'turn') || state.pauseTyped === true || state.corrupt || state.run?.status === 'active') return;
   const reply = replyText(payload);
   if (endsOnQuestion(reply)) return;
   const skipped = new Set([...reply.matchAll(/^\s*SKIP\s+(?:plugin:)?(?:litmuse:)?([A-Za-z0-9_-]+)\s*:/gmu)].map((m) => m[1]));
@@ -120,7 +120,9 @@ const safely = (read) => {
 
 // The lit-plan gate holds a turn at most once, so a model that cannot write the plan still ends.
 run((payload) => {
-  markLiveness(payload, 'idle');
+  // The liveness mark is written last, after every other record this hook writes, and says what the hook decided: a Stop that
+  // blocks (exit 2) sends the session on working (`alive`); any other end leaves it `idle`. Exit hooks run on process.exit too.
+  process.on('exit', (code) => markLiveness(payload, code === 2 ? 'alive' : 'idle'));
   if (/^\s*WAITING-ON-USER\s*:/mu.test(replyText(payload))) safely(() => recordWaiting(payload, true));
   // Every stop takes the compaction mark, so a later run never inherits an old compaction.
   const compacted = safely(() => takeCompaction(payload)) === true;

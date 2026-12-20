@@ -102,9 +102,9 @@ test('no offer when the check is refused, no row is open, or the plan says goal:
 });
 
 test('the lit-loop question carries its guide on both routes: hook context and goal-propose --loop', () => {
-  const offer = buildLoopConsent({ cwd: '.', check: 'npm test', objective: 'fix it', falsifyNow: false });
+  const offer = buildLoopConsent({ cwd: '.', check: 'npm test', objective: 'fix it' });
   assert.equal(offer.guide, answerGuide('loop', offer.consent.condition));
-  assert.equal(buildLoopConsent({ cwd: '.', check: 'rm -rf x', objective: 'o', falsifyNow: false }).guide, undefined);
+  assert.equal(buildLoopConsent({ cwd: '.', check: 'rm -rf x', objective: 'o' }).guide, undefined);
   const ws = project();
   const r = spawnSync(process.execPath, [join(PLUGIN, 'hooks', 'user-prompt-submit.mjs')], {
     input: JSON.stringify({ cwd: ws, hook_event_name: 'UserPromptSubmit', prompt: 'lit loop fix the parser', session_id: 'G1', turn_id: 't' }), cwd: ws, encoding: 'utf8', env,

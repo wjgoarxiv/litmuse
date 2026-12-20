@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.9 — 2026-12-20
+
+- A route word counts only as a word of its own. A file name or path after `lit` (`lit continue …/2026-12-19-recap-readme/RESUME.md`, `lit fix docs/review-notes.md`, `lit review.md`) and a joined name (`lit-recap.md`, `recap-oc2닫아줘`) no longer pick a route; `lit recap`, `lit-recap`, `litrecap`, `lit adhd recap` and a closing full stop still do.
+- `lit adhd recap en`, `english`, `ko`, `korean`, `영어로` and `한국어로` pick the language of the map and are never read as a session id; a real session id still opens its session, alone or with a language word.
+- `goal propose --loop --check` (`goal-propose.mjs --loop`) runs nothing before your yes, like the plan form: the check is not run to prove it fails, the question never says it was run, and a run whose work is already finished asks no goal question. The loop skill, its reference and the activation text say so.
+- The card no longer shows a stopped session as running: after Stop, the thread row reads `idle`; a finished start-work run clears its route and its row reads `done` on the plain card, the framed card and the record.
+- The lit-loop card can now reach REVIEW and RECORD: the loop skill names `skills/lit-loop/scripts/stage.mjs`, which the model runs when a review starts and when the criterion is recorded.
+- `doctor` and `status` no longer offer an older release as an update when this command or the installed plugin is newer than what npm has.
+- A full stop, an ellipsis or Korean text right after a dot is punctuation again: `lit... fix this`, `lit-loop... fix this`, `lit-recap...`, `lit.고쳐줘`, `lit review.고쳐줘` and `lit plan.그리고 고쳐줘` keep their route; a dot joins a name only before an ASCII letter, digit, `_` or `-`.
+- A language word after `recap` picks English only when nothing but language words and at most one id follow it; `lit recap english homework session` stays Korean.
+- A run that is still working no longer reads `idle` after a Stop that sends it on, and a session that stopped after `WAITING-ON-USER` or on a second turn within 30 seconds no longer reads `running`.
+- The stage script leaves a start-work run's frame alone, and after RECORD a new test starts the next criterion at RED.
+- A start that names a plan that does not exist starts nothing (with or without a run) and leaves your run as it was; starting another plan in the same session says whether the earlier run was finished or replaced (a failed check, open rows or an unreadable plan mean replaced), and that its `Done when` check was not run now.
+- The hooks changed, so Muse asks you to approve every LitMuse hook again (all ten digests changed).
+
 ## 1.1.8 — 2026-12-20
 
 - `lit crucible` can now read a plan that exists. A plan nobody has started gets a premortem: the likeliest reasons it fails, each tied to a plan row, the rows where the run needs you, and the signs to stop on. A run under way, or a plan with ticked rows, gets a mid-run verdict of `CONTINUE`, `FIX` or `STOP`, decided by a fresh read-only helper. With no plan it writes the planning packet as it always did; with several open plans it asks which, and `lit crucible plans/<name>.md` picks one.

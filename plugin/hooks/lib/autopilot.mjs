@@ -703,6 +703,9 @@ export function driveStop(payload, state) {
       result = runCheck(cwd, plan.check);
       if (result.timedOut) run.checkCache = { turn: state.turnId ?? null, fp, result };
     }
+    // The last failed or timed-out check stays on the run, so a later start can say why this run was not finished.
+    if (result.ok || result.notRun) delete run.lastCheck;
+    else run.lastCheck = { check: result.check, status: result.timedOut ? 'timed out' : 'failed' };
     // A check LitMuse cannot run is handed to the model once for this plan state; the next stop closes the run and
     // says the check was not run, rather than looping or calling it failed.
     const handKey = result.notRun ? `${budget.rows}:${result.check}` : null;
@@ -718,6 +721,7 @@ export function driveStop(payload, state) {
     }
     run.status = 'done';
     run.doneAt = Date.now();
+    state.route = null;
     const aside = [
       ...run.parked.map((s) => { const where = whereText(s.cwd, root); return `${codeSpan(visible(s.command))}${where ? ` in ${where}` : ''}`; }),
       ...run.paths.map((b) => `write ${visible(b.root)}`),
@@ -727,6 +731,7 @@ export function driveStop(payload, state) {
     run.snapshot = null;
     delete run.full;
     save();
+    recordRoute(payload, { route: null, kind: 'end' });
     finishRunFrame(payload);
     appendLedger(payload, { kind: 'event', event: 'run.completed', plan: run.plan, setAside: aside });
     // One sentence: up to three set-aside steps by name; above three, the count and where the ledger keeps them.

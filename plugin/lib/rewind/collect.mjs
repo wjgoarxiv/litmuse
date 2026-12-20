@@ -1093,6 +1093,8 @@ const writeCursor = (path, cursor) => {
  * that session's brief alone, by its id or first characters; `--json` prints the records with the board, the verdict and
  * the journey.
  */
+// Words that follow `--recap` and say a language, never a session.
+const RECAP_LANG_WORDS = new Map([['en', 'en'], ['english', 'en'], ['영어로', 'en'], ['ko', 'ko'], ['korean', 'ko'], ['한국어로', 'ko']]);
 // The one line the old lit-recap names lead with; the collector prints it so it is always the view's first line.
 export const RECAP_MOVED_NOTE = 'lit-recap moved into lit-adhd; this is its recap view (lit adhd recap).';
 
@@ -1115,7 +1117,16 @@ export const runRewindCli = (args, cwd = process.cwd(), { env = process.env, std
     const arg = args[index];
     if (arg === '--json') json = true;
     else if (arg === '--detail') detail = true;
-    else if (arg === '--recap') recap = /^[A-Za-z0-9._:-]{1,160}$/u.test(args[index + 1] ?? '') && !args[index + 1].startsWith('--') ? args[++index] : '';
+    else if (arg === '--recap') {
+      // After `--recap` a language word (`en`, `korean`, `영어로`) picks the language and a session word names the session, in either order.
+      recap = '';
+      for (let next = args[index + 1]; next !== undefined && !next.startsWith('--'); next = args[index + 1]) {
+        if (RECAP_LANG_WORDS.has(next.toLowerCase())) lang = RECAP_LANG_WORDS.get(next.toLowerCase());
+        else if (recap === '' && /^[A-Za-z0-9._:-]{1,160}$/u.test(next)) recap = next;
+        else break;
+        index += 1;
+      }
+    }
     else if (arg === '--moved') moved = true;
     else if (arg === '--lang' && ['ko', 'en'].includes(args[index + 1])) lang = args[++index];
     else if (arg === '--en') lang = 'en';

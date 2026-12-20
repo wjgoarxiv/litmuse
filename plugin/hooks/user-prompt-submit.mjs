@@ -19,7 +19,7 @@ import { INVITE_PROMPT, inviteLines, recordInvite } from './lib/invite.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
 import { coresBlock } from './lib/skill-cores.mjs';
 import { LADDER_ROUTES, routeLine, routeRung } from './lib/route-ladder.mjs';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 
 // The run record a start-work start carries. A start that names its plan (the user's `yes`, a typed plan path, `go`
@@ -135,10 +135,10 @@ function activation(hit, payload, planned = false, crucible = null) {
   // The collector shipped beside these hooks: a `litmuse` bin on PATH can be an older package that prints another view.
   const rewind = `node "${join(PLUGIN_ROOT, 'skills', 'lit-adhd', 'scripts', 'rewind.mjs')}"`;
   // The language is chosen here, never by the model: Korean unless the prompt asks for English in so many words.
-  const lang = /(?:^|\s)--en\b|--lang\s+en\b|\bin english\b|영어로/iu.test(String(payload.prompt ?? '')) ? 'en' : 'ko';
+  const lang = /(?:^|\s)--en\b|--lang\s+en\b|\bin english\b|\brecap(?:\s+[\w.:-]{1,160})?\s+(?:en|english)\s*[.!?]?\s*$|\brecap\s+(?:en|english)(?:\s+[\w.:-]{1,160})?\s*[.!?]?\s*$|영어로/iu.test(String(payload.prompt ?? '')) ? 'en' : 'ko';
   if (hit.route === 'lit-adhd' && hit.recap) {
     const flag = hit.movedFrom ? ' --moved' : '';
-    lines.push(`This is the recap view: run \`${rewind} --recap${flag} [<session id or its first characters>] --lang ${lang}\` once, the session id only when the user named one, and show what it prints as given${flag ? ', starting with its first line, the note that lit-recap moved here' : ''}. Write nothing and start nothing.`);
+    lines.push(`This is the recap view: run \`${rewind} --recap${flag} [<session id or its first characters>] --lang ${lang}\` once, the session id only when the user named one (a language word such as en or 한국어로 is not one), and show what it prints as given${flag ? ', starting with its first line, the note that lit-recap moved here' : ''}. Write nothing and start nothing.`);
   } else if (hit.route === 'lit-adhd') {
     lines.push('Run `' + rewind + ' --lang ' + lang + '` once, with exactly that language flag, with `--session` set to this session id, and show the verdict card it prints exactly as given: about six lines (since your last look, the one thing to do now, the exact text to type, why and what happens if not, what waits next, what was read). Never add a second action, reorder the lines or soften a `네 확인 필요` / `Your call` line into an action.');
     lines.push('Only when the user asks for detail (`lit adhd 자세히`, `lit adhd detail`) add `--detail`: it prints the KPI board (bars, milestones, done, left, reminders) with the per-session list under it. The collector draws every bar and count; never redraw, round or add to them. `' + rewind + ' --json` holds the same records, the board and the verdict.');
@@ -379,9 +379,9 @@ function loopGoalAnswer(payload, root, consent, answer) {
 
 // A run route's first activation asks one goal question when the prompt names an objective (the words before a closing
 // activation word count as one), and no goal of this session is open and no question is pending. Nothing is recorded here, because nothing has been asked yet. With a test command the hook tells the
-// model to run goal-propose --loop when the work is done: that dry-runs the check, so finished work asks nothing, and only an unfinished one records the question and ends the reply
-// with it, never in place of the work (Muse shows no hook text, so this is advisory). Without a test command, the model asks it after
-// its RED check through the same script, which dry-runs and refuses a check that already passes.
+// model to run goal-propose --loop when its work ends unfinished: the script runs nothing (the model runs its own RED check as
+// ordinary work), a run already finished asks nothing, and the question is recorded and ends the reply, never in place of the
+// work (Muse shows no hook text, so this is advisory). Without a test command, the model asks it after its RED check through the same script.
 const RUN_GOAL_ROUTES = new Set(['lit-loop', 'litwork']);
 // A request that only reads (explain, review, research, plan) has nothing for a goal to finish, so it gets no question.
 const READ_ONLY_ASK = /^\s*(?:please\s+)?(?:explain|describe|summari[sz]e|review|audit|research|investigate|study|plan|what|why|how\s+(?:does|do|is|are))\b|(?:설명|요약|리뷰|검토|조사|분석|계획)(?:을|를)?\s*(?:좀\s*)?(?:해\s*(?:줘|주세요|봐)?|만)?\s*[.!?]*\s*$|(?:뭐야|뭔지)\s*[.!?]*\s*$/iu;
@@ -400,11 +400,11 @@ function loopGoalNote(hit, payload) {
       const propose = join(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs');
       return `Native goal: LitMuse can set one for this run after the RED test, only with a check the project already has (never write one for this); read ${hit.route === 'lit-loop' ? 'the references file above' : `\`${ROUTE_REF}\``} before running \`node ${propose} --loop --check "<check>" <objective>\`. Never type or send /goal yourself.`;
     }
-    const offer = buildLoopConsent({ cwd, check, objective, falsifyNow: false, sessionId: payload.session_id });
+    const offer = buildLoopConsent({ check, objective, sessionId: payload.session_id });
     if (!offer.consent) return null;
     const propose = join(PLUGIN_ROOT, 'skills', 'lit-plan', 'scripts', 'goal-propose.mjs');
     const quoted = `'${objective.replaceAll("'", "'\\''")}'`;
-    return `Native goal: LitMuse has one goal question for this run, and nothing is asked yet. Do the work of this run first: the question never replaces it. When the check already passed in this turn, the work is finished: run nothing more, ask nothing and set no goal. When the turn ends with the work unfinished, run \`node ${propose} --loop --check "${check}" ${quoted}\` once: it runs the check again, and a check that passes prints \`No goal set: <reason>\`: then ask nothing. Otherwise it records the question: end the reply that closes this turn's work with the line the script prints, asked once, and under it the answer guide it prints, as Markdown, its descriptions in the user's language and the answer words in English. A question your reply leaves out cannot be answered. Never type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then, just do the work.`;
+    return `Native goal: LitMuse has one goal question for this run, and nothing is asked yet. Do the work of this run first: the question never replaces it. When the check already passed in this turn, the work is finished: run nothing more, ask nothing and set no goal. When the turn ends with the work unfinished, run \`node ${propose} --loop --check "${check}" ${quoted}\` once: it runs nothing and records the question, or prints \`No goal set: <reason>\`: then ask nothing. When it records the question, end the reply that closes this turn's work with the line the script prints, asked once, and under it the answer guide it prints, as Markdown, its descriptions in the user's language and the answer words in English. A question your reply leaves out cannot be answered. Never type or send /goal yourself. Do not call create_goal for this run before the user's exact \`yes\` on a later prompt; the hook then gives you the objective. Until then, just do the work.`;
   } catch {
     return null;
   }
@@ -712,25 +712,55 @@ function main(input) {
   const skillPlan = skillPlanFor(hit, hatch);
   // A start-work start gets a run record; any other route keeps a run this session already has, so a side route
   // (a review, a debug) does not drop the parked queue.
-  const run = hit.route === 'start-work' && runPlan ? runFor(payload, previous, runPlan, { approved: Boolean(named) }) : null;
+  // A start that names a plan that does not exist starts nothing: the run this session already has, its stack and its stage
+  // record stay as they were, and the model is told so.
+  const earlier = previous && !previous.corrupt && previous.run?.status === 'active' && typeof previous.run.plan === 'string' ? previous.run.plan : null;
+  // Only the start's own argument counts (its first word, as a bare `plans/<name>.md`): a path inside a longer path, or one a
+  // task merely mentions, starts as it always did.
+  const ownArg = String(hit.task ?? '').trim().split(/\s+/u)[0].replace(/^[`'"(]+|[`'".,;:!?)]+$/gu, '');
+  const notFound = hit.route === 'start-work' && isTypedPlan(ownArg) && !existsSync(resolve(projectOf(payload), ownArg));
+  // With no run to protect, a missing plan starts nothing and writes nothing new: no frame, no run. The old route stays, but
+  // this turn is marked as held (the plan gate's stamp, and the skill plan's `skipTurn`), so both let this one turn end.
+  if (notFound && earlier === null) {
+    if (previous && !previous.corrupt && !previous.fromJournal && previous.route) {
+      const heldFor = payload.turn_id ?? 'turn';
+      writeSession(payload, { ...previous, turnId: payload.turn_id ?? null, stopHeldFor: heldFor, ...(previous.skillPlan ? { skillPlan: { ...previous.skillPlan, skipTurn: heldFor } } : {}) });
+    }
+    emitContext('UserPromptSubmit', `Plan: ${ownArg} was not found; nothing started. Say so to the user in one line and start no work.`);
+    return;
+  }
+  const run = hit.route === 'start-work' && runPlan && !notFound ? runFor(payload, previous, runPlan, { approved: Boolean(named) }) : null;
   const keepRun = run ? { run } : previous?.run && !previous.corrupt ? { run: previous.run } : {};
   // The plan's companions ride in the session record until the Stop hook has checked them once (stop.mjs).
   const planned = planRecord(skillPlan);
   const workflowAsk = hit.workflow && process.env.LITMUSE_WORKFLOW !== '0' ? { workflowAsk: turnId } : {};
   writeSession(payload, { route: hit.route, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested, ...(pauseTyped ? { pauseTyped } : {}), ...keepRun, ...(planned ? { skillPlan: planned } : {}), ...workflowAsk });
-  stackStart(payload, hit.route, runPlan ? { plan: runPlan } : undefined, hit.restart);
-  recordRoute(payload, { route: hit.route, keyword: hit.keyword ?? null, kind: 'ignite', plan: runPlan, activatedAt: Date.now(), skills: skillPlanIds(skillPlan) });
+  if (!notFound) stackStart(payload, hit.route, runPlan ? { plan: runPlan } : undefined, hit.restart);
+  recordRoute(payload, { route: hit.route, keyword: hit.keyword ?? null, kind: 'ignite', plan: notFound ? earlier : runPlan, activatedAt: Date.now(), skills: skillPlanIds(skillPlan) });
   const loopGoal = loopGoalNote(hit, payload);
   let cores = null;
   try { cores = skillPlan ? coresBlock(skillPlan) : null; } catch { /* the plan stands without its cores */ }
   const route = ladderLine(hit);
   emitContext('UserPromptSubmit', withProse(payload, activation(hit, payload, (skillPlan?.entries.length ?? 0) > 1)
     + (loopGoal ? `\n${loopGoal}` : '')
-    + (named ? `\nPlan: ${named}. The typed command is the approval: the work starts without a separate approval turn; work through its open rows in order.` : '')
+    + (notFound ? `\nPlan: ${ownArg} was not found; nothing started and the run on ${earlier} goes on. Say so to the user in one line.` : named ? `\nPlan: ${named}. The typed command is the approval: the work starts without a separate approval turn; work through its open rows in order.` : '')
     + (run ? `\n${startNote(run)}` : '')
+    + (run && earlier && earlier !== run.plan ? `\n${replacedNote(payload, earlier, previous.run)}` : '')
     + (skillPlan ? `\n${skillPlanContext(skillPlan)}` : '')
     + (cores ? `\n${cores}` : '')
     + (route ? `\n${route}` : '')));
+}
+
+// What a start of another plan says about the run it replaces: finished only when its plan can be read, every row is ticked
+// and no check failed or timed out; otherwise the reason it was not.
+function replacedNote(payload, earlier, earlierRun) {
+  const lastCheck = earlierRun?.lastCheck;
+  const check = '; its `Done when` check was not run now.';
+  if (!existsSync(resolve(projectOf(payload), earlier))) return `The earlier run on ${earlier} was replaced by this start, not finished: its plan could not be read${check}`;
+  if (planHasOpenRows(projectOf(payload), earlier)) return `The earlier run on ${earlier} was replaced by this start, not finished: its rows were still open${check}`;
+  if (earlierRun?.parked?.length || earlierRun?.paths?.length) return `The earlier run on ${earlier} was replaced by this start, not finished: a step the guard parked was still waiting for your answer${check}`;
+  if (lastCheck) return `The earlier run on ${earlier} was replaced by this start, not finished: its \`Done when\` check \`${lastCheck.check}\` had ${lastCheck.status}; that check was not run now.`;
+  return `The earlier run on ${earlier} ended with this start, recorded as finished${check}`;
 }
 
 // The orchestration ladder: a typed `lit` work prompt whose words show a helper shape gets one Route line. Best effort.

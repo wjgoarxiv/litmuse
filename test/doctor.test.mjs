@@ -1,11 +1,12 @@
 import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sandbox, setMuseState, collect } from './helpers.mjs';
 import { install } from '../lib/install.mjs';
 import { doctor } from '../lib/doctor.mjs';
+import { paths } from '../lib/paths.mjs';
 
 const quiet = () => {};
 
@@ -134,4 +135,47 @@ test('C13 doctor says automatic update is off and why, and names the update comm
   const out = collect();
   await doctor({ env, flags: { offline: true }, print: out.print });
   assert.match(out.text(), /auto update.*off: an update asks you to approve the changed hooks again in Muse.*@latest update/);
+});
+
+// F (backlog 9.213): doctor never advises a version older than the one installed or the one the command carries.
+async function withRegistry(version, body) {
+  const { createServer } = await import('node:http');
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ name: '@litfamily/litmuse', version }));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    return await body(`http://127.0.0.1:${server.address().port}/@litfamily%2flitmuse/latest`);
+  } finally {
+    server.close();
+  }
+}
+
+test('F doctor says nothing to update when npm has an older release than the command carries', async () => {
+  await withRegistry('0.0.1', async (url) => {
+    const { env } = sandbox();
+    delete env.LITMUSE_NO_UPDATE_CHECK;
+    await install({ env, flags: { yes: true }, interactive: false, print: quiet });
+    const out = collect();
+    await doctor({ env: { ...env, LITMUSE_REGISTRY_URL: url }, flags: {}, print: out.print });
+    const row = out.text().split('\n').find((line) => /^INFO update/u.test(line));
+    assert.ok(row, out.text());
+    assert.doesNotMatch(row, /run npx|@latest update/u, row);
+    assert.match(row, /0\.0\.1/u, 'it still says what npm has');
+  });
+});
+
+test('F doctor does not tell a person to update when the installed plugin is newer than the command running', async () => {
+  const { env } = sandbox();
+  await install({ env, flags: { yes: true }, interactive: false, print: quiet });
+  const manifestPath = join(paths(env).stage, '.muse-plugin', 'plugin.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, version: '99.0.0' }, null, 2)}\n`);
+  const out = collect();
+  await doctor({ env, flags: { offline: true }, print: out.print });
+  const row = out.text().split('\n').find((line) => /^WARN plugin/u.test(line));
+  assert.ok(row, out.text());
+  assert.match(row, /99\.0\.0/u);
+  assert.doesNotMatch(row, /@latest update/u, row);
 });

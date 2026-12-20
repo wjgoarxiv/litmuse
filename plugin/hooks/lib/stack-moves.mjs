@@ -42,7 +42,7 @@ export function moveFor(frame, tool, input, root) {
   if (FILE_TOOLS.has(tool)) {
     const paths = writtenPaths(tool, input, root);
     if (frame.family === 'loop') {
-      if (frame.stage === 'PIN' && paths.some((p) => TEST_PATH.test(p))) return { family: 'loop', stage: 'RED' };
+      if ((frame.stage === 'PIN' || frame.stage === 'RECORD') && paths.some((p) => TEST_PATH.test(p))) return { family: 'loop', stage: 'RED' };
       if (frame.stage === 'RED' && paths.some((p) => !TEST_PATH.test(p) && !STATE_PATH.test(p))) return { family: 'loop', stage: 'GREEN' };
       return null;
     }
