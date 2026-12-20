@@ -8,6 +8,18 @@ goal: never
 
 A brief goes in; a ranked set of failure modes and the constraints that prevent them comes out. Each lane looks at the brief alone, so one lane's framing cannot anchor the others. The skill is adversarial pre-planning: it shrinks the problem to the facts, decisions and constraints that survive pressure, then hands them to `lit-plan`. Nothing is built here.
 
+## Three jobs, one skill
+
+`lit crucible` does one of three things. The prompt hook decides which, from the plans and the run it finds, and says so in its banner and on a `Crucible mode:` line; trust that line. With no such line, work it out yourself from the table and open your reply with the mode's name.
+
+| What is there | The job | Where the steps are |
+| --- | --- | --- |
+| No plan, or a new brief typed after the word | Pre-planning packet | the procedure below |
+| A plan nobody has ticked a row of | Plan premortem: the likeliest ways it fails, where a person is needed, signs to stop on | `references/premortem.md` |
+| This session's run, or a plan with ticked rows | Mid-run check: one of `CONTINUE`, `FIX`, `STOP`, from a fresh read-only helper | `references/premortem.md` |
+
+A plan path in the prompt beats every other choice. If several plans are open and none is named, ask which one and end the turn. The two plan-judging jobs begin by reading `references/premortem.md` (next to this file); the lanes, the procedure and the findings file below belong to the packet alone, and no plan gets written.
+
 ## When this applies
 
 - The user types `/lit-crucible` or `/litmuse:lit-crucible`, or asks to stress-test, red-team or poke holes in a proposal before planning.
@@ -16,7 +28,7 @@ A brief goes in; a ranked set of failure modes and the constraints that prevent 
 - The task names several products or repositories but authorizes one. The boundary itself needs pressure.
 - `deep-interview` recommended it for a risky spec.
 
-For low-risk work with a clear brief, such as a one-line fix whose tests and scope are obvious, go straight to `lit-plan` and say why in one line. The cost of adversarial planning must buy reduced risk, never ceremony. Reviewing finished work belongs to `review-work`; clarifying a vague request belongs to `deep-interview`; running an approved plan belongs to `start-work`.
+For low-risk work with a clear brief, such as a one-line fix whose tests and scope are obvious, go straight to `lit-plan` and say why in one line. The cost of adversarial planning must buy reduced risk, never ceremony. Reviewing finished work belongs to `review-work`; clarifying a vague request belongs to `deep-interview`; running an approved plan belongs to `start-work`; judging a plan or a run that already exists is the premortem and mid-run modes above.
 
 ## Inputs and state
 

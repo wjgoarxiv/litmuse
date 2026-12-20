@@ -761,7 +761,12 @@ export function driveStop(payload, state) {
     return inbox();
   }
   const word = workable.length === 1 ? 'row' : 'rows';
-  return nudge(`${run.plan} has ${workable.length} open ${word} (next: row ${workable[0].id}). Continue with row ${workable[0].id}.`);
+  // The second nudge for a row that did not move offers a mid-run check, once per row; a ticked row resets the budget first.
+  // The row number is the memory, for every row offered so far, so a reworded row gets no second offer.
+  const offered = Array.isArray(run.crucibleOffered) ? run.crucibleOffered : [];
+  const offer = !fresh && budget.blocks === STOP_BLOCK_BUDGET - 1 && !offered.includes(workable[0].id);
+  if (offer) run.crucibleOffered = [...offered, workable[0].id].slice(-64);
+  return nudge(`${run.plan} has ${workable.length} open ${word} (next: row ${workable[0].id}). Continue with row ${workable[0].id}.${offer ? ' This is the last nudge for this row: if it keeps failing, load `plugin:litmuse:lit-crucible` with read_skill and do its mid-run check (continue, fix or stop) before another try.' : ''}`);
 }
 
 // --- approval words (typed prompt only) ----------------------------------------------------------------------

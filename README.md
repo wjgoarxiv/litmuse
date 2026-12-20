@@ -76,7 +76,7 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
    - Add the short LitFamily block to Muse's user rules file? (yes; for no, add --no-agent-file to every install and update command below; it lasts one run)
    - Approve the LitMuse hooks and agents? (no; I run the muse plugins approve commands myself)
    - Install the LitFamily extensions (decks, documents, figures and the rest) now? (no; the installer asks only a person at a terminal, and --yes is not an answer; I add them later with "extensions install --all", which asks y/N)
-   - At what percent of context should LIT write a handoff note, 1 to 99 or off? (off; for a percent, add --auto-handoff 80 to the install line, 80 is a good start; it holds for every project)
+   - At what percent of context should LIT write a handoff note, 1 to 99 or off? (off; for a percent, add --auto-handoff 40 to the install line, 40 is a good start; it holds for every project)
    - Install for every project? (yes; for the current project only, add --scope project)
    - Round or square ends on the status card? (auto; or add --glyphs round or --glyphs square)
    Tell me about the icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. On Windows it adds none.

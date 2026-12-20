@@ -454,12 +454,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 15657,
-        "sha256": "40a236b3fa8a3f6de679b5dfc0d7d4738a0061302a00a4e78b1f155d015ec321"
+        "bytes": 16858,
+        "sha256": "38e92dff79f3ab92f3e9dec743e02a0c95b04e774d3538d2943545dc5f3f90ea"
       },
-      "files": 2,
-      "bytes": 22038,
-      "sha256": "3285fcef11b6e43bafbbba9d4e9e612c5116fcadef1a126db469dc4932e030b7"
+      "files": 3,
+      "bytes": 29287,
+      "sha256": "575c44959b4d6b272e5b944fe499bfdbe166210282c764f6f461b8e7871e7e0f"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -526,12 +526,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 50783,
-        "sha256": "f522d58b687b035049348ccd2a364ed25b0609d44597fb446fd3033458e57e24"
+        "bytes": 51002,
+        "sha256": "784a47092c5d32314635548cc9826bbe4f4d117fb1908cb41502a898ce0c7fb7"
       },
       "files": 9,
-      "bytes": 100091,
-      "sha256": "8d90627799f9a44c7dcc9a6205a107eaa36453120ddce195f28dcde8ba83b81d"
+      "bytes": 100310,
+      "sha256": "96c733c0bfbb86f243048e61511d0db52495f9f04983fac3bdfa3d2c34934be6"
     },
     "lit-pptx": {
       "skillMd": {
@@ -670,12 +670,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 53622,
-        "sha256": "ccaf0fead333eaf9a521cd116feef8436c1228b9d0fd7a7934f144f04dd7b0fa"
+        "bytes": 54065,
+        "sha256": "45781d6f0fb32134ace62c8bd4faa5bba1c7e84d01db488d99e1d64730f3c902"
       },
       "files": 4,
-      "bytes": 64545,
-      "sha256": "256c88ec141da9982961392e7b034f708d9fb0b3558e43b96611deaa4c8f676a"
+      "bytes": 64988,
+      "sha256": "1a9e11adfa1848dbe18be62ff1f0e0683dda7c90e4edef75abae2fb5708882b2"
     },
     "structural-search": {
       "skillMd": {
@@ -804,6 +804,7 @@
     "plugin/hooks/lib/common.mjs",
     "plugin/hooks/lib/context-usage.mjs",
     "plugin/hooks/lib/continuation.mjs",
+    "plugin/hooks/lib/crucible-mode.mjs",
     "plugin/hooks/lib/digest.mjs",
     "plugin/hooks/lib/edit-notes.mjs",
     "plugin/hooks/lib/extensions.mjs",
@@ -1054,6 +1055,7 @@
     "plugin/skills/lit-comprehend/scripts/verify-explainer.mjs",
     "plugin/skills/lit-crucible/SKILL.md",
     "plugin/skills/lit-crucible/references/adversarial-workflow.md",
+    "plugin/skills/lit-crucible/references/premortem.md",
     "plugin/skills/lit-diagram-drawer/SKILL.md",
     "plugin/skills/lit-docx/SKILL.md",
     "plugin/skills/lit-handoff/LICENSE",

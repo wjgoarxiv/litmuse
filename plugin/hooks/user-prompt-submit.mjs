@@ -13,6 +13,7 @@ import { firedRules, hasSlash, offeredRules, stripRelayed, suggestionNote } from
 import { takeProseRule } from './lib/lit-session.mjs';
 import { answerAutoHandoff, contextPressureNote } from './lib/auto-handoff.mjs';
 import { checkBackPrompt } from './lib/check-back.mjs';
+import { crucibleLabel, crucibleMode, crucibleNote } from './lib/crucible-mode.mjs';
 import { PRUNE_PROMPT, pruneLines, pruneReport } from './lib/prune.mjs';
 import { INVITE_PROMPT, inviteLines, recordInvite } from './lib/invite.mjs';
 import { SKILL_ROUTES } from './lib/routes.mjs';
@@ -99,15 +100,17 @@ function stackCount(frame) {
 
 // Detail the always-on text leaves out lives here, named by its installed path (thin-shell row 9b).
 const ROUTE_REF = join(PLUGIN_ROOT, 'references', 'lit-route.md');
+const CRUCIBLE_REF = join(PLUGIN_ROOT, 'skills', 'lit-crucible', 'references', 'premortem.md');
 const ROUTE_REF_LINE = `Before multi-step work, a goal, a workflow or a subagent lane, read \`${ROUTE_REF}\`.`;
 
-function activation(hit, payload, planned = false) {
+function activation(hit, payload, planned = false, crucible = null) {
   const task = hit.trailing ? `The task is the rest of the prompt before the closing \`${hit.keyword ?? 'lit'}\`.` : `The task is the rest of the prompt after the keyword${hit.keyword ? ` "${hit.keyword}"` : ''}.`;
   const moved = movedActivation(hit.route);
   // A small lit-loop task skips the skill load: the contract below carries its discipline (thin-shell row 9b).
   const smallTask = hit.route === 'lit-loop' && !hit.bare;
+  const crucibleWord = crucibleLabel(crucible);
   const lines = [
-    ...banner('LIT IGNITED', hit.route),
+    ...banner('LIT IGNITED', crucibleWord ? `${hit.route} · ${crucibleWord}` : hit.route),
     `LitMuse activation: the prompt ${hit.trailing ? 'ends with' : 'starts with'} the lit keyword, so this turn runs the \`${hit.route}\` route.`,
     moved ? `${moved} ${task}`
       : smallTask ? `A small task: do it directly, run its own check once, and ${planned ? 'load only the skills the skill plan below names' : 'load no other skill'}. Stop only when verified done or BLOCKED. Multi-step, risky or long work loads read_skill id \`plugin:litmuse:lit-loop\` first. ${ROUTE_REF_LINE} ${task}`
@@ -119,6 +122,7 @@ function activation(hit, payload, planned = false) {
   if (hit.route === 'lit-plan') {
     lines.push('This is a planning turn: write only under plans/ or .litmuse/, and end after plans/<slug>.md exists.');
   }
+  if (crucibleWord) lines.push(crucibleNote(crucible, CRUCIBLE_REF));
   if (hit.route === 'review-work' && hit.mode === 'plan') {
     lines.push(`Plan review is forced (review-plan): review ${hit.task ? `\`${hit.task}\`` : 'the newest plan under plans/'} read-only, with the plan-review procedure and its orchestration audit; write only under .litmuse/evidence/<slug>/review/, and change no plan or product file.`);
   }
@@ -659,9 +663,12 @@ function main(input) {
     return;
   }
   const turnId = payload.turn_id ?? null;
+  // lit-crucible on a plan or a run that exists judges it (premortem or mid-run check); each repeat names the plan again.
+  const crucible = hit.route === 'lit-crucible' ? crucibleFor(hit, payload, previous) : null;
+  const judging = crucibleLabel(crucible) !== null;
   const active = hit.restart ? null : liveRoute(previous);
   // start-work is always sent in full: its prompt carries the write grant and names the plan to run.
-  const continues = active && (hit.bare || hit.resume || (hit.trailing && !hit.keyword) || (hit.route === active && active !== 'start-work'));
+  const continues = active && (hit.bare || hit.resume || (hit.trailing && !hit.keyword) || (hit.route === active && active !== 'start-work' && !judging));
   if (continues) {
     // `lit continue` with a side frame on top closes the side and resumes the paused spine.
     const frame = hit.resume ? stackContinue(payload) : null;
@@ -671,6 +678,22 @@ function main(input) {
     emitContext('UserPromptSubmit', withProse(payload, route === 'start-work'
       ? withRun(resumeNote(resumablePlan(workspaceOf(payload), approvedPlan(previous)), true, payload), previous?.run, true)
       : continueNote(route) + (frame && frame.skill !== active ? ` Resumed the paused ${frame.skill}${frame.stage ? ` at ${frame.stage}` : ''}${stackCount(frame)}; the interjected work is closed.` : '')));
+    return;
+  }
+  // A check of a plan or a run only looks. It opens no workflow frame and leaves no route record of its own: the route
+  // stays as it was, except that a lit-plan route (whose gate would ask for a new plan file) is dropped, and a check of
+  // this session's own run puts the run's route back so the Stop hook keeps driving it. Pause marks stay as they were. A
+  // skill plan or Stop hold left by an earlier turn is cleared, so this turn's Stop is not blocked by it, and a damaged or
+  // journal-only record (which reads as a lit-plan route) is replaced by an idle one.
+  if (judging) {
+    if (previous && !previous.corrupt && !previous.fromJournal) {
+      const route = previous.run?.status === 'active' && crucible.running ? 'start-work' : previous.route === 'lit-plan' ? null : previous.route ?? null;
+      const { skillPlan: _held, ...rest } = previous;
+      writeSession(payload, { ...rest, route, turnId, stopHeldFor: null, ...(route && !Number.isFinite(previous.activatedAt) ? { activatedAt: Date.now() } : {}) });
+    } else if (previous) {
+      writeSession(payload, { route: null, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested: false });
+    }
+    emitContext('UserPromptSubmit', withProse(payload, activation(hit, payload, false, crucible)));
     return;
   }
   const plan = !hit.restart && (hit.bare || hit.resume) ? resumablePlan(workspaceOf(payload), approvedPlan(previous)) : null;
@@ -715,6 +738,26 @@ function ladderLine(hit) {
   try {
     if (!LADDER_ROUTES.has(hit.route) || hit.bare || hit.resume || typeof hit.task !== 'string') return null;
     return routeLine(routeRung(`lit ${hit.task}`));
+  } catch {
+    return null;
+  }
+}
+
+// Every plan under plans/ with an open row, the list start-work works from (a short hand-written checklist counts).
+function openPlans(cwd) {
+  let names = [];
+  try { names = readdirSync(join(cwd, 'plans')).filter((name) => /^[A-Za-z0-9._-]+\.md$/u.test(name)); } catch { return []; }
+  return names.map((name) => `plans/${name}`).filter((plan) => planHasOpenRows(cwd, plan));
+}
+
+// The mode of a `lit crucible` turn. Best effort: a failure reads as the pre-planning packet.
+function crucibleFor(hit, payload, previous) {
+  try {
+    const task = typeof hit.task === 'string' ? hit.task : String(payload.prompt ?? '').replace(/^\s*\/?(?:litmuse:)?lit-crucible\b/iu, '');
+    const run = previous && !previous.corrupt && previous.run?.status === 'active' && typeof previous.run.plan === 'string' ? previous.run.plan : null;
+    const consent = readGoalRecord(resolveProjectStateRoot(workspaceOf(payload)), 'consent');
+    const asked = consent && consent.kind !== 'loop' && consentIsLive(consent) && consent.sessionId === (payload.session_id ?? null) && !consent.answeredAt ? { plan: consent.plan } : null;
+    return crucibleMode({ task, cwd: workspaceOf(payload), root: projectOf(payload), runPlan: run, asked, openPlans });
   } catch {
     return null;
   }

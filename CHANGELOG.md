@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.8 — 2026-12-20
+
+- `lit crucible` can now read a plan that exists. A plan nobody has started gets a premortem: the likeliest reasons it fails, each tied to a plan row, the rows where the run needs you, and the signs to stop on. A run under way, or a plan with ticked rows, gets a mid-run verdict of `CONTINUE`, `FIX` or `STOP`, decided by a fresh read-only helper. With no plan it writes the planning packet as it always did; with several open plans it asks which, and `lit crucible plans/<name>.md` picks one.
+- When a start-work row does not move, the second nudge for it suggests that check, once per row. `lit-plan` brings it up after a plan of eight or more rows, or one with a push, publish, migration or delete step. The hooks changed, so Muse asks you to approve every LitMuse hook again.
+- The install dial now recommends 40% for the automatic handoff, down from 80%. The feature stays off until you choose, Enter on an untouched dial changes nothing, and a saved percent still wins.
+
 ## 1.1.7 — 2026-12-20
 
 - The ultra-brainstorm launch question reads the whole reply: it launches only on a bare count or an offered option's label (`100`, `40 agents`, `300명 (Recommended)`). A reply that opens with a refusal stops the skill even when it names a number (`No, not 100 agents`), and a number inside a sentence (`100 is too many`) asks again.

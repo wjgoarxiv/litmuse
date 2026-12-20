@@ -124,7 +124,7 @@ test('with cards the dial is the third question, counts toward the step, starts 
   assert.deepEqual(asked.map((a) => [a.kind, a.tag, a.title]), [['ask', 'LIT 1/3', 'Approvals'], ['ask', 'LIT 2/3', 'Rules file'], ['dial', 'LIT 3/3', 'Auto handoff']]);
   const dial = asked.at(-1);
   assert.equal(dial.start, null, 'the product starts at off');
-  assert.equal(dial.suggest, 80);
+  assert.equal(dial.suggest, 40);
   assert.match(dial.note, /When the chat fills up, LIT writes a handoff note so nothing is lost\. At how much context\?/);
   assert.match(dial.host, /cannot start a compaction in Muse[^]*\/compact/);
   assert.equal(stored(env), 65);
@@ -205,7 +205,7 @@ test('a plain terminal gets one question with the value in brackets; Enter, a nu
   assert.equal(fresh.questions.length, 1);
   assert.match(fresh.questions[0][0], /Auto handoff/);
   assert.match(fresh.questions[0][0], /1-99 or off/);
-  assert.match(fresh.questions[0][0], /80 is a good start/);
+  assert.match(fresh.questions[0][0], /40 is a good start/);
   assert.match(fresh.questions[0][0], /\[off\] $/);
   assert.equal(fresh.questions[0][1], null);
   assert.equal(stored(fresh.env), 70);
@@ -267,12 +267,12 @@ test('uninstall leaves the saved default where it leaves the other settings in c
 });
 
 test('the guide names the question and its flag, and the install guide plus both README prompts carry it', () => {
-  const question = QUESTIONS.find((q) => q.flag === '--auto-handoff 80');
+  const question = QUESTIONS.find((q) => q.flag === '--auto-handoff 40');
   assert.ok(question, 'the guide asks it');
   assert.equal(question.base, 'off');
   assert.ok(agentGuide().includes(question.ask));
   for (const file of ['README.md', 'README_ko-KR.md']) {
     const text = readFileSync(join(ROOT, file), 'utf8');
-    assert.ok(text.includes('--auto-handoff 80'), file);
+    assert.ok(text.includes('--auto-handoff 40'), file);
   }
 });

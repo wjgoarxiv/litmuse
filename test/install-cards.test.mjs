@@ -529,7 +529,7 @@ test('the real installer takes keys in a real terminal, then ends', { skip: noTm
 
 // The auto handoff dial: one card with a track, a knob and the value in force.
 const DIAL = {
-  tag: 'LIT 3/4', title: 'Auto handoff', start: 80, suggest: 80,
+  tag: 'LIT 3/4', title: 'Auto handoff', start: 80, suggest: 40,
   note: 'When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?',
   host: 'LitMuse cannot start a compaction in Muse, so at that point the model writes the handoff note and reminds you to type /compact.',
 };
@@ -619,7 +619,7 @@ test('dial: the card shows the step, the note, both ends, the value under the kn
   assert.doesNotMatch(moved.lastCard().join('\n'), /80%/);
   const fresh = window_({ columns: 100, rows: 40 });
   await turn(fresh, [KEY.enter], { start: null });
-  assert.match(fresh.lastCard().join('\n'), /80 is a good start/);
+  assert.match(fresh.lastCard().join('\n'), /40 is a good start/);
 });
 
 test('dial: the knob moves along the track, off is at the left end, and the value stands under it', async () => {

@@ -158,6 +158,10 @@ a briefed plan. That start is the approval of the plan as it reads at that momen
 - **Rows you cannot finish.** Write `BLOCKED: <reason>` on the line under a row a user answer can unblock and for
   which no call can be made, and `IMPOSSIBLE: <reason>` under a row no answer can. Then move to the next open row.
   Do not stop the turn for them.
+- **A second opinion on the run.** The lit-crucible skill (read_skill `plugin:litmuse:lit-crucible`) returns a mid-run
+  verdict, `CONTINUE`, `FIX` or `STOP`, from a helper that has not seen your reasoning. Load it in two moments: just before a
+  step that would be hard to undo, and once a fact the plan leaned on turns out wrong. For a row that stays put, the Stop hook
+  suggests it as well, a single time per row, inside its second nudge.
 - **The Stop decision.** Each stop, the hook reads the plan and decides once:
   - **continue**: an open row is left; it names the next row.
   - **done**: every row is ticked and the plan's `## Done when` check (an allowlisted command, run with no shell,
