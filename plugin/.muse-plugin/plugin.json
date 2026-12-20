@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "litmuse",
   "displayName": "LitMuse",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "LitFamily workflows for Muse Code: bare lit activation, planning, evidence-bound execution, review, research, handoff and Korean prose care.",
   "compat": {
     "source": "native",
@@ -261,7 +261,7 @@
           "node",
           "hooks/session-start.mjs",
           "--digest",
-          "e0e0388d7923eda7"
+          "585ff3d199e347a5"
         ],
         "timeoutMs": 5000
       },
@@ -272,7 +272,7 @@
           "node",
           "hooks/user-prompt-submit.mjs",
           "--digest",
-          "2a511fc4fa98dcff"
+          "c386d83464981f30"
         ],
         "timeoutMs": 110000,
         "statusMessage": "LitMuse route check"
@@ -284,7 +284,7 @@
           "node",
           "hooks/pre-tool-use.mjs",
           "--digest",
-          "c9eb4a8d45eef46d"
+          "5b085d5c67771e34"
         ],
         "timeoutMs": 5000
       },
@@ -295,7 +295,7 @@
           "node",
           "hooks/post-tool-use.mjs",
           "--digest",
-          "79b351b767b5b803"
+          "c779103303769eab"
         ],
         "timeoutMs": 5000
       },
@@ -306,7 +306,7 @@
           "node",
           "hooks/post-tool-use-failure.mjs",
           "--digest",
-          "53f593a1d9322f99"
+          "fc4d1ca7833de5da"
         ],
         "timeoutMs": 5000
       },
@@ -317,7 +317,7 @@
           "node",
           "hooks/stop.mjs",
           "--digest",
-          "10cadc87f20c0cbd"
+          "6573f54129de1cd6"
         ],
         "timeoutMs": 100000
       },
@@ -328,7 +328,7 @@
           "node",
           "hooks/subagent-start.mjs",
           "--digest",
-          "3a9d0804e176e27b"
+          "6327570bf7722ae7"
         ],
         "timeoutMs": 5000
       },
@@ -339,7 +339,7 @@
           "node",
           "hooks/subagent-stop.mjs",
           "--digest",
-          "5b510f7f70a99d02"
+          "916fd8e03ccc0970"
         ],
         "timeoutMs": 5000
       },
@@ -350,7 +350,7 @@
           "node",
           "hooks/session-end.mjs",
           "--digest",
-          "fce3230aed970902"
+          "d586d11f1868d994"
         ],
         "timeoutMs": 5000
       },
@@ -361,7 +361,7 @@
           "node",
           "hooks/pre-compact.mjs",
           "--digest",
-          "65c1829c37f26151"
+          "b4ce599c5930d2e4"
         ],
         "timeoutMs": 5000
       }

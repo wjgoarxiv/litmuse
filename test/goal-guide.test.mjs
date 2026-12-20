@@ -88,16 +88,15 @@ test('a plan with a failing Done-when check and no goal: native line offers yes 
   assert.ok(guide.includes(`> Goal: \`\`/goal ${second.slice('Goal on yes goal: /goal '.length)}\`\``), 'the guide names the offered goal');
 });
 
-test('no offer when the check is refused, already true, or the plan says goal: never: the question stays (yes / no)', () => {
+test('no offer when the check is refused, no row is open, or the plan says goal: never: the question stays (yes / no)', () => {
   const refused = project(OFFER_PLAN.replace('`npm test`', '`rm -rf build`'));
   const [line, why] = propose(refused, 'plans/flag.md').split('\n');
   assert.equal(line, 'Approve plan and start work? (yes / no)');
   assert.match(why, /^No goal set: .*not an allowlisted test command/u);
-  const passing = project(OFFER_PLAN.replace('- [ ]', '- [x]'));
-  writeFileSync(join(passing, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }));
+  const passing = project(OFFER_PLAN.replaceAll('- [ ]', '- [x]'));
   const [passLine, passWhy] = propose(passing, 'plans/flag.md').split('\n');
   assert.equal(passLine, 'Approve plan and start work? (yes / no)');
-  assert.match(passWhy, /^No goal set: the goal is already true/u);
+  assert.equal(passWhy, 'No goal set: plans/flag.md has no open row');
   const never = project(`goal: never\n\n${OFFER_PLAN}`);
   assert.equal(propose(never, 'plans/flag.md').split('\n').slice(0, 2).join('\n'), 'Approve plan and start work? (yes / no)\nNo goal set: this plan is marked goal: never');
 });
@@ -127,7 +126,7 @@ test('the skills tell the model to render the guide under the question with the 
   }
 });
 
-test('the approval dry run gives a check no more time than the Stop check that closes the run, and that fits the hook timeout', () => {
+test('the lit-loop dry run gives a check no more time than the Stop check that closes the run, and that fits the hook timeout', () => {
   const goal = readFileSync(join(PLUGIN, 'hooks', 'lib', 'goal.mjs'), 'utf8');
   const cap = Number(/FALSIFY_TIMEOUT_MS = ([\d_]+);/u.exec(goal)[1].replaceAll('_', ''));
   assert.match(readFileSync(join(PLUGIN, 'hooks', 'lib', 'autopilot.mjs'), 'utf8'), /const DONE_CHECK_MS = FALSIFY_TIMEOUT_MS;/u);

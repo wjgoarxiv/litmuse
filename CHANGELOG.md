@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.7 — 2026-12-20
+
+- The ultra-brainstorm launch question reads the whole reply: it launches only on a bare count or an offered option's label (`100`, `40 agents`, `300명 (Recommended)`). A reply that opens with a refusal stops the skill even when it names a number (`No, not 100 agents`), and a number inside a sentence (`100 is too many`) asks again.
+- Proposing a plan goal runs nothing from the project: no test, script or version command. An open row keeps the goal false, a plan with no open row gets no goal (`No goal set: <plan> has no open row`), and the check first runs after your answer. The ten hook digests changed again, so Muse asks you to approve every LitMuse hook again.
+
 ## 1.1.6 — 2026-12-20
 
 - The installer asks at what percent of context LIT should write a handoff note, with a dial: ←/→ move 5 points, ↑/↓ move 1, a typed number sets it, `o` turns it off and Enter keeps what is set. The answer is a default for every project, saved as `autoHandoffDefault` in LitMuse's `config.json`; a project's own `lit-handoff auto on <percent>` still wins, and so does a typed `lit-handoff auto off`. Without a card the installer asks one plain question. `install --auto-handoff <1-99|off>` (and `update`) sets it without a question; `--yes`, `--dry-run`, `--json`, CI and a run with no terminal never ask and never change it. `litmuse config autoHandoffDefault <percent|off>` changes it later, and `lit-handoff auto status`, `litmuse doctor`, the status card and the Stop hook all read the same value.

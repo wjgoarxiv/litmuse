@@ -27,8 +27,8 @@ import { inOwnFolder } from './workflow-stack.mjs';
 export const GOAL_DIR = join('.litmuse', 'goal');
 export const GOAL_MAX_CHARS = 500;
 export const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;
-// One cap for the approval dry run and the Stop driver's Done-when check, inside the Stop hook's 100 s timeout: a check
-// the question accepts can also close the run.
+// One cap for the lit-loop proposal's dry run and the Stop driver's Done-when check, inside the Stop hook's 100 s timeout:
+// a check the question accepts can also close the run.
 export const FALSIFY_TIMEOUT_MS = 90_000;
 export const LIT_TAG = /\[lit:([0-9a-f]{8})\]\s*$/u;
 
@@ -202,23 +202,15 @@ export function buildLoopConsent({ cwd, check, objective, now = Date.now(), time
   return { line: GOAL_STATUS.loopAsked(built.condition), guide: answerGuide('loop', built.condition), consent };
 }
 
-const openRows = (planText) => String(planText ?? '').split('\n').filter((line) => /^- \[ \] (?:\d+|F\d+)\. /u.test(line)).length;
-
 /**
- * The dry run: the condition must be false now, or the goal would be met at once. Runs the allowlisted check once,
- * time-boxed, without a shell. Open rows already make it false, but the check still runs so an unrunnable or hanging
- * command is caught before it becomes a goal.
+ * Whether the plan has a row still to do: true, false when it has numbered rows and every one is ticked, or null when it
+ * has no numbered rows at all. Read from the plan text alone; proposing a goal runs nothing from the project, so an open
+ * row is what keeps the goal false until the work is done.
  */
-export function falsify({ cwd, plan, planText, check, timeoutMs = FALSIFY_TIMEOUT_MS, run = spawnSync }) {
-  const open = openRows(planText);
-  const [cmd, ...args] = check.split(/\s+/u);
-  const result = run(cmd, args, { cwd, encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'ignore', 'ignore'], shell: false });
-  if (result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM') return { ok: false, reason: `\`${check}\` did not finish within ${Math.round(timeoutMs / 1000)} s` };
-  // A check script the plan itself creates is missing until the work runs: that is false now, not broken.
-  const plannedScript = ['bash', 'sh', 'node'].includes(cmd) && args.length >= 1 && String(planText).includes(args[0]);
-  if (result.error || (result.status === 127 && !plannedScript)) return { ok: false, reason: `\`${check}\` cannot run here` };
-  if (result.status === 0 && open === 0) return { ok: false, reason: `the goal is already true (${plan} is all ticked and \`${check}\` exits 0)` };
-  return { ok: true, open, exit: result.status };
+export function hasOpenRow(planText) {
+  const rows = String(planText ?? '').split('\n').filter((line) => /^- \[[ xX]\] (?:\d+|F\d+)\. /u.test(line));
+  if (!rows.length) return null;
+  return rows.some((line) => line.startsWith('- [ ] '));
 }
 
 /** `yes` (exactly, any case) arms; `yes goal`, `edit` and `no` are answers too, each the whole prompt; anything else is no answer. */

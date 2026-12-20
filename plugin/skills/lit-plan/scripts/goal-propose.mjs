@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // `node <skill-dir>/scripts/goal-propose.mjs plans/<slug>.md`: lit-plan runs this once, after the plan is written, and
 // puts what it prints into the approval question. It compiles the plan's `## Done when` block into one Muse goal
-// objective, lints it, runs the check once to prove the objective is false now, and records the question in
-// `.litmuse/goal/consent.json` under the project's state root. It prints the question that starts the work and sets the
+// objective, lints it, and records the question in
+// `.litmuse/goal/consent.json` under the project's state root. Nothing from the project runs here: an open row keeps the
+// goal false, and the check first runs after the user's yes. It prints the question that starts the work and sets the
 // goal; for a plan without `goal: native` whose goal would be valid, the start question with `yes goal` as a second
 // answer and the `Goal on yes goal:` line naming that goal; or, when no goal is possible, the start-only question and
 // the one `No goal set: <reason>` line; a blank line and
@@ -15,11 +16,11 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GOAL_STATUS, answerGuide, buildLoopConsent, compileCondition, conditionHash, consentKey, dropGoalRecord, falsify, lintCondition, parseDoneWhen, readGoalRecord, writeGoalRecord } from '../../../hooks/lib/goal.mjs';
+import { GOAL_STATUS, answerGuide, buildLoopConsent, compileCondition, conditionHash, consentKey, dropGoalRecord, hasOpenRow, lintCondition, parseDoneWhen, readGoalRecord, writeGoalRecord } from '../../../hooks/lib/goal.mjs';
 import { resolveProjectStateRoot } from '../../../hooks/lib/workflow-stack.mjs';
 import { parsePlan } from '../../../hooks/lib/autopilot.mjs';
 
-export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run, sessionId = null } = {}) {
+export function proposeGoal({ cwd, planArg, now = Date.now(), sessionId = null } = {}) {
   const planPath = resolve(cwd, String(planArg ?? ''));
   const plan = relative(cwd, planPath);
   if (!planArg || isAbsolute(plan) || plan.startsWith('..') || !/^plans\/[\w.-]+\.md$/u.test(plan)) return { line: GOAL_STATUS.skipped('give the plan as plans/<slug>.md inside this project') };
@@ -48,8 +49,7 @@ export function proposeGoal({ cwd, planArg, now = Date.now(), timeoutMs, run, se
   if (!built.ok) return startOnly(built.reason);
   const lint = lintCondition(built.condition, done.check);
   if (!lint.ok) return startOnly(lint.reasons.join('; '));
-  const dry = falsify({ cwd, plan, planText, check: done.check, ...(timeoutMs ? { timeoutMs } : {}), ...(run ? { run } : {}) });
-  if (!dry.ok) return startOnly(dry.reason);
+  if (hasOpenRow(planText) === false) return startOnly(`${plan} has no open row`);
   // A start-work run is driven by its own hooks; without `goal: native` the goal is only offered, and only the
   // user's `yes goal` arms it. `yes` starts the run with no goal.
   if (!parsed.goalNative) {

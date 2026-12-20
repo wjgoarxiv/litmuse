@@ -17,17 +17,26 @@ export const MAX_AGENTS = 900;
 
 const millions = (tokens) => `${(tokens / 1e6).toFixed(1)}M`;
 
-const STOP = new Set(['no', 'stop', 'cancel', '아니', '아니요']);
+const STOP = new Set(['no', 'nope', 'stop', 'cancel', 'no thanks', 'no thank you', '아니', '아니요', '아뇨']);
+// A reply that opens with a refusal and names a number is a refusal ("no 100", "don't launch 100"); so is a Korean one
+// that carries a refusal word anywhere ("100명 하지 마", "취소해 100").
+const REFUSES_FIRST = /^(?:no|nope|nah|not|stop|cancel|never|don'?t|do not)(?![a-z])/u;
+const REFUSES_KO = /아니|아뇨|취소|싫|하지\s*마|하지\s*말|그만|말아|말고/u;
+const LABELS = /\((?:recommended(?: minimum)?)\)/gu;
+const COUNT = /^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:agents?|명|개)?$/u;
 
 // The answer may be typed ("300") or come back from request_user_input as the picked option's whole label, with or
-// without a host tag ("(Recommended) 100 (recommended minimum)", "300명 (Recommended)"). Exactly one number is a count;
-// two different numbers ("100 or 300?") or none is no answer, so the skill asks again.
+// without a host tag ("(Recommended) 100 (recommended minimum)", "300명 (Recommended)"). It launches only when the whole
+// reply is one count: strip the known label words, and exactly one number, with at most a unit word, must remain. A
+// number inside a sentence is never picked out. A refusal that names a number stops; everything else asks again.
 export function readLaunchAnswer(text) {
-  const plain = String(text ?? '').trim();
-  if (STOP.has(plain.toLowerCase().replace(/[.!。]+$/u, ''))) return { kind: 'stop' };
-  const numbers = [...new Set((plain.match(/\d[\d,]*/gu) ?? []).map((n) => Number(n.replaceAll(',', ''))))];
-  if (numbers.length !== 1) return { kind: 'ask-again' };
-  const [agents] = numbers;
+  const plain = String(text ?? '').trim().toLowerCase().replace(/\s+/gu, ' ');
+  if (STOP.has(plain.replace(/[.!。]+$/u, ''))) return { kind: 'stop' };
+  if (/\d/u.test(plain) && (REFUSES_FIRST.test(plain) || REFUSES_KO.test(plain))) return { kind: 'stop' };
+  const bare = plain.replace(LABELS, ' ').replace(/\s+/gu, ' ').trim().replace(/\.$/u, '');
+  const match = COUNT.exec(bare);
+  if (!match) return { kind: 'ask-again' };
+  const agents = Number(match[1].replaceAll(',', ''));
   if (agents > MAX_AGENTS) return { kind: 'too-many', agents };
   return agents >= 10 ? { kind: 'go', agents } : { kind: 'ask-again' };
 }

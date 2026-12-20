@@ -1949,6 +1949,31 @@
         "a revision uses `edit_file` and keeps ticked rows ticked."
       ],
       "reason": "row 14 of the family parity plan (2026-12-16): the skeleton now comes from scaffold-plan.mjs, which never overwrites a hand-edited plan (Q09, X25)"
+    },
+    {
+      "file": "plugin/skills/lit-plan/SKILL.md",
+      "baseline": "It compiles the block into one Muse goal objective, `Every row in plans/<slug>.md is ticked and \\`<check>\\` exits 0, or the latest reply starts with WAITING-ON-USER:, or after 30 turns [lit:<id>]` (at most 500 characters; only for a plan with a `goal: native` line), lints it, runs the check once to prove the objective is false right now, and prints the closing approval question:",
+      "now": [
+        "It compiles the block into one Muse goal objective",
+        "lints it, runs nothing from the project (an open row keeps the goal false, and the check first runs after the user's yes), and prints the closing approval question:"
+      ],
+      "reason": "row 2 of the consent review (2026-12-20): proposing a plan goal runs no project command; an open row keeps the goal false, and the check first runs after the user's yes"
+    },
+    {
+      "file": "plugin/skills/lit-plan/SKILL.md",
+      "baseline": "A plan without a `goal: native` line whose check compiles, lints and fails now gets the goal as a second answer:",
+      "now": [
+        "A plan without a `goal: native` line whose check compiles and lints and that has an open row gets the goal as a second answer:"
+      ],
+      "reason": "row 2 of the consent review (2026-12-20): proposing a plan goal runs no project command; an open row keeps the goal false, and the check first runs after the user's yes"
+    },
+    {
+      "file": "plugin/skills/lit-plan/SKILL.md",
+      "baseline": "When no goal is possible (no Done when block, `goal: never`, a refused check, an objective that is already true), it prints `Approve plan and start work?",
+      "now": [
+        "When no goal is possible (no Done when block, `goal: never`, a refused check, a plan with no open row), it prints `Approve plan and start work?"
+      ],
+      "reason": "row 2 of the consent review (2026-12-20): proposing a plan goal runs no project command; an open row keeps the goal false, and the check first runs after the user's yes"
     }
   ]
 }

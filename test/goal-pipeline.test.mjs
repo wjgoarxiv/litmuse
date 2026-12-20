@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdi
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileCondition, conditionHash, consentAnswer, consentIsLive, falsify, lintCondition, parseDoneWhen, readGoalRecord, sweepGoalState, writeGoalRecord, GOAL_STATUS } from '../plugin/hooks/lib/goal.mjs';
+import { compileCondition, conditionHash, consentAnswer, consentIsLive, hasOpenRow, lintCondition, parseDoneWhen, readGoalRecord, sweepGoalState, writeGoalRecord, GOAL_STATUS } from '../plugin/hooks/lib/goal.mjs';
 import { proposeGoal } from '../plugin/skills/lit-plan/scripts/goal-propose.mjs';
 import { parseFrontmatter, PLUGIN_DIR } from '../lib/bundle.mjs';
 
@@ -43,12 +43,36 @@ test('the Done when block compiles to one objective; lint refuses judgment words
   assert.equal(compileCondition({ plan: `plans/${'a'.repeat(480)}.md`, check: 'npm test' }).ok, false);
 });
 
-test('the dry run must see the objective false now; already-true, hanging and unrunnable checks set no goal', () => {
-  const run = (status, extra = {}) => () => ({ status, ...extra });
-  assert.equal(falsify({ cwd: '.', plan: 'p', planText: PLAN, check: 'npm test', run: run(1) }).ok, true);
-  assert.match(falsify({ cwd: '.', plan: 'p', planText: '- [x] 1. done\n', check: 'npm test', run: run(0) }).reason, /already true/);
-  assert.match(falsify({ cwd: '.', plan: 'p', planText: PLAN, check: 'npm test', run: run(null, { error: { code: 'ETIMEDOUT' } }) }).reason, /did not finish/);
-  assert.match(falsify({ cwd: '.', plan: 'p', planText: PLAN, check: 'npm test', run: run(127) }).reason, /cannot run/);
+test('a plan with rows needs an open row to offer a goal; the answer comes from the plan text and runs nothing', () => {
+  assert.equal(hasOpenRow(PLAN), true);
+  assert.equal(hasOpenRow('- [x] 1. done\n- [x] F1. final\n'), false);
+  assert.equal(hasOpenRow('- [x] 1. done\n- [ ] F2. final\n'), true);
+  assert.equal(hasOpenRow('# x\nno rows here\n'), null, 'a plan with no rows has nothing to judge');
+  const ws = project(PLAN.replaceAll('- [ ]', '- [x]'));
+  assert.equal(proposeGoal({ cwd: ws, planArg: 'plans/flag.md' }).line, 'Approve plan and start work? (yes / no)\nNo goal set: plans/flag.md has no open row');
+  assert.equal(readGoalRecord(ws, 'consent').goal, false, 'the start-only question is still recorded');
+});
+
+// Nothing from the project runs until the user answers: the check below would write a marker file if anything ran it.
+test('proposing a plan goal runs no project command, then a `yes goal` on the question is still offered', () => {
+  for (const plan of [PLAN, PLAN.replace('goal: native\n\n', '')]) {
+    const ws = project(plan);
+    const marker = join(ws, 'marker.txt');
+    writeFileSync(join(ws, 'package.json'), JSON.stringify({ scripts: { test: `node -e "require('fs').writeFileSync('${marker}','ran')"` } }));
+    const real = spawnSync(process.execPath, [PROPOSE, 'plans/flag.md'], { cwd: ws, encoding: 'utf8', env });
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /^Approve plan/u);
+    assert.match(real.stdout, /\/goal Every row in plans\/flag\.md is ticked and `npm test` exits 0/u, 'the goal is offered');
+    assert.equal(existsSync(marker), false, 'the real propose command started no project command');
+    assert.equal(readGoalRecord(ws, 'consent') !== null, true);
+    const ran = spawnSync('npm', ['test', '--silent'], { cwd: ws, encoding: 'utf8' });
+    assert.equal(ran.status, 0);
+    assert.equal(existsSync(marker), true, 'the same check does run once someone runs it, so the marker test can fail');
+  }
+  const source = readFileSync(PROPOSE, 'utf8');
+  assert.doesNotMatch(source, /falsify|spawnSync|execSync|execFileSync|child_process/u, 'the proposal script has no way to run a command');
+  const goal = readFileSync(join(HOOKS, 'lib', 'goal.mjs'), 'utf8');
+  assert.doesNotMatch(goal, /export function falsify\(/u);
 });
 
 test('goal-propose prints the consent question and records it; a plan without Done when gets a named reason', () => {
