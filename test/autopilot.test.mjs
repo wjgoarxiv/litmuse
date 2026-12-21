@@ -104,18 +104,33 @@ test('S-A1-04 a failing check keeps the run open with the check and its exit sta
   assert.equal(state(ws, 'a4').run.status, 'active');
 });
 
-test('S-A1-05 / S-A1-06 a timed-out check is not proven done, is not rerun in the same prompt, and reruns on a new turn', () => {
+test('S-A1-05 / S-A1-06 a timed-out check is not proven done on its first stop and reruns on a new turn', () => {
   const ws = workspace({ rows: TICKED, check: 'node slow.mjs' });
   writeFileSync(join(ws, 'slow.mjs'), "import { appendFileSync } from 'node:fs'; appendFileSync('runs.txt', 'x'); setTimeout(() => {}, 5000);\n");
   const env = { ...ENV, LITMUSE_DONE_CHECK_TIMEOUT_MS: '300' };
   prompt(ws, 'a5', 'lit start plans/p.md', env);
   assert.match(stop(ws, 'a5', {}, env).stderr, /timed out after 0 s, so the run is not proven done/);
-  assert.match(stop(ws, 'a5', {}, env).stderr, /WAITING-ON-USER:/, 'the next stop in the same prompt shows the inbox');
-  assert.equal(readFileSync(join(ws, 'runs.txt'), 'utf8'), 'x', 'the stored timeout is reused, not run again');
-  assert.equal(stop(ws, 'a5', {}, env).code, 0, 'then silence');
+  assert.equal(state(ws, 'a5').run.status, 'active');
   writeFileSync(join(ws, 'slow.mjs'), 'process.exit(0);\n');
   prompt(ws, 'a5', 'lit continue', env);
-  assert.match(stop(ws, 'a5', {}, env).stderr, /is complete/);
+  assert.match(stop(ws, 'a5', {}, env).stderr, /is complete: every row is ticked and `node slow\.mjs` passed/);
+});
+
+test('S-A1-06b a check that timed out once for a plan state is handed to the user at the next stop and the run closes', () => {
+  const { ws, shared } = workspace({ rows: TICKED, check: 'node slow.mjs', shared: true });
+  writeFileSync(join(ws, 'slow.mjs'), "import { appendFileSync } from 'node:fs'; appendFileSync('runs.txt', 'x'); setTimeout(() => {}, 20000);\n");
+  const env = { ...ENV, LITMUSE_DONE_CHECK_TIMEOUT_MS: '300' };
+  prompt(ws, 'a6b', 'lit start plans/p.md', env);
+  assert.equal(bash(ws, 'a6b', `touch ${shared}/later.txt`).code, 2, 'a local parked step');
+  const first = stop(ws, 'a6b', {}, env);
+  assert.match(first.stderr, /`node slow\.mjs` timed out after 0 s, so the run is not proven done/);
+  assert.equal(state(ws, 'a6b').run.status, 'active');
+  const second = stop(ws, 'a6b', {}, env);
+  assert.match(second.stderr, /plans\/p\.md is complete: every row is ticked\. The plan's check `node slow\.mjs` timed out in the stop, so it is not proven here; run it yourself, and 1 set-aside step was not run \(`touch .*later\.txt`\)\./);
+  assert.equal(state(ws, 'a6b').run.status, 'done');
+  assert.deepEqual(state(ws, 'a6b').run.parked, []);
+  assert.equal(readFileSync(join(ws, 'runs.txt'), 'utf8'), 'x', 'the stored timeout is reused, not run again');
+  assert.equal(existsSync(join(shared, 'later.txt')), false);
 });
 
 test('S-A1-05 an override can only shorten the check cap', async () => {
@@ -687,6 +702,26 @@ test('S-A3-14 a replay that reaches its budget is killed, stays parked as timed 
   assert.match(prompt(ws, 'c14', 'lit approve x', env).ctx, /timed out and was stopped, so it stays parked/);
   assert.equal(state(ws, 'c14').run.parked[0].last_result, 'timed out');
   assert.equal(existsSync(join(ws, 'after.txt')), false);
+});
+
+test('S-A3-14b a step that timed out on an earlier answer is held, not run again, and the steps behind it run', () => {
+  const out = outside();
+  writeFileSync(join(out, 'slow.mjs'), 'setTimeout(() => {}, 20000);\n');
+  writeFileSync(join(out, 'quick.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(join(out, 'quick.txt'))}, 'ok');\n`);
+  const ws = workspace();
+  const env = { ...ENV, LITMUSE_REPLAY_TIMEOUT_MS: '1500' };
+  start(ws, 'c14b');
+  bash(ws, 'c14b', `touch a.txt && node ${out}/slow.mjs`);
+  wrapUp(ws, 'c14b');
+  assert.match(prompt(ws, 'c14b', 'lit approve x', env).ctx, /timed out and was stopped, so it stays parked/);
+  bash(ws, 'c14b', `node ${out}/quick.mjs`);
+  let r = prompt(ws, 'c14b', 'lit approve x', env);
+  if (!existsSync(join(out, 'quick.txt'))) r = prompt(ws, 'c14b', 'lit approve x', env);
+  assert.equal(existsSync(join(out, 'quick.txt')), true, 'the quick step ran');
+  assert.match(r.ctx, /it timed out on an earlier answer; run it yourself/);
+  const slow = state(ws, 'c14b').run.parked.find((s) => s.command.includes('slow.mjs'));
+  assert.ok(slow, 'the slow step stays parked');
+  assert.match(slow.held, /timed out on an earlier answer/);
 });
 
 test('S-A3-15 replay output reaches the model labelled untrusted inert data', () => {

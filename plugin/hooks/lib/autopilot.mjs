@@ -708,15 +708,18 @@ export function driveStop(payload, state) {
     else run.lastCheck = { check: result.check, status: result.timedOut ? 'timed out' : 'failed' };
     // A check LitMuse cannot run is handed to the model once for this plan state; the next stop closes the run and
     // says the check was not run, rather than looping or calling it failed.
+    // A check that timed out once for this plan state is handed to the user at the next stop the same way, so a
+    // finished run whose check outlasts the cap still closes.
     const handKey = result.notRun ? `${budget.rows}:${result.check}` : null;
-    const handedOver = Boolean(handKey) && run.checkHanded === handKey;
+    const timedOutBefore = Boolean(result.timedOut) && budget.checkTimedOut === true;
+    const handedOver = (Boolean(handKey) && run.checkHanded === handKey) || timedOutBefore;
     if (handKey && !handedOver) {
       run.checkHanded = handKey;
       save();
       return { block: `LitMuse start-work: every row in ${run.plan} is ticked, but the Done-when check \`${result.check}\` ${result.reason}. If you can, run it yourself once and say in your reply whether it passed; change no row for it. The run closes at the next stop.` };
     }
     if (!result.ok && !handedOver) {
-      if (result.timedOut && budget.blocks >= 1) return inbox(`\`${result.check}\` ${result.reason}.`);
+      if (result.timedOut) budget.checkTimedOut = true;
       return nudge(`every row in ${run.plan} is ticked, but the Done-when check \`${result.check}\` ${result.reason}. Make it pass, or untick the row it disproves.`);
     }
     run.status = 'done';
@@ -739,7 +742,10 @@ export function driveStop(payload, state) {
     const ledger = realOr(ledgerPath(payload));
     const named = n > 3 ? `listed in ${whereText(ledger, root) || visible(ledger)}` : aside.join('; ');
     const asideLine = n ? `, and ${n} set-aside step${n === 1 ? ' was' : 's were'} not run (${named})` : '';
-    const checkLine = handedOver ? `. The plan's check \`${result.check}\` is not one LitMuse runs, so it did not run it` : result.check ? ` and \`${result.check}\` passed` : '';
+    const handedLine = result.timedOut
+      ? `. The plan's check \`${result.check}\` timed out in the stop, so it is not proven here; run it yourself`
+      : `. The plan's check \`${result.check}\` is not one LitMuse runs, so it did not run it`;
+    const checkLine = handedOver ? handedLine : result.check ? ` and \`${result.check}\` passed` : '';
     const tail = zero ? `\n${[skippedText(run, root), restoreLine(run)].filter(Boolean).join('\n')}` : '';
     return { block: relay(`${run.plan} is complete: every row is ticked${checkLine}${asideLine}.${tail}`) };
   }
@@ -851,7 +857,8 @@ function replay(payload, state, tier, rows) {
       dropped.push(`${codeSpan(visible(clip(step.command)))} (${files.join(', ')})`);
       continue;
     }
-    const hold = recheck(step, ctx);
+    // A step that timed out on an earlier answer would take the whole budget again and starve the steps behind it.
+    const hold = recheck(step, ctx) ?? (step.last_result === 'timed out' ? 'it timed out on an earlier answer; run it yourself' : null);
     if (hold) { step.held = hold; results.push(`not run, now held: ${codeSpan(visible(step.command))} (${hold})`); continue; }
     const left = deadline - Date.now();
     if (left <= 0) { results.push(`not run, the replay budget ran out: ${codeSpan(visible(step.command))}`); break; }

@@ -693,7 +693,8 @@ choice, a run the user started (`yes`, `go`, `lit start plans/<f>.md`) is `zero-
   project counts only under a writable Scope root, whether the command reaches it with `git -C` or `cd`; a `-F`
   message file must sit in that repo, the project or the temp folder.
 - **Stop decision.** Each stop reads the plan once. `done`: every row is ticked, the `## Done when` check (allowlisted,
-  no shell, 90 s cap; a timeout is kept for the turn) exits 0, no lane runs and nothing outward is parked (an X step,
+  no shell, 90 s cap; a timeout is kept for the turn and, at the next stop in the same plan state, handed to you: the
+  run closes and says the check timed out, so run it yourself) exits 0, no lane runs and nothing outward is parked (an X step,
   or a held step whose verbs go outward: push, publish, tag, a network tool, an outside delete, and any verb behind a
   wrapper or shell keyword such as `nohup`, `timeout` or `if`, after a flag of `sudo`, `env` or `command`, inside
   `( )` or `{ }`, typed into a running shell, or
@@ -710,7 +711,7 @@ choice, a run the user started (`yes`, `go`, `lit start plans/<f>.md`) is `zero-
   runs only the shown B steps and grants the shown paths, `lit approve x` (the exact whole prompt) also runs the shown X
   steps. Each replay is re-checked first, runs through `/bin/sh -c` in its folder as its own process group, which is killed whole (background children
   too) when it ends or at 100 s; a timed-out step stays parked
-  as timed out; its output tail reaches the model labelled untrusted inert data. A step that exits non-zero stays
+  as timed out, and a later answer holds it instead of running it again, so the steps behind it still run; its output tail reaches the model labelled untrusted inert data. A step that exits non-zero stays
   parked and stops only the later steps parked in the same turn; steps parked in other turns still run, and the reply
   names every failed step. An answer to a list drawn more than 30 minutes ago runs nothing and draws the list again,
   which the next answer runs. A parked step not asked for again in 12 hours is dropped when the run record is read
