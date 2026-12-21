@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.10 — 2026-12-21
 
 - Round ends are the only look, and nobody has to choose them. `install` and `update` add the icon font (`SymbolsNerdFontMono-Regular.ttf` and its licence) with no question and no flag on macOS and Linux when no icon font is here; Windows is unchanged. A download that fails prints one `ICON_FONT:` line and the install still ends with exit code 0.
 - A session start in an install with no icon font starts the font install in the background, at most once a day, with a 60 second limit and a record in `font-attempt.json`. It never waits for it.
