@@ -41,7 +41,7 @@ test('the session card and the brief do not show the resume command while lanes 
     writeFileSync(join(repo, 'README.md'), 'x\n');
     const env = { HOME: home, XDG_DATA_HOME: join(home, 'data'), XDG_STATE_HOME: join(home, 'state'), LITMUSE_SESSION_STORE: join(home, 'no-store'), HERDR_ENV: '' };
     const data = collectRewind({ cwd: repo, env, now: NOW, sessionId: 's1', exec: () => { throw new Error('no git'); } });
-    const self = { id8: 's1000000', sessionId: 's1', title: 'own work', asked: [], worktree: '~/repo', last: new Date(NOW - 60_000).toISOString(), status: 'waiting-on-user', waitingReason: 'paused workflow', self: true, progress: { gauge: '[…] running', remaining: [] }, done: { tools: {}, files: [], commits: [] } };
+    const self = { id8: 's1000000', sessionId: 's1', title: 'own work', asked: [], worktree: '~/repo', last: new Date(NOW - 60_000).toISOString(), status: 'waiting-on-user', waitingReason: 'paused workflow', self: true, progress: { gauge: '… running', remaining: [] }, done: { tools: {}, files: [], commits: [] } };
     const frame = { ...ownFrame, id8: 's1000000', self: true };
     const render = (withLanes) => {
       const shaped = { ...data, sessions: [self], workflows: [frame], lanes: withLanes ? lanes : { count: 0, waiting: 0, items: [] } };

@@ -122,7 +122,7 @@ test('E3 after a finished start-work run every surface tells the same story and 
     assert.equal(card.active, false, 'the run ended: no route is live');
     assert.equal(card.threads.rows[0].status, 'done');
     assert.doesNotMatch(b.text(), /running|work active|done active/u, b.text());
-    assert.match(b.text(), /└─ start-work done \[/u);
+    assert.match(b.text(), /└─ start-work done ▉ 1\/1/u);
     assert.doesNotMatch(b.framed(), /running|LIVE/u);
     const record = JSON.parse(readFileSync(join(b.env.XDG_STATE_HOME, 'litmuse', 'stage', 's1.json'), 'utf8'));
     assert.equal(record.route, null);

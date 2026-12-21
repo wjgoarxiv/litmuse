@@ -18,6 +18,9 @@ export function sandbox() {
     LITMUSE_MUSE_BIN: FAKE_MUSE,
     LITMUSE_NO_UPDATE_CHECK: '1',
     LITMUSE_SKIP_RUNTIMES: '1',
+    // Install, update and a session start add the icon font; this archive does not exist, so a test that does not name its
+    // own fixture fails the font step at once, offline, instead of downloading the real one.
+    LITMUSE_ICON_FONT_SOURCE: join(home, 'no-font-archive.zip'),
     FAKE_MUSE_LOG: join(home, 'muse-calls.jsonl'),
     FAKE_MUSE_STATE: join(home, 'muse-state.json'),
     PATH: process.env.PATH,

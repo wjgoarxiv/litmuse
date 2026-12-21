@@ -356,12 +356,12 @@ export const CELLS = {
 
 export const HUD_COLS = 120;
 export const HUD_ROWS = 40;
-// Truecolor and 256 colours draw round pill ends (LITMUSE_GLYPHS=round stands for an installed icon font); the third mode
-// is the product's own switch for basic glyphs.
+// Truecolor and 256 colours draw round pill ends (WT_SESSION stands for a terminal that draws them itself); the third mode
+// is the product's own escape for plain glyphs.
 export const HUD_MODES = [
-  { id: 'truecolor', cols: HUD_COLS, depth: 'truecolor', env: { COLORTERM: 'truecolor', LITMUSE_GLYPHS: 'round' } },
-  { id: '256', cols: HUD_COLS, depth: '256', env: { LITMUSE_GLYPHS: 'round' } },
-  { id: 'no-icon-font', cols: HUD_COLS, depth: 'basic', env: { COLORTERM: 'truecolor', LITMUSE_GLYPHS: 'basic' } },
+  { id: 'truecolor', cols: HUD_COLS, depth: 'truecolor', env: { COLORTERM: 'truecolor', WT_SESSION: '1' } },
+  { id: '256', cols: HUD_COLS, depth: '256', env: { WT_SESSION: '1' } },
+  { id: 'no-icon-font', cols: HUD_COLS, depth: 'basic', env: { COLORTERM: 'truecolor', LITMUSE_GLYPHS: 'square' } },
 ];
 // `below` is the size limit the product names for that surface: the framed card needs 64 columns (lib/sunset.mjs) and the
 // LIT mark needs 24 (lib/mark.mjs SIZES); under them the plain card and the one-line mark are drawn.
@@ -1215,7 +1215,7 @@ async function hud(flags) {
   const captures = [];
   const jobs = HUD_SURFACES.flatMap((surface) => [
     ...HUD_MODES.map((mode) => ({ surface, mode, cols: mode.cols, below: false })),
-    ...(surface.below ? [{ surface, mode: { id: surface.below.id, depth: null, env: { COLORTERM: 'truecolor', LITMUSE_GLYPHS: 'round' } }, cols: surface.below.cols, below: true }] : []),
+    ...(surface.below ? [{ surface, mode: { id: surface.below.id, depth: null, env: { COLORTERM: 'truecolor', WT_SESSION: '1' } }, cols: surface.below.cols, below: true }] : []),
   ]);
   for (const [n, job] of jobs.entries()) {
     const { surface, mode } = job;

@@ -11,9 +11,9 @@ import { sandbox } from './helpers.mjs';
 const yes = () => true;
 const no = () => false;
 
-test('round ends: the setting, then the terminal, then SSH, then an installed icon font', () => {
-  for (const value of ['round', 'nerd', 'ROUND']) assert.equal(roundGlyphs({ LITMUSE_GLYPHS: value, SSH_CONNECTION: 'x' }, no), true, value);
-  for (const value of ['basic', 'square', 'Basic']) assert.equal(roundGlyphs({ LITMUSE_GLYPHS: value, WT_SESSION: 'x' }, yes), false, value);
+test('round ends: the square escape, then the terminal, then SSH, then an installed icon font', () => {
+  for (const value of ['square', 'Square', 'SQUARE']) assert.equal(roundGlyphs({ LITMUSE_GLYPHS: value, WT_SESSION: 'x' }, yes), false, value);
+  for (const value of ['round', 'nerd', 'basic']) assert.equal(roundGlyphs({ LITMUSE_GLYPHS: value, SSH_CONNECTION: 'x' }, no), false, `${value} is no choice any more`);
   for (const env of [{ WT_SESSION: 'x' }, { KITTY_WINDOW_ID: '1' }, { TERM: 'xterm-kitty' }, { TERM_PROGRAM: 'vscode' }, { TERM_PROGRAM: 'WezTerm' }, { TERM_PROGRAM: 'ghostty' }]) {
     assert.equal(roundGlyphs({ ...env, SSH_CONNECTION: 'x' }, no), true, JSON.stringify(env));
   }
@@ -23,26 +23,23 @@ test('round ends: the setting, then the terminal, then SSH, then an installed ic
   assert.equal(roundGlyphs({ LITMUSE_GLYPHS: 'other' }, yes), true, 'an unknown value is no setting');
 });
 
-test('the saved choice stands between the setting and the automatic rule, over SSH too', () => {
+test('a choice saved by an older install is ignored, whatever it says', () => {
   const { env } = sandbox();
   const at = (extra = {}) => roundGlyphs({ ...env, ...extra }, no);
   assert.deepEqual(glyphChoice(env), { choice: 'auto', from: 'default' });
-  writeConfig(env, { glyphs: 'round' });
-  assert.equal(at(), true);
-  assert.equal(at({ SSH_CONNECTION: 'x' }), true);
-  assert.equal(at({ LITMUSE_GLYPHS: 'square' }), false, 'the setting wins');
-  assert.equal(at({ LITMUSE_GLYPHS: 'auto' }), false, 'auto in the setting asks the terminal again');
-  assert.equal(at({ LITMUSE_GLYPHS: 'constructor' }), true, 'an unknown value is no setting');
-  writeConfig(env, { glyphs: 'square' });
-  assert.equal(at({ WT_SESSION: 'x' }), false);
-  assert.equal(at({ WT_SESSION: 'x', LITMUSE_GLYPHS: 'auto' }), true);
-  for (const bad of ['oval', 7, null]) {
-    writeConfig(env, { glyphs: bad });
-    assert.equal(glyphChoice(env).choice, 'auto');
+  for (const saved of ['round', 'square', 'oval', 7, null]) {
+    writeConfig(env, { glyphs: saved });
+    assert.equal(glyphChoice(env).choice, 'auto', String(saved));
+    assert.equal(at(), false);
+    assert.equal(at({ SSH_CONNECTION: 'x' }), false);
+    assert.equal(at({ WT_SESSION: 'x' }), true);
   }
+  assert.equal(at({ LITMUSE_GLYPHS: 'square', WT_SESSION: 'x' }), false, 'the escape wins');
+  assert.equal(at({ LITMUSE_GLYPHS: 'auto', WT_SESSION: 'x' }), true, 'auto asks the terminal');
+  assert.equal(at({ LITMUSE_GLYPHS: 'constructor', WT_SESSION: 'x' }), true, 'an unknown value is no setting');
 });
 
-test('ROUND_ENDS says shown, ready, check or square, with one reason and one fix', () => {
+test('ROUND_ENDS says ready, check or square, with one reason and one fix', () => {
   const { env } = sandbox();
   const line = (over = {}, extra = {}) => roundEndsLine({ env: { ...env, ...extra }, tty: false, platform: 'darwin', iconFont: no, ...over });
   const why = (text) => /^ROUND_ENDS: (check|square) \((.*); [^;]*\)$/.exec(text)?.slice(1).join(' ');
@@ -58,23 +55,23 @@ test('ROUND_ENDS says shown, ready, check or square, with one reason and one fix
     [{ iconFont: yes }, { SSH_CONNECTION: 'x' }, 'square SSH'],
     [{ platform: 'win32' }, {}, 'square Windows console'],
     [{ fontWhy: 'no net' }, {}, 'square font not installed (no net)'],
-    [{ iconFont: yes }, { LITMUSE_GLYPHS: 'basic' }, 'square choice is square'],
-    [{}, { LITMUSE_GLYPHS: 'nerd' }, 'check LITMUSE_GLYPHS asks for round ends and no answer is saved'],
+    [{ iconFont: yes }, { LITMUSE_GLYPHS: 'square' }, 'square LITMUSE_GLYPHS is square'],
+    [{}, { LITMUSE_GLYPHS: 'nerd' }, 'square no icon font'],
     [{ tty: true }, { ...dark, NO_COLOR: '1' }, 'square NO_COLOR is set'],
     [{ tty: true }, { ...dark, TERM: 'dumb' }, 'square TERM is dumb'],
     [{ tty: true }, { ...dark, COLORFGBG: '0;15' }, 'square light ground'],
     [{ tty: true }, { TERM: 'xterm-256color' }, 'square fewer colours than truecolor'],
   ]) assert.equal(why(line(over, extra)), want);
   writeConfig(env, { glyphs: 'round' });
-  for (const extra of [{}, { SSH_CONNECTION: 'x' }, { LITMUSE_GLYPHS: 'round' }]) assert.equal(line({}, extra), 'ROUND_ENDS: shown');
   assert.equal(why(line({ tty: true }, { ...dark, NO_COLOR: '1' })), 'square NO_COLOR is set');
+  assert.equal(why(line()), 'square no icon font', 'a saved choice of an older install says nothing');
   writeConfig(env, { glyphs: 'square' });
-  assert.match(line({}, { WT_SESSION: 'x' }), /choice is square; run .*--glyphs auto/);
+  assert.equal(line({}, { WT_SESSION: 'x' }), 'ROUND_ENDS: ready in a dark full-colour terminal');
 });
 
 test('the font folders are asked only when nothing else decides', () => {
   const never = () => assert.fail('read the fonts');
-  for (const env of [{ LITMUSE_GLYPHS: 'round' }, { LITMUSE_GLYPHS: 'basic' }, { WT_SESSION: 'x' }, { SSH_CONNECTION: 'x' }]) roundGlyphs(env, never);
+  for (const env of [{ LITMUSE_GLYPHS: 'square' }, { WT_SESSION: 'x' }, { SSH_CONNECTION: 'x' }]) roundGlyphs(env, never);
 });
 
 test('icon fonts are found by file name, with bounds, and no link is followed', () => {

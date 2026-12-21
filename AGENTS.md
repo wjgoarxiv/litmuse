@@ -27,8 +27,11 @@ any family feature in Muse's own plugin idiom.
   `COLORFGBG` keeps the plain card (its default profile is light) unless `COLORFGBG=15;0` or `LITMUSE_CARD=framed` says
   otherwise (`LITMUSE_CARD=plain` never frames). `cardReason` (one `card:` line of `litmuse status`) names why a card is plain
   (`test/card-depth.test.mjs`).
-- `lib/glyphs.mjs` — the one rule for round or square ends (environment, saved `--glyphs` choice, auto) and the `ROUND_ENDS:`
-  line; the card and the installer cards both ask it. `lib/icon-font.mjs` is the opt-in font of `--round`.
+- `lib/glyphs.mjs` — the one rule for round or plain ends (auto only: the terminal, then an installed icon font; the escape
+  `LITMUSE_GLYPHS=square`; a saved choice is ignored) and the `ROUND_ENDS:` line; the card and the installer cards both ask it.
+  `lib/icon-font.mjs` is the font that `install` and `update` add with no flag and no question when none is here (macOS, Linux).
+  `plugin/hooks/lib/font.mjs` is its copy for the session-start hook (a detached install, at most once a day, 60 s limit,
+  `font-attempt.json` in the data folder); the staged bundle holds no `lib/`, and `test/round-default.test.mjs` keeps the two equal.
 - `lib/ask.mjs`, `lib/extensions.mjs` — extensions install from one y/N answer. In an interactive terminal (stdin and stdout
   TTY, no `CI`) `extensions install|update|remove` print the plan and ask `Install now? [y/N]` (Enter = No); `--yes`,
   `--dry-run`, `--json`, CI and a run with no terminal never ask. At the end of `install` and `update` the person is offered
@@ -161,7 +164,7 @@ Re-checked on 1.4.23 (2026-11-18), offline, binary strings and `--help` only:
 
 - The installer writes only under `$XDG_DATA_HOME/litmuse` and through the `muse` CLI, plus one marked block in Muse's
   own user rules file (`lib/agent-file.mjs`: consent first, add-then-remove returns the original bytes, a backup
-  goes to `$XDG_DATA_HOME/litmuse/backups`; `test/agent-file.test.mjs` pins it) and, with `--round` only, the icon font:
+  goes to `$XDG_DATA_HOME/litmuse/backups`; `test/agent-file.test.mjs` pins it) and the icon font:
   exactly `SymbolsNerdFontMono-Regular.ttf` and `SymbolsNerdFontMono-LICENSE.txt` in `~/Library/Fonts` (macOS) or
   `${XDG_DATA_HOME:-~/.local/share}/fonts` (Linux), from the pinned archive, never over an existing file
   (`assertFontPath` in `lib/guard.mjs`; `test/icon-font.test.mjs` pins it). `--yes` never approves and never asks;

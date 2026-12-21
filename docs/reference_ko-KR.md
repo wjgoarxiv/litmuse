@@ -152,8 +152,7 @@ Muse 안에서 `/skills`는 LitMuse 스킬을, `/plugins`는 플러그인을 보
 - **`--yes`**: 에이전트나 CI 셸에서 질문 없이 설치합니다. 터미널이 없는 셸은 이 옵션이 없으면 미리 보기만 합니다. 규칙 파일 블록은 들어가고(`--no-agent-file`이면 그 실행에서만 빠지고, `config agentFile off`면 계속 빠짐), 승인은 사용자 몫으로 남아 명령만 출력됩니다.
 - **`--approve`**: 질문 없이 승인까지 진행하는 스크립트용입니다.
 - **`--scope project`**: 한 프로젝트에만 설치합니다.
-- **`--round`**: 아이콘 글꼴이 없을 때 둥근 끝이 들어 있는 글꼴을 추가합니다([둥근 끝](#둥근-끝)).
-- **`--glyphs auto|round|square`**: 원하는 끝 모양을 저장합니다. 나중에 그냥 설치해도 선택이 유지됩니다.
+- 둥근 끝이 들어 있는 아이콘 글꼴은 아이콘 글꼴이 없을 때 `install`과 `update`가 함께 추가합니다. 옵션도 질문도 없습니다([둥근 끝](#둥근-끝)). `--round`나 `--glyphs auto`가 든 예전 명령도 그대로 동작하며 더 이상 아무 말도 하지 않습니다.
 - **`--auto-handoff <1-99|off>`**: 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸지 모든 프로젝트에 대해 정하고, 다이얼은 건너뜁니다. 그 밖의 값(`0`, `100`, 낱말)은 아무것도 쓰기 전에 종료 코드 2로 끝납니다. 이 옵션 없는 `install --yes`는 설정을 바꾸지 않습니다.
 - **`--agent`**: 코딩 에이전트용 설치 안내만 출력하고 끝납니다.
 
@@ -231,9 +230,11 @@ Muse는 자기 화면 안에 플러그인 글을 그리지 않으므로, 이 카
 
 ### 둥근 끝
 
-둥근 끝은 아이콘 글꼴 글자 두 개라서, 직접 그려 주는 터미널이나 그 글자가 있는 글꼴이 필요합니다. `npx --yes @litfamily/litmuse@latest install --yes --round`는 아이콘 글꼴이 없을 때 기호 전용 Nerd Font(`SymbolsNerdFontMono-Regular.ttf`와 라이선스)를 사용자 글꼴 폴더에 추가합니다. macOS는 `~/Library/Fonts`, Linux는 `${XDG_DATA_HOME:-~/.local/share}/fonts`입니다. 글꼴이 설치됐다고 터미널이 그 글꼴을 쓰는 것은 아닙니다. 터미널 글꼴을 전체 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 추가하세요(iTerm2는 Non-ASCII Font, VS Code는 `terminal.integrated.fontFamily`, kitty는 `symbol_map`). Terminal.app에는 대체 글꼴 설정이 없어 글꼴 자체를 전체 Nerd Font로 바꿔야 합니다.
+둥근 끝은 아이콘 글꼴 글자 두 개라서, 직접 그려 주는 터미널이나 그 글자가 있는 글꼴이 필요합니다. `install`과 `update`는 아이콘 글꼴이 없을 때 기호 전용 Nerd Font(`SymbolsNerdFontMono-Regular.ttf`와 라이선스)를 사용자 글꼴 폴더에 추가합니다. macOS는 `~/Library/Fonts`, Linux는 `${XDG_DATA_HOME:-~/.local/share}/fonts`입니다. 묻지 않으며, Windows에서는 추가하지 않습니다(Windows Terminal과 VS Code가 끝을 직접 그립니다). 내려받기가 실패하면 `ICON_FONT:` 한 줄만 출력하고 설치는 끝까지 갑니다. 글꼴이 여전히 없으면 세션을 시작할 때 백그라운드에서 하루에 한 번까지 다시 시도하고, 세션이 기다리게 하지 않습니다. 글꼴이 설치됐다고 터미널이 그 글꼴을 쓰는 것은 아닙니다. 터미널 글꼴을 전체 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 추가하세요(iTerm2는 Non-ASCII Font, VS Code는 `terminal.integrated.fontFamily`, kitty는 `symbol_map`). Terminal.app에는 대체 글꼴 설정이 없어 글꼴 자체를 전체 Nerd Font로 바꿔야 합니다.
 
-`install`, `update`, `doctor`는 `ROUND_ENDS:` 한 줄로 끝납니다. `shown`은 `--glyphs round`로 둥근 끝을 확인한 상태, `ready`는 터미널이 직접 그리는 상태, `check`는 아이콘 글꼴이 있어서 눈으로 확인할 차례인 상태이고, `square`에는 이유와 해결 방법 하나가 붙습니다. `--glyphs round`는 SSH에서도 유지되고, 네모 상자가 보이면 `--glyphs square`, 되돌리려면 `--glyphs auto`를 씁니다. `LITMUSE_GLYPHS`(`auto`, `round`, `square`)는 그 실행에서 가장 먼저 적용됩니다.
+끝을 그릴 수 없는 곳에서는 게이지가 끝 모양 없이 같은 칸으로 그려지며, 네모 상자는 그리지 않습니다. 진행 게이지는 대괄호 없이 `▉▉▉░░ 3/5`로 읽힙니다.
+
+`install`, `update`, `doctor`는 `ROUND_ENDS:` 한 줄로 끝납니다. `ready`는 터미널이 직접 그리는 상태, `check`는 아이콘 글꼴이 있어서 눈으로 확인할 차례인 상태이고, `square`에는 이유와 해결 방법 하나가 붙습니다.
 
 카드는 프로젝트 밖에 있는 `~/.local/state/litmuse/` 아래 훅 기록을 읽습니다. 다른 세션을 어떻게 보여 주는지는 [카드 뒤의 실시간 기록](#카드-뒤의-실시간-기록)에 있습니다.
 
@@ -552,9 +553,8 @@ Muse는 5시간, 주간 한도를 파일로 남기지 않으므로 카드에는 
 - **증거.** `litmuse evidence [--tab criteria|lanes|gates] [--json]`은 목표 기준과 근거, 도우미 레인, 게이트 결과를
   평범한 글로 출력하며 아무것도 쓰지 않습니다.
 
-알약과 게이지의 둥근 끝은 이 순서로 한 번 정합니다. `LITMUSE_GLYPHS`(`auto`, `round`나 `nerd`, `basic`이나 `square`)가 먼저이고,
-다음은 `install --glyphs`로 `config.json`에 저장한 선택이며 SSH에서도 유지됩니다. `auto`일 때는 Windows Terminal, VS Code, WezTerm, Ghostty, kitty면 켜고, SSH면 끄고, 그 밖에는 시스템 글꼴 폴더에 아이콘(Nerd) 글꼴
-파일이 있을 때 켭니다. 파일 이름만 최대 4000개, 세 단계 폴더까지 읽습니다. 설치 카드도 같은 규칙을 씁니다.
+알약과 게이지의 둥근 끝은 터미널을 보고 한 번 정합니다. Windows Terminal, VS Code, WezTerm, Ghostty, kitty면 켜고, SSH면 끄고, 그 밖에는 시스템 글꼴 폴더에 아이콘(Nerd) 글꼴
+파일이 있을 때 켭니다. 파일 이름만 최대 4000개, 세 단계 폴더까지 읽습니다. 예전 설치가 저장한 선택은 무시합니다. 설치 카드도 같은 규칙을 씁니다.
 
 `litmuse status --card --watch`는 대체 화면을 쓰고 `q`, Esc, Ctrl+C, SIGTERM, SIGHUP이나 오류로 끝날 때 원래 화면을
 되돌립니다. 기록은 많아야 1초에 한 번 읽고, 그사이에는 초당 8번 그리며 바뀐 줄만 보냅니다. 경로가 활성이고, 기록이
@@ -865,7 +865,7 @@ Meta의 Muse 제품은 두 가지입니다. LitMuse가 붙는 Muse Code는 터�
 
 ## 업데이트와 제거
 
-업데이트하려면 `update`나 설치 명령을 다시 실행하세요. 고른 끝 모양은 유지됩니다. 전부 지우려면 `uninstall`을 실행하고(미리 보려면 `--dry-run`), 규칙 파일의 블록도 함께 빠집니다. `--round`로 추가한 아이콘 글꼴도 그대로라면 지워지며, 그러면 다른 제품의 끝이 네모로 보일 수 있습니다. 프로젝트 안의 계획과 `.litmuse/` 폴더는 그대로 남습니다.
+업데이트하려면 `update`나 설치 명령을 다시 실행하세요. 저장된 선택은 유지됩니다. 전부 지우려면 `uninstall`을 실행하고(미리 보려면 `--dry-run`), 규칙 파일의 블록도 함께 빠집니다. LitMuse가 추가한 아이콘 글꼴도 그대로라면 지워지며, 그러면 다른 제품의 끝이 네모로 보일 수 있습니다. 프로젝트 안의 계획과 `.litmuse/` 폴더는 그대로 남습니다.
 
 `update`는 먼저 npm 레지스트리를 확인합니다. 더 새 LitMuse가 나와 있으면 그 버전을 알려 주고 `npx @litfamily/litmuse@latest update`를 출력한 뒤 멈춥니다. 업데이트는 그 새 사본이 맡습니다. `--offline`은 확인을 건너뛰고 그렇게 했다고 말합니다.
 
@@ -883,20 +883,22 @@ Meta의 Muse 제품은 두 가지입니다. LitMuse가 붙는 Muse Code는 터�
 
 **`doctor`가 개인 스킬을 경고합니다.** 개인 스킬 이름이 LitMuse 스킬과 같거나 다른 도구의 플러그인 폴더에서 온 경우입니다. 깨끗한 실행이 필요하면 `/settings`에서 "Personal rules fallback"과 "Personal skills fallback"을 끄고, 헤드리스 실행은 `muse exec --no-foreign-personal-context`를 쓰세요(1.4.11의 대화형 `muse`는 이 플래그를 받지 않습니다).
 
+**둥근 끝 자리에 네모 상자나 물음표가 보입니다.** 아이콘 글꼴은 설치됐지만 터미널이 그 두 글자에 그 글꼴을 쓰지 않는 경우입니다. 터미널 글꼴을 전체 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 추가하세요([둥근 끝](#둥근-끝)). 당장 평범한 끝으로 그리려면 Muse와 카드를 띄우는 셸에서 `LITMUSE_GLYPHS=square`를 설정하고, 되돌리려면 해제하세요.
+
 **`doctor`가 `INFO leftover`를 보여 줍니다.** LitMuse는 이제 엔진 런타임을 싣지 않습니다. 0.1.11까지의 릴리스는 엔진을 `~/.local/share/litmuse/runtime/`에 캐시했고 `uninstall`은 그 폴더를 지우지 않았습니다. 이제 그 폴더를 읽는 것은 없으므로(확장은 자기 엔진을 따로 준비합니다) 공간을 비우려면 지우세요.
 
 **lit-team이 `team state lock timed out`으로 멈춥니다.** lit-team 스크립트는 팀 파일을 고치는 동안 팀 폴더에 잠깐 잠금을 걸고, 도중에 죽은 프로세스는 그 잠금을 남길 수 있습니다. 남은 잠금은 다음 명령이 알아서 치웁니다. 주인 기록 없이 5초(stale 기간이 더 길면 그 기간)보다 오래된 잠금, 프로세스가 사라진 잠금, 10분 넘게 잡힌 잠금이 대상이고, 마지막 것은 그 프로세스 번호를 지금 다른 프로그램이 쓰고 있어도 치웁니다. 그래도 메시지가 나오면 잠금 폴더와 잡고 있는 쪽이 함께 적힙니다(`held by pid <n> for <s> s` 또는 `with no owner record`). 살아 있는 쪽은 다른 세션에서 아직 도는 lit-team 명령이니 끝나기를 기다리세요. 도는 것이 없다면 이 프로젝트의 다른 Muse 세션을 닫고, `.litmuse/team/<team-id>/` 아래 적힌 `.lock` 폴더를 지우면 됩니다.
 
 ## 안전
 
-설치기는 `~/.local/share/litmuse/`에 쓰고, `muse` CLI를 거쳐 Muse의 플러그인 저장소와 설정에 쓰며, `~/.claude`와 `~/.codex` 아래에는 아무것도 쓰지 않습니다. 이 밖에는 `--round`일 때만 사용자 글꼴 폴더에 아이콘 글꼴과 라이선스를 씁니다. 훅은 실패해도 세션을 막지 않고 그대로 통과시킵니다. start-work 실행은 자기 상태를 프로젝트 밖에 두고, 두 실행 방식 모두에서 비밀과 실제 홈 폴더와 자격 증명을 출력하는 명령을 거절하며, 묻지 않는 실행은 먼저 복원 지점을 저장합니다([자세히](#스스로-끝나는-긴-실행)).
+설치기는 `~/.local/share/litmuse/`에 쓰고, `muse` CLI를 거쳐 Muse의 플러그인 저장소와 설정에 쓰며, `~/.claude`와 `~/.codex` 아래에는 아무것도 쓰지 않습니다. 이 밖에는 아이콘 글꼴만 사용자 글꼴 폴더에 글꼴과 라이선스를 씁니다. `install`, `update`가 추가하고, 아이콘 글꼴이 없는 설치에서는 세션 시작이 하루에 한 번까지 추가합니다. 훅은 실패해도 세션을 막지 않고 그대로 통과시킵니다. start-work 실행은 자기 상태를 프로젝트 밖에 두고, 두 실행 방식 모두에서 비밀과 실제 홈 폴더와 자격 증명을 출력하는 명령을 거절하며, 묻지 않는 실행은 먼저 복원 지점을 저장합니다([자세히](#스스로-끝나는-긴-실행)).
 
 <details>
 <summary>설치기와 <code>extensions</code>가 쓰고, 백업하고, 거부하는 것</summary>
 
 - **먼저 백업.** 설치기는 `~/.config/muse/settings.json`과 Muse의 `installed.json`을 먼저 백업하며, Muse 인증 파일은 열어 보지 않습니다. 이 밖에 손대는 파일은 Muse의 사용자 규칙 파일 하나뿐이고, 그것도 표시된 자기 블록 안에서만 씁니다([자세히](#muse-자체-규칙-파일의-짧은-블록)).
 - **거부.** 번들 폴더가 심볼릭 링크이거나, 다른 사람의 파일이 들어 있거나, 설치 후 수정되었으면 교체를 거부합니다.
-- **아이콘 글꼴.** `--round`는 `SymbolsNerdFontMono-Regular.ttf`와 `SymbolsNerdFontMono-LICENSE.txt`만 씁니다. 압축 파일과 두 파일은 고정된 SHA-256과 같아야 하고, 이미 있는 파일은 바꾸지 않으며, 링크된 폴더는 거부합니다. 추가한 파일은 LitMuse 폴더의 `icon-font.json`에 적힙니다. 어디서 실패하든 설치는 성공하고 이유를 알려 줍니다.
+- **아이콘 글꼴.** 설치기는 `SymbolsNerdFontMono-Regular.ttf`와 `SymbolsNerdFontMono-LICENSE.txt`만 씁니다. 압축 파일과 두 파일은 고정된 SHA-256과 같아야 하고, 이미 있는 파일은 바꾸지 않으며, 링크된 폴더는 거부합니다. 추가한 파일은 LitMuse 폴더의 `icon-font.json`에 적힙니다. 어디서 실패하든 설치는 성공하고 이유를 알려 줍니다.
 - **테스트로 고정.** `~/.claude`와 `~/.codex` 아래에는 아무것도 쓰지 않으며, 테스트가 이를 고정합니다.
 - `extensions`는 예라는 답(y/N 질문이나 `--yes`)을 받았을 때만 쓰고, 그때도 세 곳에만 씁니다. Muse 사용자 스킬(`muse skills install`과 `uninstall`을 거쳐), `~/.config/muse/extension-backups/`, 그리고 `~/.cache/litmuse/extensions-src`의 자기 클론입니다. 이 중 어느 곳이든 링크된 폴더면 첫 변경 전에 멈춥니다.
 

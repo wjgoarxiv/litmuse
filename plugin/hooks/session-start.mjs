@@ -14,6 +14,7 @@ import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { alwaysRules, windowsRule } from './lib/edit-notes.mjs';
 import { newestPlanNotice } from './lib/plan-notice.mjs';
 import { archiveIdleSessions } from './lib/session-archive.mjs';
+import { startFontInstall } from './lib/font.mjs';
 
 const STDOUT_BUDGET = 15 * 1024;
 const STYLE_FILES = { eli5: 'style-eli5.md', 'asd-ste100': 'style-asd-ste100.md' };
@@ -82,6 +83,8 @@ function fenced(text, room) {
 
 run((payload) => {
   try { archiveIdleSessions({ cwd: workspaceOf(payload), sessionId: payload.session_id }); } catch { /* an archive miss leaves the session files where they are */ }
+  // No icon font here: a detached install, at most once a day. The hook never waits for it and never says anything about it.
+  try { startFontInstall(); } catch { /* the font waits for the next day */ }
   const version = pluginVersion();
   recordLoadedVersion(payload, version);
   // A crashed or abandoned approval leaves a stale goal question or armed intent behind; drop it, silently.

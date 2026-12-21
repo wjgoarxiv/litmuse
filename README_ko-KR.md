@@ -64,7 +64,7 @@ npx @litfamily/litmuse@latest install
 Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes @litfamily/litmuse@latest install --agent"를 실행하면 같은 단계가 나와.
 공식 npm 패키지 @litfamily/litmuse만 쓰고 다른 출처는 더하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
 1. Node.js 20 이상과 muse가 PATH에 있는지 확인해 (muse --version).
-2. 미리 보기: npx --yes @litfamily/litmuse@latest install --dry-run --round
+2. 미리 보기: npx --yes @litfamily/litmuse@latest install --dry-run
    무엇이 바뀌는지 보여 줘.
 3. 기본값과 함께 나에게 물어봐.
    - 모두 기본값으로 할까? (예)
@@ -73,18 +73,16 @@ Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes
    - LitFamily 확장(덱, 문서, 그림 등)을 지금 설치할까? (아니요; 설치기는 터미널 앞의 사람에게만 묻고 --yes는 답이 아닙니다. 나중에 "extensions install --all"로 추가하며, 그때 y/N을 묻습니다)
    - 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸까, 1에서 99 사이 또는 끔? (끔, 퍼센트를 정하려면 install 명령에 --auto-handoff 40 추가, 40이 무난한 시작값이고 모든 프로젝트에 적용돼)
    - 모든 프로젝트에 설치할까? (예, 지금 프로젝트에만 하려면 --scope project 추가)
-   - 상태 카드의 끝은 둥글게 할까, 네모로 할까? (auto, 정하려면 --glyphs round 또는 --glyphs square 추가)
-   아이콘 글꼴도 알려 줘: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 macOS는 ~/Library/Fonts, Linux는 ${XDG_DATA_HOME:-~/.local/share}/fonts 에 추가해. Windows에서는 추가하지 않아.
+   아이콘 글꼴도 알려 줘: install과 update는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 macOS는 ~/Library/Fonts, Linux는 ${XDG_DATA_HOME:-~/.local/share}/fonts 에 추가해. 묻지 않고 옵션도 필요 없어. Windows에서는 추가하지 않아. 내려받기가 실패해도 한 줄만 출력하고 설치는 끝까지 가.
    내가 보게 될 화면도 알려 줘: 상태 카드야. 옵션 없이 쓸 수 있고, 내 터미널에서 npx --yes @litfamily/litmuse@latest status --card 를 실행하면 돼.
-4. 내가 좋다고 하면 설치: npx --yes @litfamily/litmuse@latest install --yes --round
-   나중에 업데이트: npx --yes @litfamily/litmuse@latest update --yes --round
+4. 내가 좋다고 하면 설치: npx --yes @litfamily/litmuse@latest install --yes
+   나중에 업데이트: npx --yes @litfamily/litmuse@latest update --yes
 5. 확인: 설치 출력에 ROUND_ENDS: 로 시작하는 줄이 있어야 해. 그다음 npx --yes @litfamily/litmuse@latest doctor 를 실행해.
    "LitMuse doctor: PASS"면 통과야. 내가 승인하기 전에는 "approvals needed"와 종료 코드 1이 정상이야. FAIL로 시작하는 줄이 있으면 실패한 단계니까 그 줄을 보여 주고 멈춰.
 6. 상태 카드를 볼 터미널에서 이것을 보여 주고 양쪽 끝이 둥근지 물어봐:  LIT 
-   둥글면: npx --yes @litfamily/litmuse@latest install --yes --glyphs round
-   네모 상자나 물음표면: npx --yes @litfamily/litmuse@latest install --yes --glyphs square
-   둥근 끝을 쓰려면 내가 터미널 글꼴을 전체 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 추가할게 (iTerm2는 Non-ASCII Font, VS Code는 terminal.integrated.fontFamily, kitty는 symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서 글꼴 자체를 전체 Nerd Font로 바꿔야 해.
-   SSH나 휴대폰이거나 답이 없으면 그대로 둬. 되돌리기: npx --yes @litfamily/litmuse@latest install --yes --glyphs auto
+   둥글면: 할 일 없음.
+   네모 상자나 물음표면: 글꼴이 설치됐다고 터미널이 그 글꼴을 쓰는 것은 아니야. 둥근 끝을 쓰려면 내가 터미널 글꼴을 전체 Nerd Font로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 추가할게 (iTerm2는 Non-ASCII Font, VS Code는 terminal.integrated.fontFamily, kitty는 symbol_map). Terminal.app에는 대체 글꼴 설정이 없어서 글꼴 자체를 전체 Nerd Font로 바꿔야 해.
+   SSH나 휴대폰이거나 답이 없으면 그대로 둬.
 7. "Written:" 목록, 거부한 것, 출력된 muse plugins approve 명령을 보여 줘. 그 명령을 실행하고, Muse를 끄고 다시 시작하고, 로그인하고, 폴더나 Git 저장소를 신뢰하는 일은 나만 해.
 ```
 

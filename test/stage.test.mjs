@@ -135,8 +135,8 @@ test('card: thread rows nest paused spines under running sides with one-source c
   const card = buildCard({ cwd: ws, session: 'own', env: e });
   const text = renderCard(card);
   assert.match(text, /threads:/);
-  assert.match(text, /├─ lit-loop RED paused \[▉▉░░\] 2\/4/);
-  assert.match(text, /└─ lit-brainstorm interview active \[…\] running/);
+  assert.match(text, /├─ lit-loop RED paused ▉▉░░ 2\/4/);
+  assert.match(text, /└─ lit-brainstorm interview active … running/);
   assert.ok(!/[?]/.test(text), 'no placeholder glyph on the card');
   assert.equal(renderCard(buildCard({ cwd: ws, session: 'own', env: e })), text, 'repaint is stable');
 });
@@ -152,14 +152,14 @@ test('card: thread counts fall back from recorded to plan to goal to pulse', () 
     { skill: 'start-work', family: 'main', stage: 'work', role: 'spine', status: 'active', ref: { plan: 'plans/p.md' }, at },
   ] }));
   let text = renderCard(buildCard({ cwd: ws, session: 's1', env: e }));
-  assert.match(text, /start-work work active \[▉░\] 1\/2/, 'plan rows resolve the count');
+  assert.match(text, /start-work work active ▉░ 1\/2/, 'plan rows resolve the count');
   mkdirSync(join(ws, '.litmuse', 'goals'), { recursive: true });
   writeFileSync(join(ws, '.litmuse', 'goals', 'g.json'), JSON.stringify({ slug: 'g', objective: 'o', status: 'active', criteria: [{ id: 'c1', status: 'pass' }, { id: 'c2', status: 'open' }] }));
   writeFileSync(join(dir, 's1.json'), JSON.stringify({ version: 1, sessionId: 's1', frames: [
     { skill: 'lit-loop', family: 'loop', stage: 'PIN', role: 'spine', status: 'active', at },
   ] }));
   text = renderCard(buildCard({ cwd: ws, session: 's1', env: e }));
-  assert.match(text, /lit-loop PIN active \[▉░\] 1\/2/, 'goal criteria resolve the count');
+  assert.match(text, /lit-loop PIN active ▉░ 1\/2/, 'goal criteria resolve the count');
 });
 
 test('card: sibling stacks show fresh paused tops, cap at six rows, drop stale frames', () => {
@@ -533,7 +533,7 @@ test('card rows: a finished start-work reads done for 60 s, then leaves', () => 
   const finished = Date.now();
   utimesSync(plan, new Date(finished), new Date(finished));
   const at = (ms) => renderCard(buildCard({ cwd: ws, session: 'own', env: e, now: finished + ms }));
-  assert.match(at(59_000), /start-work work done \[▉▉\] 2\/2 \(sw\)/);
+  assert.match(at(59_000), /start-work work done ▉▉ 2\/2 \(sw\)/);
   assert.doesNotMatch(at(61_000), /start-work/);
 });
 
@@ -548,7 +548,7 @@ test('card rows: a lone other session shows, named by its herdr pane when it has
   assert.doesNotMatch(text, /elsewhere|\(own\)/, 'other workspaces and this session stay out');
   sibling(ws, 'lone', [frameAt('lit-loop', 'RED', { n: 1, total: 2 })]);
   text = renderCard(buildCard({ cwd: ws, session: 'own', env: e }));
-  assert.match(text, /└─ lit-loop · w2B:p3 RED running \[▉░\] 1\/2/);
+  assert.match(text, /└─ lit-loop · w2B:p3 RED running ▉░ 1\/2/);
   assert.doesNotMatch(text, /\(lone\)/, 'the pane names the row instead of the session id');
 });
 
@@ -611,5 +611,5 @@ test('state root: hooks in a linked worktree write where its card reads', () => 
   writeFileSync(join(wt, '.litmuse', 'workflow-stack', 'wt1.json'), JSON.stringify({ version: 1, sessionId: 'wt1', frames: [
     { skill: 'lit-loop', family: 'loop', stage: 'RED', role: 'spine', status: 'active', n: 1, total: 2, at },
   ] }));
-  assert.match(renderCard(buildCard({ cwd: join(wt, 'sub'), session: 'wt1', env: e })), /lit-loop RED active \[▉░\] 1\/2/, 'a subfolder card reads the worktree root');
+  assert.match(renderCard(buildCard({ cwd: join(wt, 'sub'), session: 'wt1', env: e })), /lit-loop RED active ▉░ 1\/2/, 'a subfolder card reads the worktree root');
 });

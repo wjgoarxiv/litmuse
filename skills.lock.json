@@ -391,12 +391,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 32132,
-        "sha256": "69c44aa9de1b03faf85f671e00168f491fc2ce51f3cd6944c5940c68da207dfa"
+        "bytes": 32126,
+        "sha256": "27e95b0002b9976bd020bda7115aeb4243b7b9b133af3a32ca98efeb8a451e89"
       },
       "files": 5,
-      "bytes": 51280,
-      "sha256": "0f123d32450fb52201b4af4d9d28cc5eb16ba3369dd5acb23d83945c89398c14"
+      "bytes": 51252,
+      "sha256": "41bafc7e7ca78161585a7774e9e3aef71f9c6c5e78cac85f23ed18af3fec1884"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -808,6 +808,8 @@
     "plugin/hooks/lib/digest.mjs",
     "plugin/hooks/lib/edit-notes.mjs",
     "plugin/hooks/lib/extensions.mjs",
+    "plugin/hooks/lib/font-worker.mjs",
+    "plugin/hooks/lib/font.mjs",
     "plugin/hooks/lib/goal.mjs",
     "plugin/hooks/lib/handoff-snapshot.mjs",
     "plugin/hooks/lib/hedge.mjs",

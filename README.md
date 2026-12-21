@@ -69,7 +69,7 @@ Paste this into a coding agent opened in any folder:
 Install LitMuse, the LitFamily plugin for Meta's Muse Code. "npx --yes @litfamily/litmuse@latest install --agent" prints these same steps.
 Use only the official npm package @litfamily/litmuse; add no other source, and do not approve hooks, trust or sign-in for me.
 1. Check that Node.js 20 or newer and muse are on PATH (muse --version).
-2. Preview: npx --yes @litfamily/litmuse@latest install --dry-run --round
+2. Preview: npx --yes @litfamily/litmuse@latest install --dry-run
    Show me what it would change.
 3. Ask me, with the defaults:
    - Keep every default? (yes)
@@ -78,18 +78,16 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
    - Install the LitFamily extensions (decks, documents, figures and the rest) now? (no; the installer asks only a person at a terminal, and --yes is not an answer; I add them later with "extensions install --all", which asks y/N)
    - At what percent of context should LIT write a handoff note, 1 to 99 or off? (off; for a percent, add --auto-handoff 40 to the install line, 40 is a good start; it holds for every project)
    - Install for every project? (yes; for the current project only, add --scope project)
-   - Round or square ends on the status card? (auto; or add --glyphs round or --glyphs square)
-   Tell me about the icon font: --round adds SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. On Windows it adds none.
+   Tell me about the icon font: install and update add SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. They ask nothing and take no flag for it. On Windows they add none. A failed download prints one line and the install still succeeds.
    Tell me what I will see: the status card. It needs no flag; I run npx --yes @litfamily/litmuse@latest status --card in my own terminal.
-4. Wait for my yes, then install: npx --yes @litfamily/litmuse@latest install --yes --round
-   Later updates: npx --yes @litfamily/litmuse@latest update --yes --round
+4. Wait for my yes, then install: npx --yes @litfamily/litmuse@latest install --yes
+   Later updates: npx --yes @litfamily/litmuse@latest update --yes
 5. Check: the install must print a line that starts with ROUND_ENDS:. Then run npx --yes @litfamily/litmuse@latest doctor
    It passes with "LitMuse doctor: PASS". Until I approve, "approvals needed" and exit code 1 are expected. A FAIL line is a failed step: show me the lines and stop.
 6. Show me this and ask if both ends are round, in the terminal that will show the status card:  LIT 
-   Round: npx --yes @litfamily/litmuse@latest install --yes --glyphs round
-   Boxes or question marks: npx --yes @litfamily/litmuse@latest install --yes --glyphs square
-   For round ends I then set my terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font (iTerm2: Non-ASCII Font, VS Code: terminal.integrated.fontFamily, kitty: symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
-   Over SSH, on a phone, or no answer: leave it. Undo: npx --yes @litfamily/litmuse@latest install --yes --glyphs auto
+   Round: nothing to do.
+   Boxes or question marks: an installed symbols font alone is no proof that a terminal uses it. For round ends I set my terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font (iTerm2: Non-ASCII Font, VS Code: terminal.integrated.fontFamily, kitty: symbol_map). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
+   Over SSH, on a phone, or no answer: leave it.
 7. Show me the "Written:" list, anything it refused, and the muse plugins approve commands it printed. Only I run those commands, quit Muse and start it again, sign in, and trust a folder or Git repository.
 ```
 

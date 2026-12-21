@@ -154,7 +154,7 @@ const briefBase = () => ({
 test('S2: another session’s paused workflow never borrows this session’s `go`', () => {
   const other = {
     id8: 'othr0001', title: 'other lane', asked: [], worktree: '~/repo', last: iso(2), status: 'waiting-on-user', waitingReason: 'paused workflow', self: false,
-    progress: { gauge: '[…] running', remaining: [] }, done: { tools: {}, files: [], commits: [] },
+    progress: { gauge: '… running', remaining: [] }, done: { tools: {}, files: [], commits: [] },
   };
   const data = {
     ...briefBase(),
@@ -188,7 +188,7 @@ test('S3: an approval step carries its own word and no `go`', () => {
 });
 
 test('S3: a suggested plan item that `go` would not run carries no `go`', () => {
-  const plan = { worktree: '~/repo', plan: 'plans/p.md', local: true, current: '2. Second item', progress: { gauge: '[░░] 0/2', remaining: [] } };
+  const plan = { worktree: '~/repo', plan: 'plans/p.md', local: true, current: '2. Second item', progress: { gauge: '░░ 0/2', remaining: [] } };
   const text = strip(renderRewind({ ...briefBase(), roadmap: { ...briefBase().roadmap, plans: [plan] } }, 100));
   assert.match(text, /│ Next in plans\/p\.md: 2\. Second item\s+│/u);
   assert.doesNotMatch(text, /say "go"|`go`/u);

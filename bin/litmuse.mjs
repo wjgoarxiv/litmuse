@@ -39,7 +39,8 @@ Usage: litmuse <command> [options]
 Are you an agent? Run ${NPX} install --agent
 
 Commands
-  install      Stage the plugin, install it into Muse at user scope, and offer the approvals
+  install      Stage the plugin, install it into Muse at user scope, and offer the approvals; both also add
+               the icon font for round ends when none is here (macOS, Linux)
   update       The same as install; your saved choices stay
   doctor       Check install state, every approval, skill enrollment, catalog bytes and overlaps
   status       Short version of doctor plus an update check; --card shows the live LIT card for this folder
@@ -47,7 +48,7 @@ Commands
   models       List the models and effort tiers your Muse catalog offers
   hud          Show the recommended /hud and /theme preset
   config       Show every setting, or change one: config <key> <value> (autonomy, agentFile, mark, look,
-               motion, glyphs, accent, appearance, band, notify, style, receiptGate, verifyNudge, parkPing,
+               motion, accent, appearance, band, notify, style, receiptGate, verifyNudge, parkPing,
                club, permissionMode, autoHandoff, autoHandoffDefault)
   evidence     [--tab criteria|lanes|gates] [--json]: read-only view of goal criteria, lanes and gates
   restore      <run id> [--exact]: put the project back as it was when a zero-touch run began (run it there)
@@ -78,8 +79,6 @@ Options
   --approve    Approve the hooks and agents without asking (for scripts)
   --scope <s>  Muse install scope: user (default) or project
   --agent      Print the install guide for coding agents and stop
-  --round      install, update: add the icon font for round ends when no icon font is here (macOS, Linux)
-  --glyphs <g> install, update: save the ends of pills and gauges: auto (default), round or square
   --auto-handoff <p>  install, update: write a handoff note at this percent of context (1-99), or off; every project
   --permission-mode <m>  install, update: safe, balanced or yolo; prints the Muse flag for it (writes no Muse setting)
   --json       Machine-readable output (doctor, models)

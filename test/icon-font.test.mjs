@@ -230,44 +230,44 @@ const go = async (b, flags, over = {}) => {
   return { code, text: out.text(), last: out.lines.at(-1) };
 };
 
-test('install --yes --round adds the font and says check; a plain rerun keeps the saved choice', async () => {
-  const b = box();
-  const plain = await go(b, { yes: true });
-  assert.match(plain.last, /^ROUND_ENDS: square \(no icon font; run npx .* --round\)$/);
-  assert.equal(existsSync(b.dir), false, 'no font without --round');
-  const first = await go(b, { yes: true, round: true });
-  assert.equal(first.code, 0);
-  assert.match(first.text, /^ICON_FONT: added .*SymbolsNerdFontMono-Regular\.ttf$/m);
-  assert.match(first.last, /^ROUND_ENDS: check \(an icon font is here, .*; show your user the pill .*\)$/);
-  const receipt = JSON.parse(readFileSync(paths(b.env).receipt, 'utf8'));
-  assert.ok(receipt.written.includes(b.at('font')));
-  const saved = await go(b, { yes: true, glyphs: 'round' });
-  assert.equal(saved.last, 'ROUND_ENDS: shown');
-  assert.match(saved.text, /^GLYPHS: saved round$/m);
-  assert.equal((await go(b, { yes: true })).last, 'ROUND_ENDS: shown', 'a second run keeps the choice');
-  assert.match((await go(b, { yes: true, round: true })).text, /ICON_FONT: an icon font is already here; nothing added/);
-  assert.equal(readConfig(b.env).glyphs, 'round');
-  assert.match((await go(b, { yes: true, glyphs: 'square' })).last, /square \(choice is square; run .*--glyphs auto\)/);
-  assert.match((await go(b, { yes: true, glyphs: 'auto' })).last, /check/);
+test('install --yes adds the font with no flag and says check; a rerun and an old --round line change nothing', async () => {
+  for (const platform of ['darwin', 'linux']) {
+    const b = box(platform);
+    const first = await go(b, { yes: true });
+    assert.equal(first.code, 0);
+    assert.match(first.text, /^ICON_FONT: added .*SymbolsNerdFontMono-Regular\.ttf$/m);
+    assert.match(first.last, /^ROUND_ENDS: check \(an icon font is here, .*; show your user the pill .*\)$/);
+    assert.deepEqual(b.spawned.map((a) => a.slice(0, 2)), platform === 'linux' ? [['fc-cache', ['-f', b.dir]]] : []);
+    const receipt = JSON.parse(readFileSync(paths(b.env).receipt, 'utf8'));
+    assert.ok(receipt.written.includes(b.at('font')));
+    for (const flags of [{ yes: true }, { yes: true, round: true, glyphs: 'auto' }]) {
+      const again = await go(b, flags);
+      assert.doesNotMatch(again.text, /ICON_FONT|GLYPHS/, 'a font that is here is not mentioned again');
+      assert.match(again.last, /^ROUND_ENDS: check/);
+    }
+    assert.equal(readConfig(b.env).glyphs, undefined, 'no choice is saved');
+  }
 });
 
 test('a font that cannot be added never fails the install', async () => {
   const b = box();
   writeFileSync(b.env.LITMUSE_ICON_FONT_SOURCE, 'nothing');
-  const r = await go(b, { yes: true, round: true });
+  const r = await go(b, { yes: true });
   assert.equal(r.code, 0);
   assert.match(r.text, /^ICON_FONT: not installed \(the archive does not match its pinned SHA-256\)$/m);
-  assert.match(r.last, /^ROUND_ENDS: square \(font not installed \(.*SHA-256\); run .* --round again\)$/);
+  assert.match(r.last, /^ROUND_ENDS: square \(font not installed \(.*SHA-256\); run .* install --yes to try again\)$/);
 });
 
 test('a dry run and a preview name the file and the folder and change nothing', async () => {
   const b = box();
   const before = walk(b.home);
-  for (const flags of [{ dryRun: true, round: true, glyphs: 'round' }, { round: true, glyphs: 'round' }]) {
+  for (const flags of [{ dryRun: true }, { yes: false }]) {
     const r = await go(b, flags);
     assert.match(r.text, /icon font +add SymbolsNerdFontMono-Regular\.ttf .* to .*Library\/Fonts, from .*archive\.zip/);
-    assert.match(r.text, /round ends +save round in /);
+    assert.doesNotMatch(r.text, /round ends/);
   }
+  const have = await go(box('darwin', { hasFont: () => true }), { dryRun: true });
+  assert.doesNotMatch(have.text, /icon font/i, 'a font that is here is not in the plan');
   assert.deepEqual(walk(b.home).filter((f) => f !== 'muse-calls.jsonl'), before);
   assert.match(iconFontPlan({ env: b.env, ...b.font, hasFont: () => true }), /nothing is added/);
   assert.ok(iconFontPlan({ env: { HOME: b.home }, ...b.font }).endsWith(`downloaded from ${ICON_FONT.url}`));
@@ -275,7 +275,7 @@ test('a dry run and a preview name the file and the folder and change nothing', 
 
 test('uninstall removes only what LitMuse added and left unchanged, and says what that means', async () => {
   const gone = box();
-  await go(gone, { yes: true, round: true });
+  await go(gone, { yes: true });
   const dry = collect();
   await uninstall({ env: gone.env, flags: { dryRun: true }, print: dry.print, font: { platform: 'darwin' } });
   assert.match(dry.text(), /icon font +remove .*SymbolsNerdFontMono-Regular\.ttf/);
@@ -287,7 +287,7 @@ test('uninstall removes only what LitMuse added and left unchanged, and says wha
   assert.equal(existsSync(paths(gone.env).iconFont), false);
 
   const edited = box();
-  await go(edited, { yes: true, round: true });
+  await go(edited, { yes: true });
   writeFileSync(edited.at('font'), 'mine now');
   const list = paths(edited.env).iconFont;
   const manifest = JSON.parse(readFileSync(list, 'utf8'));
@@ -305,9 +305,10 @@ test('doctor ends with the same line', async () => {
   const { env } = sandbox();
   const out = collect();
   await doctor({ env, flags: {}, print: out.print });
-  assert.match(out.lines.at(-1), /^ROUND_ENDS: square \(no surface enabled; run npx .* install --yes --round\)$/);
-  await install({ env, flags: { yes: true, glyphs: 'round' }, print: () => {}, tty: false });
+  assert.match(out.lines.at(-1), /^ROUND_ENDS: square \(no surface enabled; run npx .* install --yes\)$/);
+  await install({ env, flags: { yes: true }, print: () => {}, tty: false });
   const after = collect();
   await doctor({ env, flags: {}, print: after.print });
-  assert.equal(after.lines.at(-1), 'ROUND_ENDS: shown');
+  assert.match(after.lines.at(-1), /^ROUND_ENDS: (square|check) \(/, 'a saved choice no longer answers for the terminal');
+  assert.doesNotMatch(after.lines.at(-1), /shown|--round|--glyphs/);
 });

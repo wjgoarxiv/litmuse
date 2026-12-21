@@ -107,7 +107,7 @@ test('the HUD run draws the card in three modes and once below the framed card w
   assert.ok(HUD_SURFACES.every((s) => s.hostTurn === false), 'no surface needs a model turn');
   assert.deepEqual(HUD_SURFACES.filter((s) => s.below).map((s) => [s.id, s.below.cols]), [['card', 60], ['banner', 20]]);
   assert.equal(HUD_MODES.find((m) => m.id === '256').env.COLORTERM, undefined);
-  assert.equal(HUD_MODES.find((m) => m.id === 'no-icon-font').env.LITMUSE_GLYPHS, 'basic');
+  assert.equal(HUD_MODES.find((m) => m.id === 'no-icon-font').env.LITMUSE_GLYPHS, 'square');
   assert.equal(shq("it's"), `'it'\\''s'`);
   assert.equal(stripAnsi('\u001b[38;2;1;2;3mLIT\u001b[0m'), 'LIT');
 });

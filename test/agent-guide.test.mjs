@@ -41,7 +41,7 @@ test('the guide holds every step, in order, and nothing it must not say', () => 
   const order = ['LitMuse install guide for coding agents', 'follow these steps. They are written for your user to read too.', COMMANDS.preview, 'Show your user what it would change.',
     'Keep every default?', ...QUESTIONS.map((q) => q.ask), FONT_FILES.font, FONT_FILES.license, COMMANDS.card, "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.",
     COMMANDS.install, COMMANDS.update, 'ROUND_ENDS:', COMMANDS.doctor, 'LitMuse doctor: PASS', 'approvals needed', 'If a step fails, show your user the lines and stop.',
-    `Show your user this and ask if both ends are round: ${PILL}`, COMMANDS.round, COMMANDS.square, 'Terminal.app has no fallback setting', COMMANDS.auto, 'muse plugins approve', 'quit Muse if it is open and start it again', 'sign in to Muse'];
+    `Show your user this and ask if both ends are round: ${PILL}`, 'Round: nothing to do.', 'Terminal.app has no fallback setting','muse plugins approve', 'quit Muse if it is open and start it again', 'sign in to Muse'];
   let at = -1;
   for (const part of order) {
     const next = text.indexOf(part, at + 1);
@@ -50,7 +50,9 @@ test('the guide holds every step, in order, and nothing it must not say', () => 
   }
   assert.equal(PILL, ' LIT ');
   assert.doesNotMatch(text, /--approve|star |do not ask|macOS finds/i);
-  for (const command of [COMMANDS.install, COMMANDS.update]) assert.match(command, /@latest (install|update) --yes --round$/);
+  for (const command of [COMMANDS.install, COMMANDS.update]) assert.match(command, /@latest (install|update) --yes$/);
+  assert.doesNotMatch(text, /--round|--glyphs/, 'the font and the ends need no flag');
+  assert.match(text, /install and update add SymbolsNerdFontMono-Regular\.ttf .*ask nothing and take no flag/);
 });
 
 // The drift test: what the guide and both prompts name is what the parser takes and the installer asks.
@@ -72,22 +74,22 @@ test('guide, parser flags, questions and both README prompts agree', async () =>
     for (const q of QUESTIONS) if (q.flag) assert.ok(text.includes(q.flag), `${name}: ${q.flag}`);
     for (const part of [FONT_FILES.font, '~/Library/Fonts', '.local/share}/fonts', PILL, 'muse plugins approve', 'ROUND_ENDS:', 'LitMuse doctor: PASS', 'approvals needed', 'Terminal.app']) assert.ok(text.includes(part), `${name}: ${part}`);
     assert.doesNotMatch(text, /--approve\b/, `${name}: approvals stay the user's`);
-    assert.equal((text.match(/--yes --round/g) ?? []).length, 2, `${name}: --round in the install and update lines`);
+    assert.doesNotMatch(text, /--round|--glyphs/, `${name}: the font and the ends need no flag`);
   }
 });
 
 // --no-agent-file lasts one run, so a user who said no needs it on every command that can write the block.
 test('a declined rules-file block stays out through every command of the guide', async () => {
   const { env } = sandbox();
-  const declined = [COMMANDS.install, COMMANDS.update, COMMANDS.round, COMMANDS.square, COMMANDS.auto];
+  const declined = [COMMANDS.install, COMMANDS.update];
   for (const command of declined) {
     const { command: verb, flags, problem } = parse([...command.split(' ').slice(3), '--no-agent-file']);
     assert.deepEqual([problem, ['install', 'update'].includes(verb)], [null, true], command);
-    await install({ env, flags: { ...flags, round: false }, interactive: false, print: () => {}, tty: false });
+    await install({ env, flags, interactive: false, print: () => {}, tty: false });
     assert.equal(existsSync(paths(env).museRules), false, command);
   }
   const { env: without } = sandbox();
-  await install({ env: without, flags: parse(['install', '--yes', '--glyphs', 'round']).flags, interactive: false, print: () => {}, tty: false });
+  await install({ env: without, flags: parse(['install', '--yes', '--glyphs', 'auto']).flags, interactive: false, print: () => {}, tty: false });
   assert.ok(existsSync(paths(without).museRules), 'one command without the flag adds the block');
 
   const everywhere = { 'README_ko-KR.md': '아래의 모든 install, update 명령에 --no-agent-file 추가' };
@@ -102,7 +104,8 @@ test('a declined rules-file block stays out through every command of the guide',
 test('--help names the guide; without a person one line points to it; a person and --json get none', () => {
   const { env } = sandbox();
   assert.match(run(env, '--help').stdout, /^Are you an agent\? Run npx --yes @litfamily\/litmuse@latest install --agent$/m);
-  for (const flag of ['--agent', '--round', '--glyphs']) assert.ok(run(env, '--help').stdout.includes(flag), flag);
+  assert.ok(run(env, '--help').stdout.includes('--agent'));
+  assert.doesNotMatch(run(env, '--help').stdout, /--round|--glyphs/, 'the font and the ends need no flag');
   for (const args of [['install'], ['install', '--dry-run'], ['install', '--yes'], ['update', '--dry-run']]) {
     const lines = run(env, ...args).stdout.split('\n');
     assert.deepEqual(lines.slice(0, 2), ['LIT · muse code', AGENT_LINE], args.join(' '));
@@ -113,7 +116,7 @@ test('--help names the guide; without a person one line points to it; a person a
 
 test('an unknown flag, a missing value and a wrong value are refused before anything runs', () => {
   const { env, home } = sandbox();
-  for (const args of [['install', '--bogus'], ['install', '--yes', '--aprove'], ['--bogus'], ['doctor', '-x'], ['install', '--glyphs'], ['install', '--glyphs', 'oval'], ['install', '--glyphs', '--yes'], ['install', '--scope', 'world'], ['doctor', '--round'], ['extensions', 'list', '--nope']]) {
+  for (const args of [['install', '--bogus'], ['install', '--yes', '--aprove'], ['--bogus'], ['doctor', '-x'], ['install', '--glyphs'], ['install', '--glyphs', 'oval'], ['install', '--glyphs', 'round'], ['install', '--glyphs', 'square'], ['install', '--glyphs', '--yes'], ['install', '--scope', 'world'], ['doctor', '--round'], ['extensions', 'list', '--nope']]) {
     const r = run(env, ...args);
     assert.equal(r.status, 2, args.join(' '));
     assert.match(r.stdout, /Unknown option|needs a value|takes |work with/, args.join(' '));

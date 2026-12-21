@@ -157,8 +157,7 @@ Inside Muse, `/skills` lists the LitMuse skills and `/plugins` shows the plugin.
 - **`--yes`** installs without a question, for an agent or a CI shell; a shell without a terminal otherwise only previews. The rules-file block goes in (`--no-agent-file` leaves it out of that run, and `config agentFile off` keeps it out), and the approvals stay yours: their commands are printed.
 - **`--approve`** approves the capabilities without the question, for scripts.
 - **`--scope project`** installs for one project.
-- **`--round`** adds the icon font that holds the round ends when no icon font is here ([Round ends](#round-ends)).
-- **`--glyphs auto|round|square`** saves the ends you want; a later plain install keeps the choice.
+- The icon font that holds the round ends comes with `install` and `update` when no icon font is here: no flag and no question ([Round ends](#round-ends)). An old line with `--round` or `--glyphs auto` still works and says nothing more.
 - **`--auto-handoff <1-99|off>`** sets the percent of context at which LIT writes a handoff note, for every project, and skips the dial. Anything else (`0`, `100`, a word) ends the run with exit code 2 before anything is written. `install --yes` without it never changes the setting.
 - **`--agent`** prints the install guide for coding agents and does nothing else.
 
@@ -237,9 +236,11 @@ Settings shape the card without a restart: `config look`, `motion`, `accent`, `a
 
 ### Round ends
 
-The round ends are two icon-font characters, so they need a terminal that draws them or a font that holds them. `npx --yes @litfamily/litmuse@latest install --yes --round` adds the symbols-only Nerd Font (`SymbolsNerdFontMono-Regular.ttf` and its licence) to your own font folder, `~/Library/Fonts` on macOS or `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux, when no icon font is here. An installed font is no proof that your terminal uses it. Set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font (iTerm2: Non-ASCII Font, VS Code: `terminal.integrated.fontFamily`, kitty: `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
+The round ends are two icon-font characters, so they need a terminal that draws them or a font that holds them. `install` and `update` add the symbols-only Nerd Font (`SymbolsNerdFontMono-Regular.ttf` and its licence) to your own font folder, `~/Library/Fonts` on macOS or `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux, when no icon font is here. They ask nothing, and on Windows they add none (Windows Terminal and VS Code draw the ends themselves). A download that fails prints one `ICON_FONT:` line and the install still finishes. Where there is still no font, a session start tries once more in the background, at most once a day, and never makes the session wait. An installed font is no proof that your terminal uses it. Set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font (iTerm2: Non-ASCII Font, VS Code: `terminal.integrated.fontFamily`, kitty: `symbol_map`). Terminal.app has no fallback setting, so it needs a full Nerd Font as its font.
 
-`install`, `update` and `doctor` end with one `ROUND_ENDS:` line: `shown` when you have confirmed the ends with `--glyphs round`, `ready` when the terminal draws them itself, `check` when an icon font is here and somebody has to look, and `square` with the reason and one fix. `--glyphs round` holds over SSH too, `--glyphs square` ends the boxes, and `--glyphs auto` goes back. `LITMUSE_GLYPHS` (`auto`, `round`, `square`) wins for one run.
+Where the ends are not drawn, a gauge is the same cells with no ends, and never a box. A progress gauge reads `▉▉▉░░ 3/5`, with no brackets.
+
+`install`, `update` and `doctor` end with one `ROUND_ENDS:` line: `ready` when the terminal draws them itself, `check` when an icon font is here and somebody has to look, and `square` with the reason and one fix.
 
 The card reads the hook-kept state under `~/.local/state/litmuse/`, outside the project. How it lists other sessions is in [the live record behind the card](#the-live-record-behind-the-card).
 
@@ -567,11 +568,10 @@ log and the run record:
 - **Evidence.** `litmuse evidence [--tab criteria|lanes|gates] [--json]` prints the goal criteria with their evidence, the
   helper lanes and the gate outcomes as plain text, and writes nothing.
 
-Round ends on pills and gauges are decided once, in this order: `LITMUSE_GLYPHS` (`auto`; `round` or `nerd`; `basic`
-or `square`); the choice saved by `install --glyphs` in `config.json`, over SSH too; then, on `auto`, Windows Terminal,
-VS Code, WezTerm, Ghostty and kitty draw them; over SSH they are off; otherwise on when an icon (Nerd) font file is in the
-system's font folders. Only file names are read, at most 4000 of them, three folders
-deep. The installer's cards follow the same rule.
+Round ends on pills and gauges are decided once, by the terminal: Windows Terminal, VS Code, WezTerm, Ghostty and kitty
+draw them; over SSH they are off; otherwise they are on when an icon (Nerd) font file is in the system's font folders.
+Only file names are read, at most 4000 of them, three folders deep. A choice saved by an older install is ignored. The
+installer's cards follow the same rule.
 
 `litmuse status --card --watch` uses the alternate screen and restores it on `q`, Esc, Ctrl+C, SIGTERM, SIGHUP or an
 error. It reads the record at most once a second and paints eight frames a second in between, sending only the rows
@@ -901,7 +901,7 @@ The capture is one new side chat that asks `/lit-brainstorm` for names for a sma
 
 ## Update and uninstall
 
-To update, run `update` or the install line again; the ends you chose stay. To remove everything, run `uninstall` (add `--dry-run` to preview); it takes the rules-file block out too, and the icon font when `--round` added it and it is unchanged (other products may then draw square ends). Plans and `.litmuse/` folders in your projects stay where they are.
+To update, run `update` or the install line again; your saved choices stay. To remove everything, run `uninstall` (add `--dry-run` to preview); it takes the rules-file block out too, and the icon font when LitMuse added it and it is unchanged (other products may then draw square ends). Plans and `.litmuse/` folders in your projects stay where they are.
 
 `update` asks the npm registry first. When a newer LitMuse is out, it names that version, prints `npx @litfamily/litmuse@latest update` and stops, so the newer copy does the update; `--offline` skips the check and says so.
 
@@ -921,18 +921,20 @@ To update, run `update` or the install line again; the ends you chose stay. To r
 
 **`doctor` shows `INFO leftover`.** LitMuse ships no engine runtime any more; releases up to 0.1.11 cached them under `~/.local/share/litmuse/runtime/`, and `uninstall` never removed that folder. Nothing reads it now (an extension sets up its own engines), so delete it to free the space.
 
+**The card shows boxes or question marks where the round ends should be.** An icon font is installed, but your terminal does not use it for those two characters. Set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font ([Round ends](#round-ends)). To draw plain ends at once, set `LITMUSE_GLYPHS=square` in the shell that starts Muse and the card; unset it to go back.
+
 **lit-team stops with `team state lock timed out`.** The lit-team script takes a short lock on the team folder while it updates the team file, and a process that crashed can leave that lock behind. The next command clears it on its own: a lock with no owner record that is older than 5 seconds (or the stale window, if that is longer), a lock whose process is gone, and a lock held for more than 10 minutes, even when its process number now belongs to another program. When the message still appears, it names the lock folder and its holder, `held by pid <n> for <s> s` or `with no owner record`. A live holder is a lit-team command still running in another session, so let it finish. If nothing is running, close the other Muse sessions on this project and delete the named `.lock` folder under `.litmuse/team/<team-id>/`.
 
 ## Safety
 
-The installer writes to `~/.local/share/litmuse/` and, through the `muse` CLI, to Muse's own plugin store and settings, and it writes nothing under `~/.claude` or `~/.codex`. Only `--round` writes elsewhere: the icon font and its licence, in your own font folder. Hooks fail open: if one breaks, your session continues. A start-work run keeps its own state outside the project, refuses secrets, your real home folder and credential printers in both run modes, and in the run without questions saves a restore point first ([details](#long-runs-that-finish-themselves)).
+The installer writes to `~/.local/share/litmuse/` and, through the `muse` CLI, to Muse's own plugin store and settings, and it writes nothing under `~/.claude` or `~/.codex`. Only the icon font writes elsewhere: the font and its licence, in your own font folder, added by `install`, `update` and, at most once a day, a session start that finds no icon font. Hooks fail open: if one breaks, your session continues. A start-work run keeps its own state outside the project, refuses secrets, your real home folder and credential printers in both run modes, and in the run without questions saves a restore point first ([details](#long-runs-that-finish-themselves)).
 
 <details>
 <summary>Everything the installer and <code>extensions</code> write, back up and refuse</summary>
 
 - **Backups first.** The installer backs up `~/.config/muse/settings.json` and Muse's `installed.json` first, and it reads Muse's credential file in no step. The one file it edits outside those is Muse's user rules file, and only inside its own marked block ([details](#a-short-block-in-muses-own-rules-file)).
 - **Refusals.** It refuses to replace a bundle directory that is a symbolic link, holds someone else's files, or was edited after install.
-- **The icon font.** `--round` writes `SymbolsNerdFontMono-Regular.ttf` and `SymbolsNerdFontMono-LICENSE.txt` and no other name. The archive and both files must match pinned SHA-256 values, an existing file is never replaced, a linked folder is refused, and `icon-font.json` in LitMuse's folder lists what was added. When any of this fails, the install still succeeds and says why.
+- **The icon font.** It writes `SymbolsNerdFontMono-Regular.ttf` and `SymbolsNerdFontMono-LICENSE.txt` and no other name. The archive and both files must match pinned SHA-256 values, an existing file is never replaced, a linked folder is refused, and `icon-font.json` in LitMuse's folder lists what was added. When any of this fails, the install still succeeds and says why.
 - **Pinned by a test.** It writes nothing under `~/.claude` or `~/.codex`; a test pins that.
 - **`extensions`** writes only after your yes (the y/N question, or `--yes`), and then only in three places: Muse's user skills (through `muse skills install` and `uninstall`), `~/.config/muse/extension-backups/`, and its own clone in `~/.cache/litmuse/extensions-src`. A linked folder in any of them stops it before the first change.
 

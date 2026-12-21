@@ -107,12 +107,12 @@ card names the last tool call.
 {
   "summary": { "sessions": 3, "waitingOnUser": 1, "active": 1 },
   "sessions": [
-    { "id8": "655f39d3", "title": "ADHD lane", "asked": ["build the collector"], "done": { "tools": { "write_file": 2 }, "commits": [{ "hash": "bdea372", "subject": "feat(rewind): collect cross-session records" }] }, "status": "waiting-on-user", "waitingReason": "asked the user", "progress": { "gauge": "[▉▉▉▉░░░░░░] 10/19", "remaining": ["11. Skill lit-adhd", "12. go continues"] } },
-    { "id8": "f06fb727", "title": "pptx lane", "asked": ["fix the deck QA"], "done": { "tools": { "bash": 4 }, "commits": [] }, "lastAction": { "tool": "bash" }, "status": "active", "progress": { "gauge": "[…] running", "remaining": ["unknown"] } },
-    { "id8": "2fad84a7", "title": "schematic lane", "asked": ["render the figure"], "done": { "tools": { "bash": 4 }, "commits": [] }, "status": "ended", "progress": { "gauge": "[▉▉▉] 3/3", "remaining": [] } }
+    { "id8": "655f39d3", "title": "ADHD lane", "asked": ["build the collector"], "done": { "tools": { "write_file": 2 }, "commits": [{ "hash": "bdea372", "subject": "feat(rewind): collect cross-session records" }] }, "status": "waiting-on-user", "waitingReason": "asked the user", "progress": { "gauge": "▉▉▉▉░░░░░░ 10/19", "remaining": ["11. Skill lit-adhd", "12. go continues"] } },
+    { "id8": "f06fb727", "title": "pptx lane", "asked": ["fix the deck QA"], "done": { "tools": { "bash": 4 }, "commits": [] }, "lastAction": { "tool": "bash" }, "status": "active", "progress": { "gauge": "… running", "remaining": ["unknown"] } },
+    { "id8": "2fad84a7", "title": "schematic lane", "asked": ["render the figure"], "done": { "tools": { "bash": 4 }, "commits": [] }, "status": "ended", "progress": { "gauge": "▉▉▉ 3/3", "remaining": [] } }
   ],
-  "roadmap": { "progress": { "gauge": "[▉▉▉▉░░░░░░] 10/20" }, "plans": [{ "plan": "plans/lit-adhd.md", "local": true, "current": "11. Skill lit-adhd", "progress": { "gauge": "[▉▉▉▉░░░░░░] 10/19" } }], "plansOmitted": 0 },
-  "workflows": [{ "id8": "655f39d3", "skill": "lit-loop", "stage": "verify", "status": "paused", "progress": { "gauge": "[▉▉▉░░░░] 3/7", "remaining": ["unknown"] } }],
+  "roadmap": { "progress": { "gauge": "▉▉▉▉░░░░░░ 10/20" }, "plans": [{ "plan": "plans/lit-adhd.md", "local": true, "current": "11. Skill lit-adhd", "progress": { "gauge": "▉▉▉▉░░░░░░ 10/19" } }], "plansOmitted": 0 },
+  "workflows": [{ "id8": "655f39d3", "skill": "lit-loop", "stage": "verify", "status": "paused", "progress": { "gauge": "▉▉▉░░░░ 3/7", "remaining": ["unknown"] } }],
   "next": { "kind": "resume-frame", "say": "lit continue" },
   "sources": { "herdr": "unknown" }
 }
@@ -127,7 +127,7 @@ card names the last tool call.
 > ● waiting on you · 655f39d3 · lit-loop · 12m ago
 > ADHD lane
 > ⏳ 25m of work · last ask: "build the collector"
-> [▉▉▉▉░░░░░░] 10/19 · left: 11. Skill lit-adhd, 12. go continues
+> ▉▉▉▉░░░░░░ 10/19 · left: 11. Skill lit-adhd, 12. go continues
 > ✅ Done: write_file · bdea372 feat(rewind): collect cross-session records
 > ➤ Next: answer its question
 >
@@ -144,7 +144,7 @@ card names the last tool call.
 > └──────────┴───────┴────────────────┴─────┴──────┘
 >
 > -- roadmap --
-> ▶ plans/lit-adhd.md [▉▉▉▉░░░░░░] 10/19 now: 11. Skill lit-adhd
+> ▶ plans/lit-adhd.md ▉▉▉▉░░░░░░ 10/19 now: 11. Skill lit-adhd
 >   ○ later: 12. go continues
 > ✓ bdea372 2026-10-25 feat(rewind): collect cross-session records
 >
@@ -164,7 +164,7 @@ card names the last tool call.
 > ● 나를 기다림 · 655f39d3 · lit-loop · 12분 전
 > ADHD lane
 > ⏳ 25m 작업 · 마지막 요청: "build the collector"
-> [▉▉▉▉░░░░░░] 10/19 · left: 11. Skill lit-adhd, 12. go continues
+> ▉▉▉▉░░░░░░ 10/19 · left: 11. Skill lit-adhd, 12. go continues
 > ✅ 한 일: write_file · bdea372 feat(rewind): collect cross-session records
 > ➤ 다음: 질문에 답하기
 >
@@ -181,7 +181,7 @@ card names the last tool call.
 > └──────────┴───────┴────────────────┴─────┴──────┘
 >
 > -- roadmap --
-> ▶ plans/lit-adhd.md [▉▉▉▉░░░░░░] 10/19, 지금: 11. Skill lit-adhd
+> ▶ plans/lit-adhd.md ▉▉▉▉░░░░░░ 10/19, 지금: 11. Skill lit-adhd
 >   ○ 나중에: 12. go continues
 > ✓ bdea372 2026-10-25 feat(rewind): collect cross-session records
 >
@@ -199,7 +199,7 @@ card names the last tool call.
 2. **One card per live session** (waiting or active):
    - badge: ● waiting on you, ▶ active, with the reason it waits;
    - the goal in bold, from the session's title or its first ask;
-   - a gauge only when both numbers are recorded (`[▉▉▉░░░░] 3/7` plus what is left), otherwise
+   - a gauge only when both numbers are recorded (`▉▉▉░░░░ 3/7` plus what is left), otherwise
      the known facts after ⏳ (how long it has run and its last ask), never a question-mark gauge;
    - ✅ what was done (tools named, never counted, and commits) and ▶ what is next
      for that session, or what it is doing now (`now: bash`, the last tool call by name).

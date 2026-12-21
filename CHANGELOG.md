@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Round ends are the only look, and nobody has to choose them. `install` and `update` add the icon font (`SymbolsNerdFontMono-Regular.ttf` and its licence) with no question and no flag on macOS and Linux when no icon font is here; Windows is unchanged. A download that fails prints one `ICON_FONT:` line and the install still ends with exit code 0.
+- A session start in an install with no icon font starts the font install in the background, at most once a day, with a 60 second limit and a record in `font-attempt.json`. It never waits for it.
+- `--glyphs square` and `--glyphs round`, the saved choice and `config glyphs` are gone. `--glyphs auto` and `--round` are still accepted and say nothing; a choice saved by an older install is read as auto. `LITMUSE_GLYPHS=square` stays as the one escape for a terminal that shows boxes.
+- Gauges have no brackets: progress reads `▉▉▉░░ 3/5` and an unknown total `… 3 steps`. Where the ends are not drawn, the card shows the same cells with no ends.
+- `ROUND_ENDS:` has no `shown` state and its fixes name no flag. The install guide, both README prompts, `--help` and the docs follow.
+- The hooks changed (a new file under `plugin/hooks/lib/`), so Muse asks you to approve every LitMuse hook again after the next install.
+
 ## 1.1.9 — 2026-12-20
 
 - A route word counts only as a word of its own. A file name or path after `lit` (`lit continue …/2026-12-19-recap-readme/RESUME.md`, `lit fix docs/review-notes.md`, `lit review.md`) and a joined name (`lit-recap.md`, `recap-oc2닫아줘`) no longer pick a route; `lit recap`, `lit-recap`, `litrecap`, `lit adhd recap` and a closing full stop still do.

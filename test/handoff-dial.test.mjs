@@ -259,7 +259,7 @@ test('a symlinked or foreign config.json stops the install before any change, as
 
 test('uninstall leaves the saved default where it leaves the other settings in config.json', async () => {
   const { env } = sandbox();
-  await install({ env, flags: { yes: true, approve: true, autoHandoff: '70', glyphs: 'round' }, interactive: false, print: quiet });
+  await install({ env, flags: { yes: true, approve: true, autoHandoff: '70', glyphs: 'auto' }, interactive: false, print: quiet });
   const before = readFileSync(paths(env).config, 'utf8');
   assert.equal(JSON.parse(before).autoHandoffDefault, 70);
   assert.equal(await uninstall({ env, flags: { yes: true }, interactive: false, print: quiet }), 0);

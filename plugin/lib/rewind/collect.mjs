@@ -808,10 +808,10 @@ const sessionCard = (session, data, emitLine, now) => {
   if (facts.length) emitLine([[facts.join(' · '), (text) => paint('2', text)]]);
   // A card whose progress is fully unknown shows no pulse line: the badge, the
   // elapsed time and the last action already say what is known. A known
-  // finished count (`[…] 3 steps`) still shows.
+  // finished count (`… 3 steps`) still shows.
   const { gauge: pace, remaining } = session.progress ?? { gauge: PULSE_UNKNOWN, remaining: [] };
   const leftovers = (remaining ?? []).filter((name) => name !== 'unknown');
-  if (pace.startsWith('[▉') || pace.startsWith('[░')) emitLine([[`${pace} · left: ${leftovers.join(', ') || '—'}`, null]]);
+  if (pace.startsWith('▉') || pace.startsWith('░')) emitLine([[`${pace} · left: ${leftovers.join(', ') || '—'}`, null]]);
   else if (leftovers.length) emitLine([[`${pace} · ${leftovers.join(', ')}`, null]]);
   else if (pace !== PULSE_UNKNOWN) emitLine([[pace, null]]);
   const tools = toolsLine(session.done?.tools);

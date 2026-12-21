@@ -159,7 +159,7 @@ test('the skill body carries its contracts and owns the recap view lit-recap use
   for (const heading of ['## When this applies', '## Inputs and state', '## Procedure', '## Muse tools and approvals', '## Evidence', '## Stop and report', '## Pitfalls']) {
     assert.ok(text.includes(heading), heading);
   }
-  for (const rule of [/\[▉▉▉░░\] 3\/5/u, /remaining items?/iu, /never `?`/u, /… \d+ steps/u]) {
+  for (const rule of [/▉▉▉░░ 3\/5/u, /remaining items?/iu, /never `?`/u, /… \d+ steps/u]) {
     assert.match(text, rule, 'gauge rule');
   }
   for (const heading of ['## 🎯 지금 할 일', '## 📊 한눈에 보기', '## 🏁 마일스톤', '## ✅ 최근 끝낸 일', '## ⬜ 남은 일', '## 🔔 잊지 말 것', '## 🎯 Do this now', "## 🔔 Don't forget"]) {

@@ -16,7 +16,7 @@ const TC = { COLORTERM: 'truecolor', TERM: 'xterm-256color' };
 const V = '1.2.3';
 const tty = (columns, rows = 60) => ({ isTTY: true, columns, rows });
 
-const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '[▉░░] 1/3', ...over });
+const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '▉░░ 1/3', ...over });
 const card = (over = {}) => ({
   active: true, route: 'start-work', kind: 'ignite', session: 's', activeMs: 90_000, updated: NOW, now: NOW, noColor: false,
   plan: { file: 'plans/todo.md', total: 3, done: 1, next: { row: 2, text: 'Add the flag' }, mtimeMs: NOW },
@@ -33,7 +33,7 @@ test('no scene and no frame: a pipe, NO_COLOR, 16 colours, a dumb or light termi
   const c = card();
   assert.equal(cardText(c, { env: TC, stream: {}, version: V }), renderCard(c), 'a pipe gets the card alone');
   for (const [env, cols] of [[{ ...TC, NO_COLOR: '1' }, 120], [{ TERM: 'xterm' }, 120], [{ ...TC, TERM: 'dumb' }, 120], [{ ...TC, COLORFGBG: '0;15' }, 120], [TC, 63]]) {
-    const rows = cardText(c, { env: { ...env, LITMUSE_GLYPHS: 'round' }, stream: tty(cols), version: V }).split('\n').slice(-4).map(bare);
+    const rows = cardText(c, { env: { ...env, WT_SESSION: '1' }, stream: tty(cols), version: V }).split('\n').slice(-4).map(bare);
     const plain = renderCard({ ...c, noColor: true }).split('\n');
     assert.deepEqual(rows.slice(1), plain.slice(1), JSON.stringify(env));
     assert.ok(rows[0].endsWith('start-work · active 1m 30s'), rows[0]);

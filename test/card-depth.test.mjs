@@ -18,11 +18,11 @@ const PALETTE = /\u001b\[[0-9;]*[34]8;5;\d+/u;
 const NOW = Date.UTC(2026, 10, 25);
 const V = '1.2.3';
 const tty = (columns, rows = 60) => ({ isTTY: true, columns, rows });
-const E256 = { TERM: 'xterm-256color', LITMUSE_GLYPHS: 'round' };
-const ETRUE = { COLORTERM: 'truecolor', TERM: 'xterm-256color', LITMUSE_GLYPHS: 'round' };
+const E256 = { TERM: 'xterm-256color', WT_SESSION: '1' };
+const ETRUE = { COLORTERM: 'truecolor', TERM: 'xterm-256color', WT_SESSION: '1' };
 const cells = (text) => [...bare(text)].reduce((n, ch) => n + (/\p{Emoji_Presentation}/u.test(ch) ? 2 : displayWidth(ch)), 0);
 
-const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '[▉░░] 1/3', ...over });
+const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '▉░░ 1/3', ...over });
 const card = (over = {}) => ({
   active: true, route: 'start-work', kind: 'ignite', session: 's', activeMs: 90_000, updated: NOW, now: NOW, noColor: false,
   plan: { file: 'plans/todo.md', total: 3, done: 1, next: { row: 2, text: 'Add the flag' }, mtimeMs: NOW },
@@ -73,7 +73,7 @@ test('nearest256 picks the closest of the colour cube and the grey ramp', () => 
 });
 
 test('D-HUD10: the right edge of every row sits on one column in every mode and width', () => {
-  for (const env of [E256, ETRUE, { ...ETRUE, LITMUSE_GLYPHS: 'basic' }]) {
+  for (const env of [E256, ETRUE, { ...ETRUE, LITMUSE_GLYPHS: 'square' }]) {
     for (const [name, c] of Object.entries(STATES)) {
       for (const columns of [64, 65, 80, 99, 100, 119, 120, 121, 160]) {
         const edge = Math.min(120, columns - 1);
@@ -160,7 +160,7 @@ test('clipRow cuts to the width with an ellipsis, keeps the colour, and leaves a
 // The background of a 256-colour terminal is unknown unless COLORFGBG says: macOS Terminal.app (256 colours only, a light
 // default profile, no COLORFGBG) keeps the plain card unless the user opts in; everywhere else the framed card follows the
 // same light/dark rule as truecolor.
-const APPLE = { TERM: 'xterm-256color', TERM_PROGRAM: 'Apple_Terminal', LITMUSE_GLYPHS: 'round' };
+const APPLE = { TERM: 'xterm-256color', TERM_PROGRAM: 'Apple_Terminal', WT_SESSION: '1' };
 
 test('the 256-colour framed card follows the light/dark rule; Terminal.app with no hint keeps the plain card', () => {
   const on = (env, depth = '256', cols = 120) => sceneOn({ depth, env, cols });

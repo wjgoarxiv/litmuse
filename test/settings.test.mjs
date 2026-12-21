@@ -28,7 +28,7 @@ test('C15 a bare config lists every key with its value and choices, and writes n
   const r = s.run();
   assert.equal(r.status, 0, r.stderr);
   for (const line of [/agentFile\s+on\s+\(on, off\)/, /autonomy\s+zero-touch\s+\(zero-touch, ask\)/, /receiptGate\s+shadow/, /verifyNudge\s+off/,
-    /parkPing\s+on/, /notify\s+off\s+\(off, finish, finish\+sound\)/, /glyphs\s+auto\s+\(auto, round, square\)/, /motion\s+full\s+\(full, subtle, off\)/, /look\s+auto\s+\(auto, framed, plain\)/,
+    /parkPing\s+on/, /notify\s+off\s+\(off, finish, finish\+sound\)/, /motion\s+full\s+\(full, subtle, off\)/, /look\s+auto\s+\(auto, framed, plain\)/,
     /accent\s+cyan/, /appearance\s+auto\s+\(auto, dark, light\)/, /band\s+on\s+\(on, off\)/,
     /style\s+off\s+\(eli5, asd-ste100, off\)/, /mark\s+on\s+\(on, meta, off\)/, /club\s+on\s+\(on, off\)/, /permissionMode\s+safe\s+\(safe, balanced, yolo\)/,
     /autoHandoff\s+off/, /autoUpdate\s+off\s+\(host-no:/, /attribution\s+off\s+\(host-no:/]) assert.match(r.stdout, line);
@@ -48,7 +48,6 @@ test('C15 a change prints KEY: value and the next reader sees it', () => {
   s.run('look', 'plain');
   assert.equal(cardChoice({ ...s.env }), 'plain');
   assert.match(s.run('style', 'eli5').stdout, /^STYLE: eli5/m);
-  assert.match(s.run('glyphs', 'round').stdout, /^GLYPHS: round/m);
   assert.match(s.run('autoHandoff', '60').stdout, /^AUTOHANDOFF: 60/m);
   assert.ok(existsSync(join(s.cwd, '.litmuse', 'handoff', 'auto.json')));
   const list = s.run().stdout;
@@ -71,7 +70,7 @@ test('C15 must never: a wrong value or key exits 64 and leaves the file byte-ide
   assert.equal(s.run('autoUpdate', 'on').status, 64, 'a host-no key cannot be switched on');
   const unknown = s.run('frobnicate', 'on');
   assert.equal(unknown.status, 64);
-  for (const key of ['agentFile', 'autonomy', 'receiptGate', 'verifyNudge', 'parkPing', 'notify', 'glyphs', 'motion', 'look', 'accent', 'appearance', 'band', 'style', 'mark', 'club', 'permissionMode', 'autoHandoff']) assert.match(unknown.stdout, new RegExp(key));
+  for (const key of ['agentFile', 'autonomy', 'receiptGate', 'verifyNudge', 'parkPing', 'notify', 'motion', 'look', 'accent', 'appearance', 'band', 'style', 'mark', 'club', 'permissionMode', 'autoHandoff']) assert.match(unknown.stdout, new RegExp(key));
   assert.deepEqual(readFileSync(s.config), before);
   assert.equal(statSync(s.config).mtimeMs, mtime);
 });

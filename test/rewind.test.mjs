@@ -56,20 +56,20 @@ const fixture = () => {
 };
 
 test('gauges: one cell per item up to ten, scaled above, unknown totals never guessed', () => {
-  assert.equal(gauge(3, 5), '[▉▉▉░░] 3/5');
-  assert.equal(gauge(0, 3), '[░░░] 0/3');
-  assert.equal(gauge(5, 5), '[▉▉▉▉▉] 5/5');
-  assert.equal(gauge(1, 40), '[▉░░░░░░░░░] 1/40');
-  assert.equal(gauge(39, 40), '[▉▉▉▉▉▉▉▉▉░] 39/40');
-  assert.equal(gauge(40, 40), '[▉▉▉▉▉▉▉▉▉▉] 40/40');
-  assert.equal(gauge(2, null), '[…] 2 steps');
-  assert.equal(gauge(1, null), '[…] 1 step');
-  assert.equal(gauge(null, null), '[…] running');
+  assert.equal(gauge(3, 5), '▉▉▉░░ 3/5');
+  assert.equal(gauge(0, 3), '░░░ 0/3');
+  assert.equal(gauge(5, 5), '▉▉▉▉▉ 5/5');
+  assert.equal(gauge(1, 40), '▉░░░░░░░░░ 1/40');
+  assert.equal(gauge(39, 40), '▉▉▉▉▉▉▉▉▉░ 39/40');
+  assert.equal(gauge(40, 40), '▉▉▉▉▉▉▉▉▉▉ 40/40');
+  assert.equal(gauge(2, null), '… 2 steps');
+  assert.equal(gauge(1, null), '… 1 step');
+  assert.equal(gauge(null, null), '… running');
   assert.deepEqual(progressOf(2, null).remaining, ['unknown']);
   assert.deepEqual(progressOf(3, 3).remaining, []);
-  assert.equal(aggregateProgress([progressOf(1, 2), progressOf(2, 3)]).gauge, '[▉▉▉░░] 3/5');
-  assert.equal(aggregateProgress([progressOf(1, 2), progressOf(2, null)]).gauge, '[…] 3 steps');
-  assert.equal(aggregateProgress([]).gauge, '[…] running');
+  assert.equal(aggregateProgress([progressOf(1, 2), progressOf(2, 3)]).gauge, '▉▉▉░░ 3/5');
+  assert.equal(aggregateProgress([progressOf(1, 2), progressOf(2, null)]).gauge, '… 3 steps');
+  assert.equal(aggregateProgress([]).gauge, '… running');
   assert.ok(!/[?]/.test(`${gauge(2, null)} ${gauge(null, null)} ${aggregateProgress([]).gauge}`), 'no placeholder glyph reaches the user');
 });
 
@@ -203,7 +203,7 @@ test('missing sources read unknown and an empty HOME still returns a brief', () 
   for (const name of ['transcripts', 'litgoal', 'plans', 'handoffs', 'git', 'workflowStack', 'startWork', 'herdr']) {
     assert.equal(data.sources[name], 'unknown', name);
   }
-  assert.equal(data.roadmap.progress.gauge, '[…] running');
+  assert.equal(data.roadmap.progress.gauge, '… running');
   assert.equal(data.next.kind, 'none');
   assert.match(renderRewind(data), /Not read: sessions, goals, plans, handoffs, commits, workflows, start-work, agents\./u);
 });
@@ -217,10 +217,10 @@ test('a running start-work reads its gauge from the plan\u2019s checkboxes', () 
   writeFileSync(join(stateHome, 'litmuse', 'stage', 'owner-1.json'), JSON.stringify({ version: 1, session: 'owner-1', route: 'start-work', plan: 'plans/p.md' }));
   const withState = { ...env, XDG_STATE_HOME: stateHome };
   const [entry] = collectRewind({ cwd: repo, env: withState, now: NOW, exec: noGit, here: true, sessionId: 'owner-1' }).startWork;
-  assert.equal(entry.progress.gauge, '[▉▉░] 2/3');
+  assert.equal(entry.progress.gauge, '▉▉░ 2/3');
   assert.deepEqual(entry.progress.remaining, ['3. c']);
   writeFileSync(join(stateHome, 'litmuse', 'stage', 'owner-1.json'), JSON.stringify({ version: 1, session: 'owner-1', route: 'start-work', plan: 'plans/../x.md' }));
-  assert.equal(collectRewind({ cwd: repo, env: withState, now: NOW, exec: noGit, here: true, sessionId: 'owner-1' }).startWork[0].progress.gauge, '[…] running', 'an odd plan name reads as a pulse, never a placeholder');
+  assert.equal(collectRewind({ cwd: repo, env: withState, now: NOW, exec: noGit, here: true, sessionId: 'owner-1' }).startWork[0].progress.gauge, '… running', 'an odd plan name reads as a pulse, never a placeholder');
 });
 
 test('plans, litgoal, handoffs, stacks and git all feed the brief with redacted text', () => {
@@ -244,13 +244,13 @@ test('plans, litgoal, handoffs, stacks and git all feed the brief with redacted 
   assert.deepEqual(Object.entries(data.sources).filter(([, status]) => status !== 'ok').map(([name]) => name), ['startWork', 'herdr']);
   assert.equal(data.roadmap.plans.length, 2, 'the finished plan stays as done work');
   const plan = data.roadmap.plans.find((item) => item.plan === 'plans/one.md');
-  assert.equal(plan.progress.gauge, '[▉░░] 1/3');
+  assert.equal(plan.progress.gauge, '▉░░ 1/3');
   assert.match(plan.current, /^second with .*\[redacted\]$/u);
   assert.equal(data.roadmap.plans.find((item) => item.plan === 'plans/done.md').current, null);
-  assert.equal(data.roadmap.litgoal[0].progress.gauge, '[▉░] 1/2');
-  assert.equal(data.roadmap.progress.gauge, '[▉▉▉░░░] 3/6');
+  assert.equal(data.roadmap.litgoal[0].progress.gauge, '▉░ 1/2');
+  assert.equal(data.roadmap.progress.gauge, '▉▉▉░░░ 3/6');
   assert.deepEqual(data.handoffs[0].headings, ['# Handoff', '## Now']);
-  assert.equal(data.workflows[0].progress.gauge, '[▉▉░░] 2/4');
+  assert.equal(data.workflows[0].progress.gauge, '▉▉░░ 2/4');
   const [session] = data.sessions;
   assert.equal(session.self, true);
   assert.equal(session.status, 'waiting-on-user');
@@ -407,7 +407,7 @@ test('open plans list this worktree first under a cap, and the roadmap gauge cou
   assert.equal(data.roadmap.plans.length, 8);
   assert.equal(data.roadmap.plansOmitted, 3);
   assert.equal(data.roadmap.plans[0].plan, 'plans/zz-local.md');
-  assert.equal(data.roadmap.progress.gauge, '[▉░] 1/2');
+  assert.equal(data.roadmap.progress.gauge, '▉░ 1/2');
   assert.equal(data.next.kind, 'start-plan');
   assert.match(renderRewind(data, 80), /…\(\+3 more open plans\)/u);
   assert.match(renderRewind(data, 80), /far: plans\/p9\.md/u);
@@ -432,7 +432,7 @@ test('the brief reads opener then headline: one card per session, a marked timel
   assert.match(text, /^┌ Ended · 1 /mu, 'ended table after the live cards');
   assert.match(text, /^│ ccccdddd │ repo\s+│ render the figure\s+│ 1h\s+│/mu, 'one bordered row per ended session');
   assert.match(text, /^-- roadmap --$/mu, 'timeline section');
-  assert.match(text, /^▶ plans\/one\.md \[▉░░\] 1\/3 now: second$/mu, 'now marker');
+  assert.match(text, /^▶ plans\/one\.md ▉░░ 1\/3 now: second$/mu, 'now marker');
   assert.match(text, /^  ○ later: third$/mu, 'later marker');
   assert.match(text, /^┌ RECOMMENDED NEXT STEP /mu, 'next step in a box');
   assert.match(text, /│ Wait for 1 lane to finish\s+│/u, 'the other active session is a lane, so the plan waits');
@@ -487,11 +487,11 @@ test('with no runnable step the brief still recommends a real one, never recorde
     generatedAt: new Date(NOW).toISOString(),
     scope: { since: '7d', worktrees: ['~/repo'] },
   };
-  const waiting = { id8: 'aaaabbbb', title: 'wait lane', asked: ['is this right?'], worktree: '~/repo', last: new Date(NOW - 36e5).toISOString(), status: 'waiting-on-user', self: false, progress: { gauge: '[…] running', remaining: [] }, done: { tools: {}, files: [], commits: [] } };
+  const waiting = { id8: 'aaaabbbb', title: 'wait lane', asked: ['is this right?'], worktree: '~/repo', last: new Date(NOW - 36e5).toISOString(), status: 'waiting-on-user', self: false, progress: { gauge: '… running', remaining: [] }, done: { tools: {}, files: [], commits: [] } };
   assert.match(renderRewind({ ...base, sessions: [waiting] }, 100), /│ Answer aaaabbbb in repo\s+│/u);
   const paused = { id8: 'bbbbcccc', skill: 'lit-loop', stage: 'verify', status: 'paused' };
   assert.match(renderRewind({ ...base, workflows: [paused] }, 100), /│ Resume lit-loop at verify in bbbbcccc \(unknown\)\s+│/u);
-  const plan = { worktree: '~/repo', plan: 'plans/p.md', local: true, current: '2. Second item', progress: { gauge: '[░░] 0/2', remaining: [] } };
+  const plan = { worktree: '~/repo', plan: 'plans/p.md', local: true, current: '2. Second item', progress: { gauge: '░░ 0/2', remaining: [] } };
   assert.match(renderRewind({ ...base, roadmap: { ...base.roadmap, plans: [plan] } }, 100), /│ Next in plans\/p\.md: 2\. Second item\s+│/u);
   const active = { ...waiting, id8: 'ccccdddd', status: 'active' };
   assert.match(renderRewind({ ...base, sessions: [active] }, 100), /│ Check on ccccdddd in repo \(wait lane\)\s+│/u);
@@ -540,11 +540,11 @@ test('a card with no recorded progress shows no pulse line; a known count still 
     last: new Date(NOW - 36e5).toISOString(), status: 'active', self: false,
     progress: { gauge, remaining: [] }, done: { tools: {}, files: [], commits: [] },
   });
-  const unknown = stripAnsi(renderRewind({ ...base, sessions: [live('aaaabbbb', '[…] running')] }, 100));
-  assert.doesNotMatch(unknown, /\[…\] running/u, 'no placeholder pulse when nothing is known');
+  const unknown = stripAnsi(renderRewind({ ...base, sessions: [live('aaaabbbb', '… running')] }, 100));
+  assert.doesNotMatch(unknown, /… running/u, 'no placeholder pulse when nothing is known');
   assert.match(unknown, /● ACTIVE · aaaabbbb · 1h ago/u, 'the card still says the known facts');
-  const counted = stripAnsi(renderRewind({ ...base, sessions: [live('ccccdddd', '[…] 3 steps')] }, 100));
-  assert.match(counted, /\[…\] 3 steps/u, 'a known finished count still shows');
+  const counted = stripAnsi(renderRewind({ ...base, sessions: [live('ccccdddd', '… 3 steps')] }, 100));
+  assert.match(counted, /… 3 steps/u, 'a known finished count still shows');
 });
 
 test('template plans and stale plans of other worktrees stay out of the roadmap', () => {
@@ -616,8 +616,8 @@ test('lit-adhd brief: finished plans count as done, every plan is held to the wi
   const { repo, exec, env } = roundThree();
   const data = collectRewind({ cwd: repo, env, now: NOW, exec, sessionId: 'self0001', record: false });
   assert.deepEqual(data.roadmap.plans.map((plan) => plan.plan).sort(), ['plans/a.md', 'plans/b.md'], 'the stale local plan is out');
-  assert.equal(data.roadmap.progress.gauge, '[▉▉▉░] 3/4');
-  assert.match(renderRewind(data, 100), /^✓ plans\/a\.md \[▉▉\] 2\/2$/mu);
+  assert.equal(data.roadmap.progress.gauge, '▉▉▉░ 3/4');
+  assert.match(renderRewind(data, 100), /^✓ plans\/a\.md ▉▉ 2\/2$/mu);
 });
 
 test('lit-adhd brief: a finished start-work reads done, a stopped session idle, and neither offers its last tool', () => {

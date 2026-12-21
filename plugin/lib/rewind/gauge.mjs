@@ -1,5 +1,5 @@
 // Progress gauges for the lit-adhd brief. Code draws them so the model copies them and never
-// invents its own: `[▉▉▉░░] 3/5`, one cell per item up to ten, scaled to ten cells above that.
+// invents its own: `▉▉▉░░ 3/5`, one cell per item up to ten, scaled to ten cells above that.
 // A gauge renders only when both numbers are real. Otherwise the brief shows what is known as a
 // fact line: an indeterminate pulse plus the finished count, or just the pulse. A `?` glyph must
 // never reach the user on any surface.
@@ -8,16 +8,16 @@ const MAX_CELLS = 10;
 const known = (value) => Number.isInteger(value) && value >= 0;
 
 /** The fully-unknown pulse: nothing is known, not even a finished count. */
-export const PULSE_UNKNOWN = '[…] running';
+export const PULSE_UNKNOWN = '… running';
 
-/** `[▉▉▉░░] 3/5`; an unknown total reads `[…] n steps`, an unknown count the pulse. */
+/** `▉▉▉░░ 3/5`; an unknown total reads `… n steps`, an unknown count the pulse. */
 export const gauge = (done, total) => {
-  if (!known(total)) return known(done) ? `[…] ${done} step${done === 1 ? "" : "s"}` : PULSE_UNKNOWN;
+  if (!known(total)) return known(done) ? `… ${done} step${done === 1 ? "" : "s"}` : PULSE_UNKNOWN;
   const k = known(done) ? Math.min(done, total) : 0;
   const cells = Math.min(total, MAX_CELLS);
   let filled = k;
   if (total > MAX_CELLS) filled = k === total ? MAX_CELLS : k === 0 ? 0 : Math.min(MAX_CELLS - 1, Math.max(1, Math.floor((k * MAX_CELLS) / total)));
-  return `[${"▉".repeat(filled)}${"░".repeat(cells - filled)}] ${k}/${total}`;
+  return `${"▉".repeat(filled)}${"░".repeat(cells - filled)} ${k}/${total}`.trimStart();
 };
 
 /** `{done, total, gauge, remaining}` with `remaining` as recorded, or `["unknown"]`. */

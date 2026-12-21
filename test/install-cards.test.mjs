@@ -27,8 +27,8 @@ function sandbox() {
   return made;
 }
 
-const TERM = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'en_US.UTF-8', LITMUSE_GLYPHS: 'basic' };
-const ROUND = { ...TERM, LITMUSE_GLYPHS: 'round' };
+const TERM = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'en_US.UTF-8', LITMUSE_GLYPHS: 'square' };
+const ROUND = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'en_US.UTF-8', WT_SESSION: '1' };
 const CAPS = /[\ue0b4\ue0b6]/u;
 const CARD = { tag: 'LIT 1/2', title: 'Approvals', note: 'Approves them; No leaves them off.', yes: 'approve them', no: 'not now' };
 const KEY = { left: '\x1b[D', right: '\x1b[C', tab: '\t', enter: '\r', esc: '\x1b', ctrlC: '\x03', ctrlD: '\x04', ctrlZ: '\x1a' };
@@ -258,7 +258,8 @@ test('one blank row between blocks, folds stand together, and every value starts
     ask: async (q, o) => { const p = w.cards.ask(q, o); await wait(15); w.stdin.write('y'); return p; },
     dial: async (card) => { const p = w.cards.dial(card); await wait(15); w.stdin.write(KEY.enter); return p; },
   };
-  assert.equal(await install({ env, flags: {}, interactive: true, ask: yes.ask, print: () => {}, cards: yes }), 0);
+  // An icon font is already here, so the font step says nothing and the folds are the only rows of their block.
+  assert.equal(await install({ env, flags: {}, interactive: true, ask: yes.ask, print: () => {}, cards: yes, font: { hasFont: () => true } }), 0);
   const rows = rowsOf(w.raw());
   assert.doesNotMatch(rows.join('\n').replace(/^\n/, ''), /\n\n\n/);
   const folds = rows.filter((row) => /^ ✓ /.test(row));

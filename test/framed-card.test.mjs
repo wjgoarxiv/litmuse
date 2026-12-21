@@ -15,7 +15,7 @@ const NOW = Date.UTC(2026, 10, 25);
 const at = new Date(NOW).toISOString();
 const CAPS = /[]/u;
 const frame = (over = {}) => ({ skill: 'start-work', family: 'main', stage: 'work', role: 'spine', status: 'active', n: 1, total: 3, at, ...over });
-const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '[▉░░] 1/3', ...over });
+const thread = (over = {}) => ({ session: 's', skill: 'start-work', stage: 'work', status: 'active', gauge: '▉░░ 1/3', ...over });
 const lane = (type, status = 'running', elapsedMs = 5000) => ({ id: type, type: `litmuse/${type}`, status, elapsedMs });
 const card = (over = {}) => ({
   active: true, route: 'start-work', session: 's', activeMs: 192_000, updated: NOW, now: NOW, noColor: false,
@@ -27,7 +27,7 @@ const goal = { slug: 'g', met: 1, total: 3, objective: 'Ship it', open: [{ id: '
 const STATES = {
   working: [card(), facts()],
   loop: [card({ route: 'lit-loop', plan: null, goal, threads: { rows: [thread({ skill: 'lit-loop', stage: 'RED' })], omitted: 0 } }), facts({ frames: [frame({ skill: 'lit-loop', family: 'loop', stage: 'RED', unit: 'criterion' })] })],
-  lanes: [card({ lanes: [lane('lit-executor'), lane('lit-verifier', 'done'), lane('lit-researcher')], threads: { rows: [thread(), thread({ session: 's2', skill: 'review-work', stage: 'review', status: 'running', pane: 'w2:p3', sibling: true, gauge: '[▉▉░░░] 2/5' })], omitted: 2 } }), facts()],
+  lanes: [card({ lanes: [lane('lit-executor'), lane('lit-verifier', 'done'), lane('lit-researcher')], threads: { rows: [thread(), thread({ session: 's2', skill: 'review-work', stage: 'review', status: 'running', pane: 'w2:p3', sibling: true, gauge: '▉▉░░░ 2/5' })], omitted: 2 } }), facts()],
   turn: [card({ threads: { rows: [thread({ status: 'paused' })], omitted: 0 } }), facts({ frames: [frame({ status: 'paused', stage: 'plan' })] })],
   review: [card({ route: 'review-work' }), facts({ frames: [frame({ skill: 'review-work', stage: 'review', verdicts: { goal: 'pass', quality: 'fail', security: 'running' } })] })],
   done: [card({ plan: { file: 'plans/todo.md', total: 3, done: 3, next: null, mtimeMs: NOW } }), facts({ frames: [frame({ stage: 'done', n: 3 })] })],
@@ -167,7 +167,7 @@ test('B10 the framed card draws a running task above idle lanes, counts lanes on
 
 const HOSTILE = [
   '가나다 한글 계획 ✅ '.repeat(12), 'é'.repeat(60), '\u{1f468}‍\u{1f469}‍\u{1f467} family '.repeat(8), 'warn ⚠️ and \u{1f1f0}\u{1f1f7} flag', 'tab\there \u001b]0;title\u0007\u001b[31mred',
-  '‮right to left‬', '​'.repeat(40), 'x'.repeat(300), '', '[▉░░] 9/9', ' private',
+  '‮right to left‬', '​'.repeat(40), 'x'.repeat(300), '', '▉░░ 9/9', ' private',
 ];
 
 test('frame edges stay in column at every width, whatever the records say', () => {
@@ -330,7 +330,7 @@ test('the branch is read from .git, a worktree file or a detached head', () => {
 
 test('the still and the watched card are the same frame, and the still is no wider than the window', () => {
   const s = store();
-  const env = { ...s.env, COLORTERM: 'truecolor', TERM: 'xterm-256color', LITMUSE_GLYPHS: 'round' };
+  const env = { ...s.env, COLORTERM: 'truecolor', TERM: 'xterm-256color', WT_SESSION: '1' };
   const c = card({ session: SESSION });
   for (const columns of [64, 80, 100, 160]) {
     const stream = { isTTY: true, columns, rows: 60 };
