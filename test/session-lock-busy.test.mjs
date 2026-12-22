@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { park, startRun } from '../plugin/hooks/lib/autopilot.mjs';
+import { answerPrompt, park, startRun } from '../plugin/hooks/lib/autopilot.mjs';
 import { readSession, refreshSession, sessionPath, withSessionLock, writeSession } from '../plugin/hooks/lib/common.mjs';
 // A second copy of the module holds no lock of its own, so it stands for another hook process.
 import * as other from '../plugin/hooks/lib/common.mjs?other-hook';
@@ -136,6 +136,17 @@ test('an approved step runs once at most, also when the run record cannot be sav
   say(payload, 'lit approve x');
   say(payload, 'lit approve x');
   assert.equal(runs(), 1, 'neither the used list nor one drawn again runs the step again');
+});
+
+test('a step another lane parks while an approved one runs stays parked', () => {
+  const { payload, file } = started('busy9');
+  const lib = new URL('../plugin/hooks/lib/', import.meta.url).href;
+  writeFileSync(join(payload.cwd, 'lane.mjs'), `import { park } from '${lib}autopilot.mjs';\nimport { readSession } from '${lib}common.mjs';\nconst payload = ${JSON.stringify(payload)};\npark(payload, readSession(payload), ${JSON.stringify(step('git push origin lane', payload.cwd))});\n`);
+  park(payload, readSession(payload), step('node lane.mjs', payload.cwd));
+  park(payload, readSession(payload), { ...step('node other.mjs', payload.cwd), tier: 'B' });
+  answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)); // shows the list
+  assert.match(answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)), /ran 1 of 1/);
+  assert.deepEqual(saved(file).parked.map((s) => s.command), ['node other.mjs', 'git push origin lane']);
 });
 
 test('a pause that cannot be saved says so', () => {

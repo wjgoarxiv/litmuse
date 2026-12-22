@@ -544,7 +544,7 @@ export const snapshotDigest = (steps) => hash(JSON.stringify(steps)).slice(0, 12
 export function drawInbox(run, rows, lanes = [], root = null) {
   const live = run.parked.filter((s) => !s.held);
   const heldSteps = run.parked.filter((s) => s.held);
-  run.seq += 1;
+  // The counter only counts parked items: raised here, it would hide a step a lane parked meanwhile (foldNewer).
   const out = [`WAITING-ON-USER: ${run.plan ?? 'this start-work run'} needs one answer before it can finish.`];
   const waiting = rows.filter((r) => !r.done && !r.impossible);
   const impossible = rows.filter((r) => !r.done && r.impossible);
@@ -941,7 +941,7 @@ function approvalReply(run, out) {
 // Saves the answer; when the record stayed busy the reply opens with that, so nothing reads as done that is not.
 function saved(payload, state, reply) {
   if (writeSession(payload, state)) return reply;
-  return capText(`LitMuse start-work: this answer could not be saved, because the run record stayed busy. A step marked \`ran:\` did run and does not run again; a listed step that was tried but not marked so is off the list and parks again when it is needed. Nothing else in this answer is in effect: tell the user, who can type the word again.\n${reply}`);
+  return capText(`LitMuse start-work: this answer could not be saved, because the run record stayed busy. A step marked \`ran:\` did run and does not run again; a listed step that was tried but not marked so is off the list and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
 }
 
 /** Handles a typed approval word. Returns the context text for the model, or null when the prompt is not one. */
