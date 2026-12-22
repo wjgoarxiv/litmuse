@@ -92,6 +92,29 @@ test('a hook that loses its lock after its whole wait is used up still gets to w
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).skillsLoaded, ['kept']);
 });
 
+test('the extra wait after a lost lock ends before the 5 s hook limit', () => {
+  const { payload, file } = started('busy6');
+  const state = readSession(payload);
+  const now = Date.now;
+  let late = 0;
+  let lostAt = 0;
+  Date.now = () => now() + late;
+  try {
+    const answer = withSessionLock(payload, () => {
+      refreshSession(payload, state);
+      late = 4600; // this hook stalled; its lock was taken over and the next holder keeps it
+      unlinkSync(`${file}.lock`);
+      mkdirSync(`${file}.lock`);
+      lostAt = now();
+      writeSession(payload, state);
+    }, () => 'busy');
+    assert.equal(answer, 'busy');
+    assert.ok(now() - lostAt < 700, 'no further second of waiting');
+  } finally {
+    Date.now = now;
+  }
+});
+
 test('a cancel that cannot be saved says so instead of saying the run is over', () => {
   const { payload, file } = started('busy5');
   mkdirSync(`${file}.lock`);

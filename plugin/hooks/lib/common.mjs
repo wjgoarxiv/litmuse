@@ -272,14 +272,16 @@ export function withSessionLock(payload, fn, busy = () => undefined) {
   if (!file || HELD.has(file) || isLink(dirname(file))) return fn();
   mkdirSync(dirname(file), { recursive: true });
   const lock = `${file}.lock`;
-  let until = Date.now() + LOCK_WAIT_MS;
+  const from = Date.now();
+  let until = from + LOCK_WAIT_MS;
   for (let mine = takeLock(lock, until); mine; mine = takeLock(lock, until)) {
     HELD.set(file, mine);
     try {
       return fn();
     } catch (error) {
       if (error !== LOST) throw error;
-      until = Math.max(until, Date.now() + 1000); // a slow hook used its wait up; its change still has to reach the new record
+      // A slow hook used its wait up; its change still has to reach the new record, inside the 5 s hook limit.
+      until = Math.max(until, Math.min(Date.now() + 1000, from + 4500));
     } finally {
       HELD.delete(file);
       try { if (lockIs(lock, mine)) unlinkSync(lock); } catch { /* already gone */ }
