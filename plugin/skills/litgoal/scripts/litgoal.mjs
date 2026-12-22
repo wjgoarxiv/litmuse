@@ -19,6 +19,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acquireOwnerLock, releaseOwnerLock } from '../../lit-team/scripts/owner-lock.mjs';
 import { checkGoal, inputHash, staleInputs } from './check-goal.mjs';
 
 const KINDS = new Set(['KK', 'KU', 'UK', 'UU']);
@@ -50,6 +51,16 @@ function save(path, record) {
   renameSync(tmp, file);
 }
 
+// Lanes add evidence to one record at the same time. Each read, change and save is one turn under the record's lock, so
+// no save writes over another one.
+function locked(path, change) {
+  const lock = `${resolve(path)}.lock`;
+  const owner = acquireOwnerLock(lock, { timeoutMs: 5000 });
+  try { return change(); } finally { releaseOwnerLock(lock, owner); }
+}
+/** `change` under the lock of a record that exists; a missing record is reported by its own read, with no lock made. */
+const onRecord = (path, change) => (path && existsSync(resolve(path)) ? locked(path, change) : change());
+
 function allAfter(args, name) {
   return args.flatMap((a, i) => (args[i - 1] === name ? [a] : []));
 }
@@ -64,8 +75,12 @@ function createGoals(args) {
     return 2;
   }
   const path = join(process.cwd(), '.litmuse', 'goals', `${slug}.json`);
-  if (existsSync(path)) { err(`refused: ${slug} already exists; update it with steer or record-evidence`); return 1; }
   mkdirSync(dirname(path), { recursive: true });
+  return locked(path, () => createRecord(path, slug, objective, criteria));
+}
+
+function createRecord(path, slug, objective, criteria) {
+  if (existsSync(path)) { err(`refused: ${slug} already exists; update it with steer or record-evidence`); return 1; }
   save(path, {
     slug, objective: objective.trim(), non_goals: [],
     criteria: criteria.map((text, i) => ({ id: `c${i + 1}`, text, status: 'open', attempt: 1, evidence: [] })),
@@ -225,10 +240,10 @@ export function main(argv = process.argv.slice(2)) {
   const [verb, ...rest] = argv;
   try {
     if (verb === 'create-goals') return createGoals(rest);
-    if (verb === 'steer') return steer(rest);
+    if (verb === 'steer') return onRecord(rest[0], () => steer(rest));
     if (verb === 'status' && rest[0]) return status(rest[0]);
-    if (verb === 'record-evidence') return recordEvidence(rest);
-    if (verb === 'unknown') return unknown(rest);
+    if (verb === 'record-evidence') return onRecord(rest[0], () => recordEvidence(rest));
+    if (verb === 'unknown') return onRecord(rest[1], () => unknown(rest));
     if (verb === 'native-worker') return nativeWorker(rest);
   } catch (e) {
     err(`litgoal: ${e.message}`);

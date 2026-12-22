@@ -17,11 +17,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync,
-  readSync, renameSync, rmSync, rmdirSync, writeFileSync, statSync,
+  readSync, renameSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { argv, cwd, exit, kill, pid, stderr, stdout } from "node:process";
+import { argv, cwd, exit, pid, stderr, stdout } from "node:process";
 import { inOwnFolder } from "../../../hooks/lib/workflow-stack.mjs";
+import { acquireOwnerLock, releaseOwnerLock } from "../../lit-team/scripts/owner-lock.mjs";
 
 const SCHEMA = "litmuse.wikify-claim.v1";
 const MAX_LEDGER_BYTES = 4 * 1024 * 1024;
@@ -31,7 +32,6 @@ const NORMAL_BUDGET = 2048;
 const HARD_BUDGET = 4096;
 const MIN_BUDGET = 256;
 const LOCK_WAIT_MS = 5000;
-const LOCK_STALE_MS = 60000;
 
 const KINDS = new Set(["fact", "decision", "failure", "risk", "rule", "checkpoint"]);
 const STATES = new Set(["review-needed", "accepted", "rejected", "stale"]);
@@ -169,8 +169,9 @@ const requireRegularDir = (path) => {
 };
 
 const ensureDir = (path) => {
-  if (existsSync(path)) { requireRegularDir(path); return; }
-  mkdirSync(path, { mode: 0o700 });
+  // Another saver may make it first; either way it is checked.
+  try { mkdirSync(path, { mode: 0o700 }); } catch (error) { if (error?.code !== "EEXIST") throw error; }
+  requireRegularDir(path);
 };
 
 const storeDir = (base, create) => {
@@ -186,31 +187,14 @@ const storeDir = (base, create) => {
   return dir;
 };
 
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
 const withLock = (dir, op) => {
   const lock = join(dir, ".claims-lock");
-  const started = Date.now();
-  for (;;) {
-    try {
-      mkdirSync(lock, { mode: 0o700 });
-      writeFileSync(join(lock, "owner"), `${pid} ${Date.now()}\n`);
-      break;
-    } catch (error) {
-      if (error?.code !== "EEXIST") throw new KnowledgeError("knowledge lock failed", 65);
-      let stale = false;
-      try {
-        const [ownerPid, ts] = readFileSync(join(lock, "owner"), "utf8").trim().split(" ").map(Number);
-        let alive = true;
-        try { kill(ownerPid, 0); } catch (e) { alive = e?.code === "EPERM"; }
-        stale = !alive || Date.now() - ts > LOCK_STALE_MS;
-      } catch { stale = Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS; }
-      if (stale) { rmSync(lock, { recursive: true, force: true }); continue; }
-      if (Date.now() - started > LOCK_WAIT_MS) throw new KnowledgeError("knowledge lock is busy; retry", 75);
-      sleep(50);
-    }
+  let owner;
+  try { owner = acquireOwnerLock(lock, { timeoutMs: LOCK_WAIT_MS }); } catch (error) {
+    if (error?.status === 75) throw new KnowledgeError("knowledge lock is busy; retry", 75);
+    throw new KnowledgeError("knowledge lock failed", 65);
   }
-  try { return op(); } finally { try { rmSync(join(lock, "owner"), { force: true }); rmdirSync(lock); } catch { /* best effort */ } }
+  try { return op(); } finally { releaseOwnerLock(lock, owner); }
 };
 
 // ---- ledger ----------------------------------------------------------------------------------------------
