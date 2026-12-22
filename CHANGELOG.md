@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A parked step is no longer lost when many lanes park at the same moment on a busy machine. When a step cannot be stored, the refusal says so and asks for the same call again.
-- A step you approve with `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs while the run record is busy. An answer that could not be saved says so.
+- A step you approve with `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs while the run record is busy or cannot be written. A call parked again while the same step runs is listed once. An answer that could not be saved says so.
 - `lit cancel` says so when the run could not be closed, instead of reporting a run that is still active as cancelled.
 - The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
 

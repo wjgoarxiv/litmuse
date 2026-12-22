@@ -292,14 +292,15 @@ export function withSessionLock(payload, fn, busy = () => undefined) {
 
 // A writer that read the record before a lane parked keeps that lane's steps: parked steps and path boundaries of the
 // same run numbered past the writer's counter are folded back in (the record on disk is read seal-checked, so an
-// edited one adds nothing).
+// edited one adds nothing). A call the writer already holds is not listed a second time.
 const itemNo = (x) => Number(String(x?.id ?? '').slice(1)) || 0;
 function foldNewer(payload, run) {
   const disk = readSession(payload)?.run;
   if (!disk || disk.id !== run.id || !(disk.seq > run.seq)) return run;
   const newer = (list, have) => (list ?? []).filter((x) => itemNo(x) > run.seq && !have.some((h) => h.id === x.id));
   const skipped = Array.isArray(run.skipped) || Array.isArray(disk.skipped) ? { skipped: [...(run.skipped ?? []), ...newer(disk.skipped ?? [], run.skipped ?? [])] } : {};
-  return { ...run, ...skipped, seq: disk.seq, parked: [...run.parked, ...newer(disk.parked, run.parked)], paths: [...run.paths, ...newer(disk.paths, run.paths)] };
+  const parked = newer(disk.parked, run.parked).filter((x) => !run.parked.some((h) => h.command === x.command && h.cwd === x.cwd));
+  return { ...run, ...skipped, seq: disk.seq, parked: [...run.parked, ...parked], paths: [...run.paths, ...newer(disk.paths, run.paths)] };
 }
 
 /** True when the record was written. */

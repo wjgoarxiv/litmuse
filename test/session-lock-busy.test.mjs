@@ -2,9 +2,9 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { answerPrompt, park, startRun } from '../plugin/hooks/lib/autopilot.mjs';
@@ -147,6 +147,37 @@ test('a step another lane parks while an approved one runs stays parked', () => 
   answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)); // shows the list
   assert.match(answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)), /ran 1 of 1/);
   assert.deepEqual(saved(file).parked.map((s) => s.command), ['node other.mjs', 'git push origin lane']);
+});
+
+test('a call parked again while the same approved step runs and fails is listed once', () => {
+  const { payload, file } = started('busy10');
+  const lib = new URL('../plugin/hooks/lib/', import.meta.url).href;
+  const same = step('node lane.mjs', payload.cwd);
+  writeFileSync(join(payload.cwd, 'lane.mjs'), `import { park } from '${lib}autopilot.mjs';\nimport { readSession } from '${lib}common.mjs';\nconst payload = ${JSON.stringify(payload)};\npark(payload, readSession(payload), ${JSON.stringify(same)});\nprocess.exit(3);\n`);
+  park(payload, readSession(payload), same);
+  answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)); // shows the list
+  assert.match(answerPrompt({ ...payload, prompt: 'lit approve x' }, readSession(payload)), /exited 3/);
+  assert.deepEqual(saved(file).parked.map((s) => s.command), ['node lane.mjs']);
+});
+
+test('an approved answer says so when the run record cannot be written', { skip: process.platform === 'win32' }, () => {
+  const { payload, file } = started('busy11');
+  const folder = dirname(file);
+  const marks = join(payload.cwd, 'runs.txt');
+  writeFileSync(join(payload.cwd, 'go.mjs'), `import { appendFileSync, chmodSync } from 'node:fs';\nappendFileSync('runs.txt', 'x');\nchmodSync(${JSON.stringify(folder)}, 0o500);\n`);
+  park(payload, readSession(payload), step('node go.mjs', payload.cwd));
+  say(payload, 'lit approve x'); // shows the list
+  try {
+    chmodSync(folder, 0o500);
+    assert.match(say(payload, 'lit approve x'), /nothing ran/i);
+    assert.ok(!existsSync(marks), 'no step runs while its record cannot be written');
+    chmodSync(folder, 0o700);
+    assert.match(say(payload, 'lit approve x'), /could not be saved/);
+    assert.equal(readFileSync(marks, 'utf8'), 'x');
+  } finally {
+    chmodSync(folder, 0o700);
+  }
+  assert.deepEqual(saved(file).parked, [], 'the step that ran is off the list');
 });
 
 test('a pause that cannot be saved says so', () => {

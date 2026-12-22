@@ -845,9 +845,9 @@ function replay(payload, state, tier, rows) {
   const { parked, snapshot } = run;
   run.parked = parked.filter((s) => !picked.some((snap) => snap.id === s.id));
   run.snapshot = null;
-  const marked = writeSession(payload, state);
+  const marked = stored(payload, state);
   Object.assign(run, { parked, snapshot });
-  if (!marked) return { results: ['nothing ran: the run record stayed busy'], newer: [], dropped: [] };
+  if (!marked) return { results: ['nothing ran: the run record is busy or cannot be written'], newer: [], dropped: [] };
   const results = [];
   const dropped = [];
   const failedTurns = new Set();
@@ -938,10 +938,15 @@ function approvalReply(run, out) {
   return capText(frame([...kept, 'The list of what is still parked did not fit the host output limit, so no list is armed and the next answer runs nothing from it. Ask the user to type `lit approve` to see the list again.']));
 }
 
-// Saves the answer; when the record stayed busy the reply opens with that, so nothing reads as done that is not.
+// Whether the record was written; a full disk or a read-only folder counts as not written, like a busy lock.
+function stored(payload, state) {
+  try { return writeSession(payload, state); } catch { return false; }
+}
+
+// Saves the answer; when it could not be saved the reply opens with that, so nothing reads as done that is not.
 function saved(payload, state, reply) {
-  if (writeSession(payload, state)) return reply;
-  return capText(`LitMuse start-work: this answer could not be saved, because the run record stayed busy. A step marked \`ran:\` did run and does not run again; a listed step that was tried but not marked so is off the list and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
+  if (stored(payload, state)) return reply;
+  return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. A step marked \`ran:\` did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
 }
 
 /** Handles a typed approval word. Returns the context text for the model, or null when the prompt is not one. */
