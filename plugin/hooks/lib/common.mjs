@@ -281,7 +281,7 @@ export function withSessionLock(payload, fn, busy = () => undefined) {
     } catch (error) {
       if (error !== LOST) throw error;
       // A slow hook used its wait up; its change still has to reach the new record, inside the 5 s hook limit.
-      until = Math.max(until, Math.min(Date.now() + 1000, from + 4500));
+      until = Math.max(until, Math.min(Date.now() + 1000, from + 4000));
     } finally {
       HELD.delete(file);
       try { if (lockIs(lock, mine)) unlinkSync(lock); } catch { /* already gone */ }

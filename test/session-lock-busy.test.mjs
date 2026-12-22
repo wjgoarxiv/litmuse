@@ -115,11 +115,40 @@ test('the extra wait after a lost lock ends before the 5 s hook limit', () => {
   }
 });
 
+const hook = fileURLToPath(new URL('../plugin/hooks/user-prompt-submit.mjs', import.meta.url));
+const say = (payload, prompt) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ ...payload, prompt, turn_id: 't9' }), cwd: payload.cwd, encoding: 'utf8' }).stdout;
+
+test('an approved step runs once at most, also when the run record cannot be saved', () => {
+  const { payload, file } = started('busy7');
+  const marks = join(payload.cwd, 'runs.txt');
+  const runs = () => (existsSync(marks) ? readFileSync(marks, 'utf8').length : 0);
+  // The step itself makes the record busy, so what it did cannot be saved after it.
+  writeFileSync(join(payload.cwd, 'go.mjs'), `import { appendFileSync, mkdirSync } from 'node:fs';\nappendFileSync('runs.txt', 'x');\nmkdirSync(${JSON.stringify(`${file}.lock`)});\n`);
+  park(payload, readSession(payload), step('node go.mjs', payload.cwd));
+  say(payload, 'lit approve x'); // shows the list
+  mkdirSync(`${file}.lock`);
+  assert.match(say(payload, 'lit approve x'), /nothing ran/i);
+  assert.equal(runs(), 0, 'no step runs while its record is busy');
+  rmdirSync(`${file}.lock`);
+  assert.match(say(payload, 'lit approve x'), /could not be saved/);
+  assert.equal(runs(), 1);
+  rmdirSync(`${file}.lock`);
+  say(payload, 'lit approve x');
+  say(payload, 'lit approve x');
+  assert.equal(runs(), 1, 'neither the used list nor one drawn again runs the step again');
+});
+
+test('a pause that cannot be saved says so', () => {
+  const { payload, file } = started('busy8');
+  mkdirSync(`${file}.lock`);
+  assert.match(say(payload, 'lit pause'), /could not be saved/);
+  assert.ok(!saved(file).paused);
+});
+
 test('a cancel that cannot be saved says so instead of saying the run is over', () => {
   const { payload, file } = started('busy5');
   mkdirSync(`${file}.lock`);
-  const hook = fileURLToPath(new URL('../plugin/hooks/user-prompt-submit.mjs', import.meta.url));
-  const cancel = () => spawnSync(process.execPath, [hook], { input: JSON.stringify({ ...payload, prompt: 'lit cancel', turn_id: 't9' }), cwd: payload.cwd, encoding: 'utf8' }).stdout;
+  const cancel = () => say(payload, 'lit cancel');
   const refused = cancel();
   assert.match(refused, /could not cancel/);
   assert.doesNotMatch(refused, /its guard is off/);

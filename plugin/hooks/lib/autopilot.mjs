@@ -841,6 +841,13 @@ function replay(payload, state, tier, rows) {
     const changed = step ? changedTargets(step) : [];
     if (changed.length) stale.set(snap.id, changed);
   }
+  // On disk the listed steps go before any of them runs, so a save that fails later can never run one a second time.
+  const { parked, snapshot } = run;
+  run.parked = parked.filter((s) => !picked.some((snap) => snap.id === s.id));
+  run.snapshot = null;
+  const marked = writeSession(payload, state);
+  Object.assign(run, { parked, snapshot });
+  if (!marked) return { results: ['nothing ran: the run record stayed busy'], newer: [], dropped: [] };
   const results = [];
   const dropped = [];
   const failedTurns = new Set();
@@ -931,6 +938,12 @@ function approvalReply(run, out) {
   return capText(frame([...kept, 'The list of what is still parked did not fit the host output limit, so no list is armed and the next answer runs nothing from it. Ask the user to type `lit approve` to see the list again.']));
 }
 
+// Saves the answer; when the record stayed busy the reply opens with that, so nothing reads as done that is not.
+function saved(payload, state, reply) {
+  if (writeSession(payload, state)) return reply;
+  return capText(`LitMuse start-work: this answer could not be saved, because the run record stayed busy. A step marked \`ran:\` did run and does not run again; a listed step that was tried but not marked so is off the list and parks again when it is needed. Nothing else in this answer is in effect: tell the user, who can type the word again.\n${reply}`);
+}
+
 /** Handles a typed approval word. Returns the context text for the model, or null when the prompt is not one. */
 export function answerPrompt(payload, state) {
   const run = state.run;
@@ -971,8 +984,7 @@ export function answerPrompt(payload, state) {
         const one = newer.length === 1;
         const names = newer.slice(0, 3).map((s) => codeSpan(visible(clip(s.command)))).join(', ');
         out.push(`LitMuse start-work ran nothing: ${newer.length} [${tier}] step${one ? ' was' : 's were'} parked after the list you answered (${names}${newer.length > 3 ? ` and ${newer.length - 3} more` : ''}). Show the user the list below exactly as written; it is the one the next answer runs:`, list());
-        const reply = approvalReply(run, out);
-        writeSession(payload, state);
+        const reply = saved(payload, state, approvalReply(run, out));
         appendLedger(payload, { kind: 'event', event: `answer.${hit.word}`, ran: 0, newer: newer.length });
         return reply;
       }
@@ -988,8 +1000,7 @@ export function answerPrompt(payload, state) {
       const after = 'Whatever is still parked is listed again:';
       const budget = CONTEXT_BYTES - REPLY_RESERVE - jsonBytes(frame([...out, head, after, inbox]));
       out.push(head, ...fitResults(results, budget), after, inbox);
-      const reply = approvalReply(run, out);
-      writeSession(payload, state);
+      const reply = saved(payload, state, approvalReply(run, out));
       appendLedger(payload, { kind: 'event', event: `answer.${hit.word}` });
       return reply;
     }
@@ -1039,8 +1050,7 @@ export function answerPrompt(payload, state) {
     run.stop = null;
     out.push('The run is driven again.');
   }
-  const reply = approvalReply(run, out);
-  writeSession(payload, state);
+  const reply = saved(payload, state, approvalReply(run, out));
   appendLedger(payload, { kind: 'event', event: `answer.${hit.word}` });
   return reply;
 }
