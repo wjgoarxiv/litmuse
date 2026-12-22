@@ -231,10 +231,13 @@ export function readSession(payload) {
 
 // Parallel lanes write their parent's one record, each from its own hook process, so every read-modify-write of a
 // record runs under an exclusive lock file beside it (O_EXCL create). A lock whose owner is gone, or older than
-// LOCK_STALE_MS, is taken over; a wait past LOCK_WAIT_MS runs unlocked, because a hook must never hang the session.
+// LOCK_STALE_MS, is taken over. The stale age is shorter than the wait, so a waiter outlasts even a live owner that is
+// stuck, inside the 5 s limit most hooks have; the overtaken owner finds out before it writes (writeSession) and starts
+// again on the new record. With no lock at all, a record that holds a run is not written.
 const LOCK_WAIT_MS = 3000;
-const LOCK_STALE_MS = 5000;
-const HELD = new Set();
+const LOCK_STALE_MS = 2000;
+const HELD = new Map();
+const LOST = Symbol('the session lock was taken over');
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function ownerGone(lock, text) {
   let owner = null;
@@ -245,10 +248,11 @@ function ownerGone(lock, text) {
   if (Date.now() - Number(owner.at) > LOCK_STALE_MS) return true;
   try { process.kill(owner.pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
 }
-function takeLock(lock) {
-  const mine = JSON.stringify({ pid: process.pid, at: Date.now(), nonce: randomBytes(8).toString('hex') });
-  for (const until = Date.now() + LOCK_WAIT_MS; Date.now() < until; pause(5)) {
-    try { writeFileSync(lock, mine, { flag: 'wx' }); return mine; } catch (e) { if (e.code !== 'EEXIST') return null; }
+function takeLock(lock, until) {
+  for (; Date.now() < until; pause(5)) {
+    // The age counts from the taking, never from the start of the wait.
+    const mine = JSON.stringify({ pid: process.pid, at: Date.now(), nonce: randomBytes(8).toString('hex') });
+    try { writeFileSync(lock, mine, { flag: 'wx' }); return mine; } catch (e) { if (e.code !== 'EEXIST') throw e; }
     let seen;
     try { seen = readFileSync(lock, 'utf8'); } catch { continue; }
     if (!ownerGone(lock, seen)) continue;
@@ -260,19 +264,28 @@ function takeLock(lock) {
   }
   return null;
 }
-export function withSessionLock(payload, fn) {
+const lockIs = (lock, mine) => { try { return readFileSync(lock, 'utf8') === mine; } catch { return false; } };
+/** Runs `fn` under the record's lock, again from the start when the lock was lost before its write, and answers `busy()`
+ * when the lock cannot be had in time. `fn` must read the record itself (refreshSession) to build on the newest one. */
+export function withSessionLock(payload, fn, busy = () => undefined) {
   const file = sessionFile(payload);
   if (!file || HELD.has(file) || isLink(dirname(file))) return fn();
   mkdirSync(dirname(file), { recursive: true });
   const lock = `${file}.lock`;
-  const mine = takeLock(lock);
-  HELD.add(file);
-  try {
-    return fn();
-  } finally {
-    HELD.delete(file);
-    try { if (mine && readFileSync(lock, 'utf8') === mine) unlinkSync(lock); } catch { /* already gone */ }
+  let until = Date.now() + LOCK_WAIT_MS;
+  for (let mine = takeLock(lock, until); mine; mine = takeLock(lock, until)) {
+    HELD.set(file, mine);
+    try {
+      return fn();
+    } catch (error) {
+      if (error !== LOST) throw error;
+      until = Math.max(until, Date.now() + 1000); // a slow hook used its wait up; its change still has to reach the new record
+    } finally {
+      HELD.delete(file);
+      try { if (lockIs(lock, mine)) unlinkSync(lock); } catch { /* already gone */ }
+    }
   }
+  return busy();
 }
 
 // A writer that read the record before a lane parked keeps that lane's steps: parked steps and path boundaries of the
@@ -287,18 +300,22 @@ function foldNewer(payload, run) {
   return { ...run, ...skipped, seq: disk.seq, parked: [...run.parked, ...newer(disk.parked, run.parked)], paths: [...run.paths, ...newer(disk.paths, run.paths)] };
 }
 
+/** True when the record was written. */
 export function writeSession(payload, state) {
   const file = sessionFile(payload);
-  if (!file || isLink(file) || isLink(dirname(file))) return;
-  withSessionLock(payload, () => {
+  if (!file || isLink(file) || isLink(dirname(file))) return false;
+  const write = () => {
     const tmp = `${file}.tmp-${process.pid}`;
     const { run_seal: _old, ...rest } = state;
     if (rest.run && Array.isArray(rest.run.parked) && Array.isArray(rest.run.paths)) rest.run = foldNewer(payload, rest.run);
     const body = rest.run ? { ...rest, run_seal: sealRun(rest.run) } : rest;
     writeFileSync(tmp, `${JSON.stringify(body, null, 2)}\n`);
+    if (HELD.has(file) && !lockIs(`${file}.lock`, HELD.get(file))) throw LOST;
     renameSync(tmp, file);
     appendFileSync(file.replace(/\.json$/, '.journal'), `${JSON.stringify({ ts: Date.now(), route: state.route ?? null })}\n`);
-  });
+    return true;
+  };
+  return withSessionLock(payload, write, () => !readSession(payload)?.run && write());
 }
 
 /** Inside the lock: replaces `state` in place with the record on disk when it holds the same run, so a change made by

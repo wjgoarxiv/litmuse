@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A parked step is no longer lost when many lanes park at the same moment on a busy machine. When a step cannot be stored, the refusal says so and asks for the same call again.
+- `lit cancel` says so when the run could not be closed, instead of reporting a run that is still active as cancelled.
+- The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.11 — 2026-12-22
 
 - A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.

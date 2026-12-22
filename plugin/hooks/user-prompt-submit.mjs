@@ -427,7 +427,12 @@ function cancelRun(payload, target) {
   const { owned } = target;
   const cleared = owned.corrupt ? 0 : owned.run.parked.length + owned.run.paths.length;
   const run = owned.corrupt ? null : { ...owned.run, status: 'cancelled', parked: [], paths: [], snapshot: null };
-  writeSession(target.payload, { route: null, turnId: payload.turn_id ?? null, activatedAt: Date.now(), stopHeldFor: null, pauseRequested: false, ...(run ? { run } : {}) });
+  const closed = writeSession(target.payload, { route: null, turnId: payload.turn_id ?? null, activatedAt: Date.now(), stopHeldFor: null, pauseRequested: false, ...(run ? { run } : {}) });
+  if (!closed) {
+    emitContext('UserPromptSubmit', [...banner('LIT CONTINUES', 'start-work'),
+      'Show the user this one line exactly as written: LitMuse start-work could not cancel the run, because its record stayed busy. The run is still active; type `lit cancel` again.'].join('\n'));
+    return;
+  }
   dropArmedGoal(payload);
   const goal = cancelOwnedGoal(payload);
   const line = owned.corrupt

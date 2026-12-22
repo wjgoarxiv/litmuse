@@ -257,10 +257,12 @@ function readyRow(payload, run) {
   return rows.find((r) => !r.done && r.depends.every((d) => ticked.has(d)))?.id ?? null;
 }
 
+const notStored = (what) => `LitMuse start-work refused this step and could not store it, because the run's record stayed busy: ${clip(what)}. It is in no list yet: make the same call once more after your next step.`;
+
 /** Records a refused step and returns the message for the model. Parallel lanes park into one record, so the
  * read-modify-write runs under the session lock on the record as it is on disk now. */
 export function park(payload, state, step) {
-  return withSessionLock(payload, () => parkLocked(payload, refreshSession(payload, state), step));
+  return withSessionLock(payload, () => parkLocked(payload, refreshSession(payload, state), step), () => notStored(step.boundary ?? step.command));
 }
 
 function parkLocked(payload, state, step) {
@@ -322,7 +324,7 @@ const RESTORE_CMD = 'npx --yes @litfamily/litmuse@latest restore';
 
 /** Records a step a zero-touch run refused and returns the message for the model. Nothing is parked and nobody is asked. */
 export function skipStep(payload, state, step) {
-  return withSessionLock(payload, () => skipLocked(payload, refreshSession(payload, state), step));
+  return withSessionLock(payload, () => skipLocked(payload, refreshSession(payload, state), step), () => notStored(step.command));
 }
 
 function skipLocked(payload, state, step) {
