@@ -947,7 +947,7 @@ function stored(payload, state) {
 // `untaken`: the replay could not take its steps off the list, so none ran and the record still holds them all.
 function saved(payload, state, reply, untaken = false) {
   if (stored(payload, state)) return reply;
-  if (untaken) return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. No step ran and every step is still parked: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
+  if (untaken) return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. No step ran and every step is still parked. Nothing else in this answer was saved. The list is unchanged: \`lit approve\` runs its [B] steps. Tell the user this.\n${reply}`);
   return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. A step marked \`ran:\` did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
 }
 

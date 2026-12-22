@@ -130,6 +130,7 @@ test('an approved step runs once at most, also when the run record cannot be sav
   const refused = say(payload, 'lit approve x');
   assert.match(refused, /nothing ran/i);
   assert.match(refused, /every step is still parked/);
+  assert.match(refused, /runs its \[B\] steps/);
   assert.doesNotMatch(refused, /off the list/);
   assert.equal(runs(), 0, 'no step runs while its record is busy');
   rmdirSync(`${file}.lock`);
