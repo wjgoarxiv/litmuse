@@ -847,7 +847,7 @@ function replay(payload, state, tier, rows) {
   run.snapshot = null;
   const marked = stored(payload, state);
   Object.assign(run, { parked, snapshot });
-  if (!marked) return { results: ['nothing ran: the run record is busy or cannot be written'], newer: [], dropped: [] };
+  if (!marked) return { results: ['nothing ran: the run record is busy or cannot be written'], newer: [], dropped: [], untaken: true };
   const results = [];
   const dropped = [];
   const failedTurns = new Set();
@@ -944,8 +944,10 @@ function stored(payload, state) {
 }
 
 // Saves the answer; when it could not be saved the reply opens with that, so nothing reads as done that is not.
-function saved(payload, state, reply) {
+// `untaken`: the replay could not take its steps off the list, so none ran and the record still holds them all.
+function saved(payload, state, reply, untaken = false) {
   if (stored(payload, state)) return reply;
+  if (untaken) return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. No step ran and every step is still parked: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
   return capText(`LitMuse start-work: this answer could not be saved, because the run record is busy or cannot be written. A step marked \`ran:\` did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type \`lit approve\` to see where the run stands.\n${reply}`);
 }
 
@@ -984,7 +986,7 @@ export function answerPrompt(payload, state) {
       out.push(`\`${payload.prompt.trim()}\` had no shown [${tier}] step to run, so nothing ran. Here is the list; it is now the one the next answer runs:`);
     } else {
       const listed = (run.snapshot?.steps ?? []).filter((s) => s.tier === tier).length;
-      const { results, newer, dropped } = replay(payload, state, tier, rows);
+      const { results, newer, dropped, untaken } = replay(payload, state, tier, rows);
       if (newer.length) {
         const one = newer.length === 1;
         const names = newer.slice(0, 3).map((s) => codeSpan(visible(clip(s.command)))).join(', ');
@@ -1005,7 +1007,7 @@ export function answerPrompt(payload, state) {
       const after = 'Whatever is still parked is listed again:';
       const budget = CONTEXT_BYTES - REPLY_RESERVE - jsonBytes(frame([...out, head, after, inbox]));
       out.push(head, ...fitResults(results, budget), after, inbox);
-      const reply = saved(payload, state, approvalReply(run, out));
+      const reply = saved(payload, state, approvalReply(run, out), untaken);
       appendLedger(payload, { kind: 'event', event: `answer.${hit.word}` });
       return reply;
     }
