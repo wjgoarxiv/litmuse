@@ -38,7 +38,7 @@ npx @litfamily/litmuse@latest install
 | Approvals | 아니요 | LitMuse의 훅 10개와 에이전트 11개를 Muse가 실행해도 되는지 |
 | Rules file | 예 | Muse 규칙 파일에 짧은 LitFamily 구역을 넣을지 |
 | Auto handoff | 지금 설정 유지 (처음에는 꺼져 있고, 40%가 무난합니다) | 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸지, 끔부터 99%까지 |
-| Extensions | 아니요 | 발표자료, 문서, 그림, 영상을 만드는 스킬 열 개를 지금 설치할지 |
+| Extensions | 아니요 | 발표자료, 문서, 엑셀, 그림, 웹 화면, 영상, 3D 장면을 만드는 스킬 17개를 지금 설치할지 |
 
 **Approvals에서는 `y`를 누르세요.** Muse는 사용자가 승인한 뒤에만 플러그인의 훅과 에이전트를 실행하는데, `lit`이라는 말을
 알아듣는 것이 바로 훅입니다. 승인하지 않으면 스킬과 명령은 쓸 수 있어도 `lit`으로 시작하는 요청, 실행 가드, 핸드오프 기록은
@@ -62,7 +62,7 @@ npx @litfamily/litmuse@latest install
 
 ```text
 Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes @litfamily/litmuse@latest install --agent"를 실행하면 같은 단계가 나와.
-공식 npm 패키지 @litfamily/litmuse만 쓰고 다른 출처는 더하지 마. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
+공식 npm 패키지 @litfamily/litmuse만 쓰고 다른 출처는 더하지 마. 다만 3번에서 내가 분명히 예라고 답한 묶음은 예외야. 훅 승인, 신뢰, 로그인은 나 대신 하지 마.
 1. Node.js 20 이상과 muse가 PATH에 있는지 확인해 (muse --version).
 2. 미리 보기: npx --yes @litfamily/litmuse@latest install --dry-run
    무엇이 바뀌는지 보여 줘.
@@ -70,12 +70,14 @@ Meta Muse Code용 LitFamily 플러그인인 LitMuse를 설치해 줘. "npx --yes
    - 모두 기본값으로 할까? (예)
    - Muse 사용자 규칙 파일에 짧은 LitFamily 블록을 넣을까? (예, 넣지 않으려면 아래의 모든 install, update 명령에 --no-agent-file 추가, 한 번의 실행에만 적용돼)
    - LitMuse 훅과 에이전트를 승인할까? (아니요, muse plugins approve 명령은 내가 직접 실행해)
-   - LitFamily 확장(덱, 문서, 그림 등)을 지금 설치할까? (아니요; 설치기는 터미널 앞의 사람에게만 묻고 --yes는 답이 아닙니다. 나중에 "extensions install --all"로 추가하며, 그때 y/N을 묻습니다)
+   - github.com/wjgoarxiv/wjgoarxiv-skills의 wjgoarxiv-skills 묶음(발표자료, 문서, 엑셀, 그림, 웹 화면, 커버, 영상, 3D 장면을 만드는 스킬 17개; 3D 렌더링에는 Blender가 필요하고 묶음은 이를 설치하지 않아)을 설치할까? (아니요; 답이 없거나 "모두 기본값"이면 아니요야. 아무것도 설치하지 말고 더 말하지 마)
    - 컨텍스트가 몇 퍼센트 찼을 때 인계 메모를 쓸까, 1에서 99 사이 또는 끔? (끔, 퍼센트를 정하려면 install 명령에 --auto-handoff 40 추가, 40이 무난한 시작값이고 모든 프로젝트에 적용돼)
    - 모든 프로젝트에 설치할까? (예, 지금 프로젝트에만 하려면 --scope project 추가)
    아이콘 글꼴도 알려 줘: install과 update는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf와 라이선스 파일을 macOS는 ~/Library/Fonts, Linux는 ${XDG_DATA_HOME:-~/.local/share}/fonts 에 추가해. 묻지 않고 옵션도 필요 없어. Windows에서는 추가하지 않아. 내려받기가 실패해도 한 줄만 출력하고 설치는 끝까지 가.
    내가 보게 될 화면도 알려 줘: 상태 카드야. 옵션 없이 쓸 수 있고, 내 터미널에서 npx --yes @litfamily/litmuse@latest status --card 를 실행하면 돼.
 4. 내가 좋다고 하면 설치: npx --yes @litfamily/litmuse@latest install --yes
+   묶음은 내가 분명히 예라고 했을 때만, 위 설치가 끝난 뒤에: npx --yes @litfamily/litmuse@latest extensions install --all --yes
+   (git과 muse가 PATH에 있어야 해. STOP이나 FAIL이 나오면 그 줄을 보여 주고 멈춰). 설치 명령의 --yes는 묶음에 대한 동의가 아니야.
    나중에 업데이트: npx --yes @litfamily/litmuse@latest update --yes
 5. 확인: 설치 출력에 ROUND_ENDS: 로 시작하는 줄이 있어야 해. 그다음 npx --yes @litfamily/litmuse@latest doctor 를 실행해.
    "LitMuse doctor: PASS"면 통과야. 내가 승인하기 전에는 "approvals needed"와 종료 코드 1이 정상이야. FAIL로 시작하는 줄이 있으면 실패한 단계니까 그 줄을 보여 주고 멈춰.
@@ -165,9 +167,10 @@ npx @litfamily/litmuse@latest status --card --watch
 
 ## 확장
 
-발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는
-확장 여섯 묶음이 만듭니다. 미리 준비할 것은 없습니다. `lit`을 붙여 발표자료를 부탁하면 Muse가 스킬을 설치할지 한 번 묻고, `y`라고 답하면
+발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상, 3D 장면은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는
+확장 일곱 묶음이 만듭니다. 미리 준비할 것은 없습니다. `lit`을 붙여 발표자료를 부탁하면 Muse가 스킬을 설치할지 한 번 묻고, `y`라고 답하면
 설치한 뒤 바로 만듭니다.
+`3dscenes` 묶음에는 `lit` 전용 말이 없습니다. `npx @litfamily/litmuse@latest extensions install --family 3dscenes`로 추가하거나, 설치할 때 묶음에 예라고 답하세요.
 
 <table>
 <tr><td width="50%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="400" alt="lit-pptx로 만든 현황 발표자료. KPI 줄과 단계별 테스트 증가 막대 차트가 있습니다." /><br /><b>lit-pptx</b> · 발표자료</td><td width="50%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="400" alt="lit-schematic으로 그린 차아염소산나트륨 주입 설비 P&amp;ID. 예시 값으로 그렸다고 적혀 있습니다." /><br /><b>lit-schematic</b> · P&amp;ID</td></tr>
@@ -181,6 +184,7 @@ npx @litfamily/litmuse@latest status --card --watch
 | `figures` | 다이어그램, P&ID와 단면도, 데이터 그래프 |
 | `design` | 웹 화면, 다 만든 화면의 시각 검사 |
 | `video-covers` | 짧은 영상과 README 커버 |
+| `3dscenes` | 3D 장면: 모델, 조명과 재질, 에셋, 웹 뷰어, 점검 (렌더링에는 Blender가 필요하고 설치하지 않음) |
 
 [직접 설치하기, 업데이트, 제거](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#확장)
 

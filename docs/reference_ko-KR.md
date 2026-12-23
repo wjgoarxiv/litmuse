@@ -256,9 +256,9 @@ Muse가 스스로 컴팩션하기 전에 메모를 받으려면 `lit-handoff aut
 
 ## 확장
 
-LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일을 만드는 스킬 열 개(덱, 문서, 시트, 그림, 디자인, 영상 커버)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 터미널에서 `install`과 `update`는 끝에 y/N 한 번으로 열 개를 설치할지 묻고(아니요는 기억하므로 다음 업데이트에서는 묻지 않습니다), 터미널이 없으면 한 줄만 보여 주며, 그런 실행 뒤 첫 Muse 세션에서 한 번 더 알려 줍니다.
+LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니다. 계획, 구현, 검토, 조사, 인계를 비롯해 스킬 표에 있는 일에는 다른 것이 필요 없습니다. 파일과 3D 장면을 만드는 스킬 17개(덱, 문서, 시트, 그림, 디자인, 영상 커버, 3D 장면. 3D 렌더링에는 Blender가 필요하며 설치하지 않습니다)는 확장 선반인 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 LitFamily 확장이며, 쓰는 것을 LitMuse 옆에 함께 설치하면 LitFamily를 온전히 누릴 수 있습니다. 터미널에서 `install`과 `update`는 끝에 y/N 한 번으로 아직 설치하지 않은 것을 설치할지 묻고(처음 열 개를 이미 갖고 아니요라고 한 적 없는 사람에게는 나머지 일곱 개만 묻고)(아니요는 기억하므로 다음 업데이트에서는 묻지 않습니다), 터미널이 없으면 한 줄만 보여 주며, 그런 실행 뒤 첫 Muse 세션에서 한 번 더 알려 줍니다.
 
-스텁마다 id와 `lit` 경로, 카탈로그 항목은 그대로이고, 스텁은 설치한 사본으로 넘기거나, y/N 질문을 한 번 하고 예라는 답을 받으면 설치합니다. 대신 만든 결과물을 내놓는 일은 없습니다.
+처음 열 개는 스텁마다 id와 `lit` 경로, 카탈로그 항목은 그대로이고, 스텁은 설치한 사본으로 넘기거나, y/N 질문을 한 번 하고 예라는 답을 받으면 설치합니다. 대신 만든 결과물을 내놓는 일은 없습니다.
 
 | 묶음 | 스킬 |
 | --- | --- |
@@ -268,6 +268,7 @@ LitMuse의 핵심은 그 자체로 완성되어 있고 혼자서도 돌아갑니
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization |
 | `design` | frontend-ui-ux, visual-qa |
 | `video-covers` | lit-typographic-motion, readme-studio |
+| `3dscenes` | 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant (스텁도 `lit` 경로도 없음, `extensions install --family 3dscenes`로 설치) |
 
 **직접 설치하기.** 이럴 일은 드뭅니다. Muse가 물을 때 예라고 답하거나 아래의 `extensions install`을 쓰면 됩니다. 직접 하려면 선반을 한 번 클론한 뒤, 확장을 하나씩 Muse 사용자 스킬로 설치합니다. wjgoarxiv-skills가 스킬마다 따로 두는 Muse판을 설치하면 됩니다.
 
@@ -301,7 +302,7 @@ muse skills install <path to your wjgoarxiv-skills clone>/variants/litmuse/<skil
 
 </details>
 
-**LitMuse에게 맡기기.** `npx @litfamily/litmuse extensions install <skill>`은 같은 단계를 실행하고, 영수증은 계속 Muse의 잠금 파일입니다. 무언가를 쓰는 명령은 모두 계획부터 보여 줍니다. 터미널에서는 그다음 `Install now? [y/N]`(update와 remove는 `Update now?`, `Remove now?`, Enter는 아니요)을 묻고, 예라고 답하면 두 번째 명령 없이 끝까지 진행합니다. `--yes`는 질문을 건너뜁니다. `--dry-run`, `--json`, CI, 터미널이 없는 실행은 묻지 않고 `--yes` 없이는 아무것도 바꾸지 않습니다. `install`이나 `update`에 붙인 제품 자체의 `--yes`는 확장 묶음 질문에 대한 답이 아니며, 그 질문은 사람에게만 합니다. Muse 세션에서 요청에 설치되지 않은 확장이 필요하면 스텁이 y/N 질문을 한 번 하고, 예라고 답하면 직접 설치한 뒤 이어서 진행합니다. 아니요는 그 세션에서 다시 묻지 않습니다.
+**LitMuse에게 맡기기.** `npx @litfamily/litmuse extensions install <skill>`은 같은 단계를 실행하고, 영수증은 계속 Muse의 잠금 파일입니다. 무언가를 쓰는 명령은 모두 계획부터 보여 줍니다. 터미널에서는 그다음 `Install now? [y/N]`(update와 remove는 `Update now?`, `Remove now?`, Enter는 아니요)을 묻고, 예라고 답하면 두 번째 명령 없이 끝까지 진행합니다. `--yes`는 질문을 건너뜁니다. `--dry-run`, `--json`, CI, 터미널이 없는 실행은 묻지 않고 `--yes` 없이는 아무것도 바꾸지 않습니다. `install`이나 `update`에 붙인 제품 자체의 `--yes`는 확장 묶음 질문에 대한 답이 아니며, 그 질문은 터미널 앞의 사람이 받거나, `install --agent`를 읽은 코딩 에이전트가 사용자에게 합니다. 에이전트는 분명한 예를 받은 뒤에만 `npx --yes @litfamily/litmuse@latest extensions install --all --yes`를 실행합니다. Muse 세션에서 요청에 설치되지 않은 확장이 필요하면 스텁이 y/N 질문을 한 번 하고, 예라고 답하면 직접 설치한 뒤 이어서 진행합니다. 아니요는 그 세션에서 다시 묻지 않습니다.
 
 <details>
 <summary><code>extensions</code> 명령과 각각이 살피는 것</summary>

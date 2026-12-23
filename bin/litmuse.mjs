@@ -55,8 +55,8 @@ Commands
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
   rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here]
                [--since 7d] [--max 12] [--session <id>]
-  extensions   list | check | install | update | remove | prune-backups | prune-versions: the ten LitFamily
-               extensions as Muse user skills (litmuse extensions help; writes only with --yes)
+  extensions   list | check | install | update | remove | prune-backups | prune-versions: the LitFamily
+               extensions (decks to 3D scenes) as Muse user skills (litmuse extensions help; writes only with --yes)
   agent-file   project [--dir <path>]: add or refresh the marked LitFamily block in this repo's AGENTS.md
   public-read  <https url> [--json]: read one public page; a login wall or challenge is a STOP, never the text
   invite       [@id]: record who invited you, on this machine only (cosmetic club look; nothing is sent)

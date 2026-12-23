@@ -42,7 +42,7 @@ The installer shows every place it will write to, then asks up to four short que
 | Approvals | No | Let Muse run LitMuse's 10 hooks and 11 agents |
 | Rules file | Yes | A short LitFamily block in Muse's own rules file |
 | Auto handoff | Keeps your setting (off at first; 40% is a good start) | At what share of the context LIT writes a handoff note, off to 99% |
-| Extensions | No | The ten skills that make decks, documents, figures and films |
+| Extensions | No | The 17 skills that make decks, documents, sheets, figures, web pages, films and 3D scenes |
 
 **Press `y` at Approvals.** Muse runs a plugin's hooks and agents only after you approve them, and the word `lit` is
 read by a hook. Without the approval the skills and commands are there, but a plain `lit` request, the run guard and the
@@ -67,7 +67,7 @@ Paste this into a coding agent opened in any folder:
 
 ```text
 Install LitMuse, the LitFamily plugin for Meta's Muse Code. "npx --yes @litfamily/litmuse@latest install --agent" prints these same steps.
-Use only the official npm package @litfamily/litmuse; add no other source, and do not approve hooks, trust or sign-in for me.
+Use only the official npm package @litfamily/litmuse; add no other source, except the pack in step 3 after my explicit yes to it, and do not approve hooks, trust or sign-in for me.
 1. Check that Node.js 20 or newer and muse are on PATH (muse --version).
 2. Preview: npx --yes @litfamily/litmuse@latest install --dry-run
    Show me what it would change.
@@ -75,12 +75,14 @@ Use only the official npm package @litfamily/litmuse; add no other source, and d
    - Keep every default? (yes)
    - Add the short LitFamily block to Muse's user rules file? (yes; for no, add --no-agent-file to every install and update command below; it lasts one run)
    - Approve the LitMuse hooks and agents? (no; I run the muse plugins approve commands myself)
-   - Install the LitFamily extensions (decks, documents, figures and the rest) now? (no; the installer asks only a person at a terminal, and --yes is not an answer; I add them later with "extensions install --all", which asks y/N)
+   - Install the wjgoarxiv-skills pack from github.com/wjgoarxiv/wjgoarxiv-skills (17 skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes; rendering 3D needs Blender, which the pack does not install)? (no; no answer, or "keep every default", means no: install nothing and say nothing more about it)
    - At what percent of context should LIT write a handoff note, 1 to 99 or off? (off; for a percent, add --auto-handoff 40 to the install line, 40 is a good start; it holds for every project)
    - Install for every project? (yes; for the current project only, add --scope project)
    Tell me about the icon font: install and update add SymbolsNerdFontMono-Regular.ttf and its licence file to ~/Library/Fonts on macOS or ${XDG_DATA_HOME:-~/.local/share}/fonts on Linux, only when no icon font is here. They ask nothing and take no flag for it. On Windows they add none. A failed download prints one line and the install still succeeds.
    Tell me what I will see: the status card. It needs no flag; I run npx --yes @litfamily/litmuse@latest status --card in my own terminal.
 4. Wait for my yes, then install: npx --yes @litfamily/litmuse@latest install --yes
+   Only if I said an explicit yes to the pack, and only after that install finished: npx --yes @litfamily/litmuse@latest extensions install --all --yes
+   (it needs git and muse on PATH; on STOP or FAIL show me the lines and stop). The install line's --yes is never consent to the pack.
    Later updates: npx --yes @litfamily/litmuse@latest update --yes
 5. Check: the install must print a line that starts with ROUND_ENDS:. Then run npx --yes @litfamily/litmuse@latest doctor
    It passes with "LitMuse doctor: PASS". Until I approve, "approvals needed" and exit code 1 are expected. A FAIL line is a failed step: show me the lines and stop.
@@ -172,9 +174,10 @@ Prefer to be asked? `npx @litfamily/litmuse@latest config autonomy ask` collects
 
 ## Extensions
 
-Slides, Word reports, Excel sheets, figures, web pages and short films come from six extra families on the
+Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seven extra families on the
 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up: ask for a deck
 with `lit`, Muse asks once whether to install the skill, and after your `y` it installs it and makes the deck.
+The `3dscenes` family has no `lit` word of its own: add it with `npx @litfamily/litmuse@latest extensions install --family 3dscenes`, or say yes to the pack at install.
 
 <table>
 <tr><td width="50%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="400" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="50%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="400" alt="A lit-schematic P&amp;ID of a hypochlorite dosing skid, marked as a worked example with invented values." /><br /><b>lit-schematic</b> · a P&amp;ID</td></tr>
@@ -188,6 +191,7 @@ with `lit`, Muse asks once whether to install the skill, and after your `y` it i
 | `figures` | Diagrams, P&IDs and cutaways, plots of your data |
 | `design` | Web pages, and a visual check of a finished one |
 | `video-covers` | Short films and README covers |
+| `3dscenes` | 3D scenes: models, looks, assets, web viewers and checks (rendering needs Blender, which is not installed) |
 
 [Installing by hand, updating and removing them](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#extensions)
 

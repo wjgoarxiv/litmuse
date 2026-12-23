@@ -262,9 +262,9 @@ The snapshot names the trigger, the session, the route, the plan with its open r
 
 ## Extensions
 
-LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The ten skills that make files (decks, documents, sheets, figures, design and video covers) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. In a terminal, `install` and `update` offer the ten with one y/N at the end. A No is remembered, so the next update does not ask. Without a terminal they print one line, and the first Muse session after such a run says it once more.
+LitMuse's core is complete and works on its own: planning, building, review, research, handoffs and the rest of the skills table need nothing else. The 17 skills that make files and 3D scenes (decks, documents, sheets, figures, design, video covers and 3D scenes; rendering 3D needs Blender, which they do not install) are LitFamily extensions on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); install the ones you use alongside LitMuse to get the full LitFamily experience. In a terminal, `install` and `update` offer the ones not installed yet with one y/N at the end. Someone who has the first ten and never said No is asked only about the other seven. A No is remembered, so the next update does not ask. Without a terminal they print one line, and the first Muse session after such a run says it once more.
 
-Each stub keeps the id, its `lit` routes and its catalog entry, and either hands over to your installed copy or asks you one y/N question and installs it after a yes. It never builds a stand-in.
+Each of the first ten keeps a same-name stub that keeps the id, its `lit` routes and its catalog entry, and either hands over to your installed copy or asks you one y/N question and installs it after a yes. It never builds a stand-in.
 
 | Family | Skills |
 | --- | --- |
@@ -274,6 +274,7 @@ Each stub keeps the id, its `lit` routes and its catalog entry, and either hands
 | `figures` | lit-diagram-drawer, lit-schematic, lit-scientific-visualization |
 | `design` | frontend-ui-ux, visual-qa |
 | `video-covers` | lit-typographic-motion, readme-studio |
+| `3dscenes` | 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant (no stub and no `lit` route: install them with `extensions install --family 3dscenes`) |
 
 **Install one by hand.** You rarely need this: say yes when Muse asks, or use `extensions install` below. Clone the shelf once, then install each extension on its own into Muse's user skills, from the Muse edition that wjgoarxiv-skills keeps for it.
 
@@ -307,7 +308,7 @@ To update, run the three lines again. To remove one, run the second line and the
 
 </details>
 
-**Let LitMuse run the lines.** `npx @litfamily/litmuse extensions install <skill>` runs the same steps and keeps Muse's lock as the receipt. Every verb that writes first prints its plan. In a terminal it then asks `Install now? [y/N]` (`Update now?` and `Remove now?` for the others; Enter means No), and a yes does the whole job with no second command. `--yes` skips the question; `--dry-run`, `--json`, CI and a run with no terminal never ask and change nothing without `--yes`. The product's own `--yes` on `install` or `update` is not an answer to the pack question, which is only asked of a person. In a Muse session, when a request needs an extension that is not installed, the stub asks you one y/N question and, on a yes, runs the install itself and carries on; a No is not asked again in that session.
+**Let LitMuse run the lines.** `npx @litfamily/litmuse extensions install <skill>` runs the same steps and keeps Muse's lock as the receipt. Every verb that writes first prints its plan. In a terminal it then asks `Install now? [y/N]` (`Update now?` and `Remove now?` for the others; Enter means No), and a yes does the whole job with no second command. `--yes` skips the question; `--dry-run`, `--json`, CI and a run with no terminal never ask and change nothing without `--yes`. The product's own `--yes` on `install` or `update` is not an answer to the pack question, which is asked of a person at a terminal, or by a coding agent that reads `install --agent` and asks its user; the agent runs `npx --yes @litfamily/litmuse@latest extensions install --all --yes` only after an explicit yes. In a Muse session, when a request needs an extension that is not installed, the stub asks you one y/N question and, on a yes, runs the install itself and carries on; a No is not asked again in that session.
 
 <details>
 <summary>The <code>extensions</code> verbs and what each one checks</summary>
