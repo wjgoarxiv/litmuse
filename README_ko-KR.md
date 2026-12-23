@@ -173,7 +173,7 @@ npx @litfamily/litmuse@latest status --card --watch
 `3dscenes` 묶음에는 `lit` 전용 말이 없습니다. `npx @litfamily/litmuse@latest extensions install --family 3dscenes`로 추가하거나, 설치할 때 묶음에 예라고 답하세요.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="400" alt="lit-pptx로 만든 현황 발표자료. KPI 줄과 단계별 테스트 증가 막대 차트가 있습니다." /><br /><b>lit-pptx</b> · 발표자료</td><td width="50%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="400" alt="lit-schematic으로 그린 차아염소산나트륨 주입 설비 P&amp;ID. 예시 값으로 그렸다고 적혀 있습니다." /><br /><b>lit-schematic</b> · P&amp;ID</td></tr>
+<tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="260" alt="lit-pptx로 만든 현황 발표자료. KPI 줄과 단계별 테스트 증가 막대 차트가 있습니다." /><br /><b>lit-pptx</b> · 발표자료</td><td width="33%" valign="top"><img src="./docs/assets/parity/pid-reactor-feed.webp" width="260" alt="기기를 실제 모양대로 그린 반응기 공급 계통 P&amp;ID. 원료 탱크 TK-101, 펌프 P-101, 가열기 E-101, 교반 반응기 R-101, 제어 밸브 TV-201과 LV-101, 안전 밸브 PSV-101, 범례와 표제란이 있습니다." /><br /><b>lit-schematic</b> · P&amp;ID, 팩의 예시</td><td width="33%" valign="top"><img src="./docs/assets/parity/3d-lab-rig.webp" width="260" alt="가스 하이드레이트 실험 장치를 실사처럼 렌더한 그림. 빨간 가스 실린더, 시린지 펌프와 가스 크로마토그래프, 유리 수조 속 뷰 셀이 놓인 실험대가 있고, 검은 호스 두 가닥으로 수조에 연결한 칠러가 있습니다." /><br /><b>3d-plant</b> · P&amp;ID로 만든 3D 렌더, 팩의 예시</td></tr>
 </table>
 
 | 묶음 | 만드는 것 |

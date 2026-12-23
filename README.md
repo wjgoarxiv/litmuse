@@ -180,7 +180,7 @@ with `lit`, Muse asks once whether to install the skill, and after your `y` it i
 The `3dscenes` family has no `lit` word of its own: add it with `npx @litfamily/litmuse@latest extensions install --family 3dscenes`, or say yes to the pack at install.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="400" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="50%" valign="top"><img src="./docs/assets/parity/lit-schematic-pid.png" width="400" alt="A lit-schematic P&amp;ID of a hypochlorite dosing skid, marked as a worked example with invented values." /><br /><b>lit-schematic</b> · a P&amp;ID</td></tr>
+<tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="260" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="33%" valign="top"><img src="./docs/assets/parity/pid-reactor-feed.webp" width="260" alt="P&amp;ID of a reactor feed train with the equipment drawn in its real shape: feed tank TK-101, pump P-101, heater E-101, stirred reactor R-101, control valves TV-201 and LV-101, relief valve PSV-101, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID, pack example</td><td width="33%" valign="top"><img src="./docs/assets/parity/3d-lab-rig.webp" width="260" alt="Photoreal render of a gas hydrate lab rig: a red gas cylinder, a bench with a syringe pump, a gas chromatograph and a view cell in a glass water bath, and a chiller joined to the bath by two black hoses." /><br /><b>3d-plant</b> · a 3D render from a P&amp;ID, pack example</td></tr>
 </table>
 
 | Family | What it makes |
