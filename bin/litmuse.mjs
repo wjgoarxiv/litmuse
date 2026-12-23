@@ -83,6 +83,7 @@ Options
   --permission-mode <m>  install, update: safe, balanced or yolo; prints the Muse flag for it (writes no Muse setting)
   --json       Machine-readable output (doctor, models)
   --no-agent-file  install: leave Muse's user rules file alone for this run
+  --allow-downgrade  install: put this copy in place even when a newer LitMuse is installed
   --offline    Skip the npm update check
   --discard-modified  uninstall: also remove a bundle edited after install
   --exact      restore: also remove files made since the snapshot

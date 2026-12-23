@@ -388,3 +388,22 @@ test('B12 doctor names both versions and the @latest update line when the comman
   assert.ok(row.includes(OWN), row);
   assert.ok(lines.join('\n').includes('npx @litfamily/litmuse@latest update'), lines.join('\n'));
 });
+
+test('an older copy does not replace a newer install unless --allow-downgrade says so', async () => {
+  const { env } = sandbox();
+  assert.equal(await install({ env, flags: { yes: true }, print: () => {} }), 0);
+  const owner = join(env.XDG_DATA_HOME, 'litmuse', 'bundle', '.litmuse-owner.json');
+  const newer = JSON.stringify({ ...JSON.parse(readFileSync(owner, 'utf8')), version: '99.0.0' });
+  writeFileSync(owner, newer);
+  const calls = mutating(museCalls(env)).length;
+  for (const flags of [{ yes: true, approve: true }, { dryRun: true }]) {
+    const out = collect();
+    assert.equal(await install({ env, flags, print: out.print }), 1);
+    assert.match(out.text(), /older than the installed 99\.0\.0/);
+    assert.match(out.text(), /@litfamily\/litmuse@latest install/);
+  }
+  assert.equal(readFileSync(owner, 'utf8'), newer);
+  assert.equal(mutating(museCalls(env)).length, calls);
+  assert.equal(await install({ env, flags: { yes: true, allowDowngrade: true }, print: () => {} }), 0);
+  assert.notEqual(JSON.parse(readFileSync(owner, 'utf8')).version, '99.0.0');
+});
