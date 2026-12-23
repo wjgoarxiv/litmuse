@@ -53,7 +53,8 @@ const rewind = (args) => {
   let out = '';
   let err = '';
   const status = runRewindCli(args, CWD, { env: { ...process.env, NO_COLOR: '1' }, stdout: { isTTY: false, columns: 100, write: (c) => { out += c; } }, stderr: { write: (c) => { err += c; } } });
-  return { status, out, err };
+  // The header prints the current minute, and two runs can fall on either side of one.
+  return { status, out: out.replace(/\b\d\d-\d\d \d\d:\d\d\b/gu, 'MM-DD HH:MM'), err };
 };
 
 test('B a language word after --recap picks the language, never a session id', () => {
