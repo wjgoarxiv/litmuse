@@ -82,6 +82,8 @@ test('the first Muse session after an install carries the notice once; later ses
   assert.match(first, /LitFamily extensions/);
   assert.ok(first.includes(SHELF) && first.includes(LINE), 'shelf and install line reach the model');
   assert.match(first, /once/i);
+  assert.match(first, /seventeen skills that make files \(decks, documents, sheets, figures, design, video covers and 3D scenes: /);
+  for (const id of [...Object.keys(MOVED), '3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant']) assert.ok(first.includes(id), id);
   assert.equal(sessionStart(env, 'ext-first', 'resume'), first, 'a resume of that session keeps byte-identical context');
   assert.equal(sessionStart(env, 'ext-first', 'compact'), first, 'and so does a compaction');
   const second = sessionStart(env, 'ext-second');

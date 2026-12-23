@@ -14,19 +14,21 @@ export const GENERIC_LINE = installLine({ folder: 'variants/litmuse/<skill>' });
 // wjgoarxiv-skills/runtime, so nothing reads this folder any more.
 export const leftoverRuntime = (data) => join(data, 'runtime');
 
-const ids = () => Object.keys(MOVED).join(', ');
+// The 3D scenes skills came later and have no stub here, so MOVED does not list them.
+const THREE_D = ['3d-director', '3d-build', '3d-lookdev', '3d-assets', '3d-web', '3d-review', '3d-plant'];
+const ids = () => [...Object.keys(MOVED), ...THREE_D].join(', ');
 
 // The install and update notice: plain lines, no colour, about eight of them.
 export function extensionsNotice({ leftovers = [] } = {}) {
   const lines = [
     'LitFamily extensions',
     "  LitMuse's core is complete and works on its own.",
-    '  Ten skills that make files (decks, documents, sheets, figures, design and video covers) are now LitFamily extensions,',
+    '  Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes) are now LitFamily extensions,',
     `  kept on the extension shelf ${SHELF}.`,
     '  Install the ones you use, alongside LitMuse, to get the full LitFamily experience:',
     `    git clone ${SHELF}`,
     `    ${GENERIC_LINE}`,
-    `  The ten: ${ids()}.`,
+    `  The skills: ${ids()}.`,
   ];
   for (const dir of leftovers) {
     lines.push(`  An earlier LitMuse set up engines for them in ${dir}.`);
@@ -40,7 +42,7 @@ export function firstSessionContext({ version, leftovers = [] }) {
   const left = leftovers.length
     ? ` Also say that an earlier LitMuse set up engines for those skills in ${leftovers.map((d) => `\`${d}\``).join(' and ')}; nothing reads that folder now (an extension they install sets up its own engines), so they can delete it to free the space.`
     : '';
-  return `This is the first session after LitMuse ${version} was installed or updated. In your first reply, before anything else, tell the user once, in their language and in a few short lines: LitMuse's core is complete and works on its own; ten skills that make files (decks, documents, sheets, figures, design and video covers: ${ids()}) are now LitFamily extensions, kept on the extension shelf ${SHELF}; installing the ones they use alongside LitMuse gives the full LitFamily experience, with \`git clone ${SHELF}\` and then \`${GENERIC_LINE}\`.${left} Do not repeat it later in the session.`;
+  return `This is the first session after LitMuse ${version} was installed or updated. In your first reply, before anything else, tell the user once, in their language and in a few short lines: LitMuse's core is complete and works on its own; seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes: ${ids()}) are now LitFamily extensions, kept on the extension shelf ${SHELF}; installing the ones they use alongside LitMuse gives the full LitFamily experience, with \`git clone ${SHELF}\` and then \`${GENERIC_LINE}\`.${left} Do not repeat it later in the session.`;
 }
 
 export function noticePath(env = process.env) {
