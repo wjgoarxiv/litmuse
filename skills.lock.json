@@ -670,12 +670,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 54065,
-        "sha256": "45781d6f0fb32134ace62c8bd4faa5bba1c7e84d01db488d99e1d64730f3c902"
+        "bytes": 54177,
+        "sha256": "8cfdf350add3f1d412c221a3d793f2eda39ba78c890781e53040c6ece1c890c3"
       },
       "files": 4,
-      "bytes": 64988,
-      "sha256": "1a9e11adfa1848dbe18be62ff1f0e0683dda7c90e4edef75abae2fb5708882b2"
+      "bytes": 65100,
+      "sha256": "0bb0a75f2fc24adb435a8b9c154eb5d02d0469a418741fcb85a8c2271a64d9ca"
     },
     "structural-search": {
       "skillMd": {
@@ -801,6 +801,8 @@
     "plugin/hooks/lib/auto-handoff.mjs",
     "plugin/hooks/lib/autopilot.mjs",
     "plugin/hooks/lib/check-back.mjs",
+    "plugin/hooks/lib/code-tokens.mjs",
+    "plugin/hooks/lib/code-values.mjs",
     "plugin/hooks/lib/common.mjs",
     "plugin/hooks/lib/context-usage.mjs",
     "plugin/hooks/lib/continuation.mjs",
@@ -817,6 +819,7 @@
     "plugin/hooks/lib/lit-session.mjs",
     "plugin/hooks/lib/moved.mjs",
     "plugin/hooks/lib/next-step.mjs",
+    "plugin/hooks/lib/plain-forms.mjs",
     "plugin/hooks/lib/plan-notice.mjs",
     "plugin/hooks/lib/policy.mjs",
     "plugin/hooks/lib/prune.mjs",
@@ -835,6 +838,7 @@
     "plugin/hooks/lib/snapshot.mjs",
     "plugin/hooks/lib/stack-moves.mjs",
     "plugin/hooks/lib/stage.mjs",
+    "plugin/hooks/lib/started-commands.mjs",
     "plugin/hooks/lib/suggest.mjs",
     "plugin/hooks/lib/workflow-stack.mjs",
     "plugin/hooks/lib/zero-touch.mjs",

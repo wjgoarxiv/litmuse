@@ -698,7 +698,7 @@ test('F2 #10: ask mode refuses a command over 4096 bytes at once, never parks or
 // A fresh checkout (a worktree the run made) gives tracked files a new time but the same bytes. A file whose exact bytes git
 // stored as an object before the run started is the project's own text, not a script this run wrote. Nothing git reports
 // (status, log, committer dates, the index) takes part, so none of it can vouch for a script the run wrote.
-const STARTS = 'import { execFileSync } from "node:child_process";\nexecFileSync(process.execPath, ["-e", "0"]);\n';
+const STARTS = 'import { execFileSync } from "node:child_process";\nexecFileSync("git", ["push"]);\n';
 const gitIn = (cwd, args, env = {}) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
 const later = () => new Date(Date.now() + 2000);
 const pauseMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

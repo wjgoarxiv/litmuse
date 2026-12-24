@@ -178,8 +178,8 @@ a briefed plan. That start is the approval of the plan as it reads at that momen
     first), and grants the shown path boundaries. With no inbox shown yet, it runs nothing and draws the list first.
     When a step of that tier was parked after the list was shown, it runs nothing and draws the list as it is now:
     show that list to the user as given. A step whose named file changed after it parked is dropped, not run, and
-    the reply names it and the file. A list shown more than 30 minutes ago is not run either: the reply draws the
-    list as it is now, and the next answer runs that one.
+    the reply names it and the file. A list shown more than 30 minutes ago is not run either (unless it is all git
+    pushes and tags and nothing moved): the reply draws the list as it is now, and the next answer runs that one.
   - `lit approve x`: typed exactly, also runs the shown tier X steps, by the same rules. Near misses run nothing.
   - `lit deny` (`lit 거절`): drops every parked step, keeps those exact commands refused for the run and says how many
     it dropped; with no run open it says it cleared 0.
@@ -208,8 +208,8 @@ a briefed plan. That start is the approval of the plan as it reads at that momen
   the rows done, the BLOCKED reasons, the skipped steps as commands the user can run, and
   `npx --yes @litfamily/litmuse@latest restore <run id> [--exact]`, which puts the project back as it was at the
   start. A fully ticked run whose Done-when check passes closes as complete with the same two lists added. When git is
-  missing, or the project passes 500 MB or 50,000 files, the run says once that it has no snapshot and uses the
-  parking guard described above.
+  missing, the run says once that it has no snapshot and uses the parking guard described above. Past 500 MB or 50,000
+  files the snapshot leaves out the largest folders, which the start note names.
 
 ### Pause, resume, cancel
 

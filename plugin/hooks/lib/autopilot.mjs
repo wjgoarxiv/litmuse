@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, refreshSession, rowNote, safeId, withSessionLock, workspaceOf, writeSession } from './common.mjs';
 import { readStage, recordRoute, recordWaiting, stageFile } from './stage.mjs';
 import { CHECK_ALLOWLIST, FALSIFY_TIMEOUT_MS, GOAL_SELF_END } from './goal.mjs';
-import { NETWORK_READ_WHY, classifyCommand, classifyWrite, heldIsOutward, tokenize, within } from './shell-verdict.mjs';
+import { NETWORK_READ_WHY, classifyCommand, classifyWrite, tokenize, within } from './shell-verdict.mjs';
 import { MAX_GUARD_BYTES, MAX_SKIPPED_STEPS, RULE, readAutonomyMode, shapeRule, zeroTouchShell, zeroTouchWrite } from './zero-touch.mjs';
+import { plainForms } from './plain-forms.mjs';
 import { takeSnapshot } from './snapshot.mjs';
 import { finishRunFrame } from './stack-moves.mjs';
 import { finalizeLane, recordParked } from './stage.mjs';
@@ -194,6 +195,7 @@ export function startNote(run, short = false) {
   if (!intact) lines.push('The plan\'s Run charter or Scope roots lines changed after the approval question, so this run has project grants only. Say so to the user in one line of your first reply.');
   if (zeroTouchOn(run)) {
     lines.push(ZERO_TOUCH_NOTE);
+    if (leftOutText(run)) lines.push(`The snapshot ${leftOutText(run)}; a change or a delete in there cannot be undone. This run refuses to delete those folders whole.`);
   } else {
     if (run.autonomyNote) lines.push(`${run.autonomyNote} Say so to the user in one line of your first reply.`);
     lines.push('A step the guard parks is set aside for the user\'s one wrap-up answer: continue with the next row instead of stopping to ask. When a row needs one, make the call even for a push, tag, publish or version bump: the guard parks it as tier X with its command and folder and the inbox lists it. Write `BLOCKED: <reason>` under a row a user answer can unblock and `IMPOSSIBLE: <reason>` under one no answer can, only when no call can be made for it, then move on.');
@@ -227,6 +229,8 @@ export function guardContext(payload, run) {
     denied: run.denied,
     env: process.env,
     since: run.startedAt,
+    leftOut: run.checkpoint?.left_out ?? [],
+    largeIn: run.checkpoint?.large_in ?? [],
   };
 }
 
@@ -285,8 +289,20 @@ function parkLocked(payload, state, step) {
   if (known) {
     known.asked += 1;
     known.seen = Date.now();
+    // A file the step names changed since it parked: the step the answer is for is the one as it stands now, so
+    // its stamps are taken again and it leaves the shown list; the list shows it again before an answer runs it.
+    let changed = false;
+    try { changed = !known.held && changedTargets(known).length > 0; } catch { changed = false; }
+    if (changed) {
+      known.targets = parkedTargets(step.command, step.cwd);
+      if (run.snapshot?.steps?.some((s) => s.id === known.id)) {
+        run.snapshot.steps = run.snapshot.steps.filter((s) => s.id !== known.id);
+        run.snapshot.digest = snapshotDigest(run.snapshot.steps);
+        run.snapshot.at = known.seen;
+      }
+    }
     writeSession(payload, state);
-    return `LitMuse start-work: this step is already parked (asked ${known.asked} times): ${clip(step.command)}. Do not retry it; continue with the next row.`;
+    return `LitMuse start-work: this step is already parked (asked ${known.asked} times): ${clip(step.command)}. Do not retry it; continue with the next row.${changed ? ' A file it names changed since it parked, so it left the last shown list: it will be shown again before an answer can run it.' : ''}`;
   }
   const held = Boolean(step.held);
   const key = held ? 'held' : step.tier;
@@ -364,8 +380,14 @@ function skippedText(run, root) {
   return `Skipped, not run (${steps.length}); run any you want yourself:\n${lines.join('\n')}${more}`;
 }
 
+const leftOutText = (run) => {
+  const dirs = [...new Set([...(run.checkpoint?.left_out ?? []), ...(run.checkpoint?.large_in ?? [])])];
+  if (!dirs.length) return '';
+  const named = dirs.slice(0, 5).map((dir) => `${run.checkpoint.left_out?.includes(dir) ? '' : 'files over 5 MB in '}\`${dir || 'the project folder'}\``).join(', ');
+  return `leaves out ${named}${dirs.length > 5 ? ` and ${dirs.length - 5} more (listed in the run record)` : ''}`;
+};
 const restoreLine = (run) => (run.checkpoint?.ok
-  ? `To put the project back as it was when the run started, run \`${RESTORE_CMD} ${run.id}\` in the project folder (add \`--exact\` to also remove files made since).`
+  ? `To put the project back as it was when the run started, run \`${RESTORE_CMD} ${run.id}\` in the project folder (add \`--exact\` to also remove files made since). What it replaces or removes first is kept in \`.litmuse/restored-over/\`.${leftOutText(run) ? ` The restore point ${leftOutText(run)}; a change or a delete in there cannot be undone.` : ''}`
   : '');
 
 // The report a zero-touch run ends with: rows done, BLOCKED rows with their reasons, rows no row change moved, the skipped
@@ -433,8 +455,9 @@ export function guardShell(payload, state, command, cwd) {
   const ctx = guardContext(payload, state.run);
   const here = cwd ? realOr(resolve(ctx.cwd, cwd)) : ctx.cwd;
   const zero = zeroTouchOn(state.run);
-  // Checked before any parse, in both modes: a command this long is refused, never parked or allowed.
-  if (Buffer.byteLength(command) > MAX_GUARD_BYTES) {
+  // Checked before any rule, in both modes: a command this long is refused, never parked or allowed.
+  // In a zero-touch run its length is that of its plain forms: a long document written with `cat` is a short command.
+  if (Buffer.byteLength(command) > MAX_GUARD_BYTES && (!zero || plainForms(command).some((form) => Buffer.byteLength(form) > MAX_GUARD_BYTES))) {
     const split = 'Split it into shorter commands, or write it to a script file in the project and run that.';
     if (zero) return { message: `${skipStep(payload, state, { command: `${command.slice(0, 200)}… (${Buffer.byteLength(command)} bytes)`, cwd: here, rule: RULE.tooLong, tool: 'bash' })} ${split}` };
     return { message: `LitMuse start-work refused this step and did not store it: the command is over ${MAX_GUARD_BYTES} bytes, longer than the guard reads. ${split} Continue with the next row.` };
@@ -540,6 +563,36 @@ function fitResults(results, budget) {
 // The short digest the inbox shows for its list; replay refuses a snapshot whose steps no longer hash to it.
 export const snapshotDigest = (steps) => hash(JSON.stringify(steps)).slice(0, 12);
 
+// What a parked `git push` or `git tag` would send or mark, as a digest of the branches, tags and HEAD it
+// reads; null for any other step, whose code or files may have changed since it was shown. A shown list older
+// than 30 minutes may still run when it is still the queue and every step's digest is unchanged.
+const REFS_STEP = /^git(?:[ \t]+-C[ \t]+([\w./@-]+))?[ \t]+(?:push|tag)(?:[ \t]+[^\s;&|]+)*$/u;
+export function refsOf(command, cwd, root) {
+  if (!root) return null;
+  const parsed = tokenize(command);
+  if (!parsed?.segments?.length) return null;
+  let dir = resolve(root, cwd ?? '');
+  const read = [];
+  for (const seg of parsed.segments) {
+    const text = seg.words.map((w) => w.text).join(' ');
+    const cd = /^cd[ \t]+([\w./@-]+)$/u.exec(text);
+    const step = REFS_STEP.exec(text);
+    if (cd) dir = resolve(dir, cd[1]);
+    // `--exec` and `--receive-pack` (git takes any shortened spelling) name a program, and a redirect writes a file.
+    else if (!step || seg.redirects.length || /\s--(?:e|rece)/u.test(text)) return null;
+    else {
+      const at = resolve(dir, step[1] ?? '');
+      for (const args of [['for-each-ref', 'refs/heads', 'refs/tags'], ['config', '--get-regexp', '^(remote|url|branch|push)\\.'], ['rev-parse', 'HEAD'], ['rev-parse', '--symbolic-full-name', 'HEAD']]) {
+        let r;
+        try { r = spawnSync('git', args, { cwd: at, encoding: 'utf8', timeout: 5000 }); } catch { return null; }
+        if (r.status !== 0 && !(args[0] === 'config' && r.status === 1)) return null;
+        read.push(r.stdout ?? '');
+      }
+    }
+  }
+  return read.length ? hash(read.join('\u0000')).slice(0, 12) : null;
+}
+
 /** Draws the inbox and records its snapshot: the only steps the next approval may run. */
 export function drawInbox(run, rows, lanes = [], root = null) {
   const live = run.parked.filter((s) => !s.held);
@@ -584,7 +637,10 @@ export function drawInbox(run, rows, lanes = [], root = null) {
     }
     if (ofTier.length > taken) more.push(`(${ofTier.length - taken} more [${tier}] step${ofTier.length - taken === 1 ? '' : 's'} parked, not in this list)`);
   }
-  const steps = shown.map((s) => ({ id: s.id, command: s.command, cwd: s.cwd, tier: s.tier }));
+  const steps = shown.map((s) => {
+    const refs = refsOf(s.command, s.cwd, root);
+    return { id: s.id, command: s.command, cwd: s.cwd, tier: s.tier, ...(refs && { refs }) };
+  });
   run.snapshot = { id: `l${run.seq}`, steps, digest: snapshotDigest(steps), seq: run.seq, at: Date.now() };
   // The list id and digest stay in the record (replay checks them); the user reads only the numbered steps.
   if (shown.length) out.push('Parked steps, newest first (an answer runs them in the order they were parked; the folder is shown only when it is not the project root):', ...shown.map((s, i) => `${i + 1}. ${stepLine(s, root)}`));
@@ -636,8 +692,15 @@ function runningLanes(payload) {
   return { live: running.filter((l) => now - l.startedAt < STUCK_LANE_MS), stuck: running.filter((l) => now - l.startedAt >= STUCK_LANE_MS) };
 }
 
-// An X step keeps a finished run open; a held step only when its verbs are outward or irreversible, whatever its tier.
-const outward = (s, root) => (s.held ? heldIsOutward(s.command, { cwd: s.cwd ?? root, root }) : s.tier === 'X');
+// An X step keeps a finished run open. A held step never does: no answer runs it, so it cannot be what the run
+// waits for. A remote read (`git fetch`, a registry `view`) changes nothing there, so it does not either.
+const REMOTE_READ = /^(?:git(?:[ \t]+-C[ \t]+[\w./@-]+)?[ \t]+fetch(?:[ \t]+(?!--u)[\w./@^~=-]+)*|(?:npm|pnpm|yarn)[ \t]+(?:view|info|show)(?:[ \t]+[^\s;&|]+)*)$/u;
+function remoteReadStep(command) {
+  const parsed = tokenize(command);
+  if (!parsed?.segments?.length) return false;
+  return parsed.segments.every((seg) => !seg.redirects.length && REMOTE_READ.test(seg.words.map((w) => w.text).join(' ')));
+}
+const outward = (s) => !s.held && s.tier === 'X' && !remoteReadStep(s.command);
 
 const relay = (text) => `LitMuse start-work: Muse shows no hook text to the user, so end this turn with a reply that contains the text below exactly as written, then stop.\n\n${capText(text)}`;
 
@@ -699,7 +762,7 @@ export function driveStop(payload, state) {
   if (!open.length) {
     if (lanes.live.length) return nudge(`every row in ${run.plan} is ticked, but its lanes are still running (${lanes.live.map((l) => l.id).join(', ')}); wait for them and record their results.`);
     const root = realOr(cwd);
-    if (run.parked.some((s) => outward(s, root)) || lanes.stuck.length) return inbox();
+    if (run.parked.some(outward) || lanes.stuck.length) return inbox();
     let result = run.checkCache && run.checkCache.turn === (state.turnId ?? null) && run.checkCache.fp === fp ? run.checkCache.result : null;
     if (!result) {
       result = runCheck(cwd, plan.check);
@@ -972,8 +1035,20 @@ export function answerPrompt(payload, state) {
   if (hit.word === 'approve' || hit.word === 'approve-x') {
     const tier = hit.word === 'approve' ? 'B' : 'X';
     const shownTier = (run.snapshot?.steps ?? []).some((s) => s.tier === tier);
-    // A list shown more than LIST_FRESH_MS ago is not what the user has in mind now: it is shown again, not run.
-    const old = shownTier && !(Date.now() - Number(run.snapshot.at) <= LIST_FRESH_MS);
+    // A list shown more than LIST_FRESH_MS ago is not what the user has in mind now: it is shown again, not run,
+    // unless it is still the queue and each step in it is a push or a tag that would send or mark what it did
+    // then (its refs digest unchanged, and no file it names changed).
+    const stillTheList = (checkTier) => {
+      const shown = (run.snapshot?.steps ?? []).filter((s) => s.tier === checkTier);
+      const queue = run.parked.filter((s) => !s.held && s.tier === checkTier);
+      if (!shown.length || queue.length !== shown.length) return false;
+      const root = realOr(cwd);
+      return queue.every((s) => {
+        const entry = shown.find((x) => x.id === s.id);
+        return Boolean(entry?.refs) && entry.refs === refsOf(s.command, s.cwd, root) && !changedTargets(s).length;
+      });
+    };
+    const old = shownTier && !(Date.now() - Number(run.snapshot.at) <= LIST_FRESH_MS) && !stillTheList(tier);
     const has = shownTier && !old;
     if (tier === 'B' && run.paths.length) {
       run.grants.push(...run.paths.map((b) => b.root));

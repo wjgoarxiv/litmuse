@@ -86,7 +86,7 @@ Options
   --allow-downgrade  install: put this copy in place even when a newer LitMuse is installed
   --offline    Skip the npm update check
   --discard-modified  uninstall: also remove a bundle edited after install
-  --exact      restore: also remove files made since the snapshot
+  --exact      restore: also remove files made since the snapshot (kept in .litmuse/restored-over/)
   --from <p>   extensions: use this wjgoarxiv-skills clone instead of LitMuse's cached one
   --version    Print the version`;
 
@@ -214,6 +214,10 @@ async function main() {
       try {
         const done = restoreSnapshot(resolveProjectStateRoot(process.cwd()), runId, { exact: Boolean(flags.exact) });
         print(`Restored ${done.restored} file${done.restored === 1 ? '' : 's'} from the snapshot of run ${runId}${flags.exact ? `; removed ${done.removed.length} made since` : ''}.`);
+        if (done.saved_in) print(`What it replaced or removed first is kept in ${done.saved_in}.`);
+        if (done.overwritten?.length) print(`Wrote over: ${done.overwritten.join(', ')}.`);
+        if (done.kept_older?.length) print(`Left alone (older than the snapshot, or too large to save then): ${done.kept_older.join(', ')}.`);
+        if (done.left_out?.length) print(`The snapshot leaves out: ${done.left_out.join(', ')}; a change or a delete in there cannot be undone.`);
         return 0;
       } catch (e) {
         if (!(e instanceof SnapshotError)) throw e;

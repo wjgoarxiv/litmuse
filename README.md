@@ -166,8 +166,9 @@ the plan without asking you anything. It will not push, publish, tag, bump a ver
 project. Those steps are skipped and listed in the report, ready for you to run yourself.
 
 If you don't like the result, run the restore line from the report. Three limits are good to know. The guard is one of the
-hooks, so it works only once you have approved them. It reads commands as text, so a script in your project can still do
-whatever its author wrote. And a project over 500 MB or 50,000 files gets no saved copy; that run asks you instead.
+hooks, so it works only once you have approved them. It is no sandbox, so a script that was already in your project can
+still do whatever its author wrote. And in a project over 500 MB or 50,000 files the copy leaves out the largest folders;
+the run names them, because changes in there cannot be undone.
 
 Prefer to be asked? `npx @litfamily/litmuse@latest config autonomy ask` collects such steps in one list for you to answer.
 [How both runs work](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#long-runs-that-finish-themselves)

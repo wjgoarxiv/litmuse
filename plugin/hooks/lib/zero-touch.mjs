@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { branchHeads, gitRoot, globHits, locate, protectedReason, within } from './shell-verdict.mjs';
 import { baseName, carriedText, commandOf, decodeAnsiC, findExecs, isShell, lexShell } from './shell-parse.mjs';
+import { inMadeFolder, plainForms, withoutFalseMarkers } from './plain-forms.mjs';
+import { startedCommands } from './started-commands.mjs';
 
 // Zero-touch start-work (setting `autonomy`: `zero-touch` or `ask`). A run that took a snapshot at its start runs every
 // local call and refuses only:
@@ -29,6 +31,7 @@ export const RULE = Object.freeze({
   secret: 'b: secret or settings',
   protected: 'c: .git or LitMuse run state',
   outside: 'c: outside the project',
+  uncovered: 'c: a folder the restore point leaves out',
   download: 'd: download piped into a shell',
   sudo: 'd: sudo',
   unchecked: 'e: a call the guard cannot check',
@@ -325,13 +328,18 @@ function splitHeredocs(command) {
   for (let at = 0; at < lines.length; at += 1) {
     const line = lines[at];
     kept.push(line);
+    let fed = null;
     for (const match of [...line.matchAll(HEREDOC)].filter((found) => line[found.index - 1] !== '<')) {
       const [, dash, , delimiter] = match;
       const body = [];
       at += 1;
       while (at < lines.length && (dash ? lines[at].replace(/^\t+/u, '') : lines[at]) !== delimiter) body.push(lines[at++]);
       if (at < lines.length) kept.push(lines[at]);
-      bodies.push({ feeder: feederOf(line.split(/[\s|;&()]+/u).filter(Boolean).map(unquote)), body: body.join('\n') });
+      fed ??= feederOf(line.split(/[\s|;&()]+/u).filter(Boolean).map(unquote));
+      let feeder = fed;
+      // `cat <<EOF |\n...body...\nEOF\nsh`: the pipeline continues on the line after the body, into a shell.
+      if (feeder === 'data' && /\|[ \t]*$/u.test(line) && /^\s*(?:\S*\/)?(?:ba|z|da|k)?sh\b/u.test(lines[at + 1] ?? '')) feeder = 'shell';
+      bodies.push({ feeder, body: body.join('\n') });
     }
   }
   return { text: kept.join('\n'), bodies };
@@ -365,7 +373,24 @@ function verbIn(code) {
   }
   return null;
 }
-const codeRule = (code) => (LAUNCH.test(code) ? verbIn(code) : null);
+const codeRule = (code, ctx = null) => {
+  // A name looked up at run time (`getattr(os, ...)`, `os.__dict__[...]`, `vars(os)`) or a credential read by
+  // name is not followed here either, whichever body (here-doc, `-c`) the code arrived in.
+  if (PRIVATE_LAUNCH.test(code)) return RULE.unchecked;
+  if (/\b__\w+__\s*\[|(?:getattr|setattr|vars)\s*\(/u.test(code) && /\b(?:os|sys|subprocess)\b|system|popen|exec|spawn/iu.test(code)) return RULE.unchecked;
+  if (ENV_DUMP_CODE.test(code) || codeNamesSecretEnv(code)) return RULE.secret;
+  if (ctx && codeSecret(code, ctx)) return RULE.secret;
+  if (ctx) {
+    // A file the code itself deletes by a name written out (`shutil.rmtree('/usr/local/lib')`, `rmSync('../x')`):
+    // judged as the `rm` of that name, wherever the path rules would put it.
+    for (const [, literal] of code.matchAll(/\b(?:rmtree|remove|unlink|rmdir|rmSync|rmdirSync|rm)\s*\(\s*['"`]([^'"`\n]+)['"`]/gu)) {
+      const target = resolve(ctx.cwd ?? process.cwd(), expandHome(literal, (ctx.env ?? process.env).HOME || homedir()));
+      if (protectedReason(target, ctx.env ?? process.env, true, ctx.root)) return RULE.secret;
+      if (!makeWritable(ctx)(target)) return RULE.outside;
+    }
+  }
+  return LAUNCH.test(code) ? verbIn(code) : null;
+};
 
 /** The command with its data taken out (non-shell here-doc bodies, quoted words), or whole when data could run. */
 export function dataBlanked(command) {
@@ -418,6 +443,12 @@ function expandedVerb(command) {
 /** The text rules (a) and (d): the running segments, shell bodies (`-c`, eval, here-docs) and interpreter process calls. */
 export function deniedByText(command, ctx = {}, depth = 0) {
   if (depth > 5) return RULE.unchecked;
+  // A here-doc marker inside quotes or a comment opens nothing: the lines after it run, so they are judged too.
+  const marked = withoutFalseMarkers(command);
+  if (marked !== command) {
+    const hidden = deniedByText(marked, ctx, depth + 1);
+    if (hidden) return hidden;
+  }
   if (PIPED_DOWNLOAD.test(command)) return RULE.download;
   if (printsCredential(command)) return RULE.secret;
   // Read without here-doc bodies: a body fed to a shell is judged on its own below, any other body is data (9.186 a).
@@ -431,7 +462,7 @@ export function deniedByText(command, ctx = {}, depth = 0) {
   if (expandedVerb(ran)) return RULE.unchecked;
   const { text, bodies } = splitHeredocs(command);
   for (const { feeder, body } of [...bodies, ...quotedCode(text)]) {
-    const rule = feeder === 'shell' ? deniedByText(body, ctx, depth + 1) : feeder === 'code' ? codeRule(body) : null;
+    const rule = feeder === 'shell' ? deniedByText(body, ctx, depth + 1) : feeder === 'code' ? codeRule(body, ctx) : null;
     if (rule) return rule;
   }
   for (const words of segmentsOf(dataBlanked(command))) {
@@ -581,7 +612,7 @@ function opaqueLaunch(code) {
 }
 /** The rule inline or run-written code breaks: a forbidden verb, an environment dump, a secret it names, a call it cannot read. */
 function codeShape(code, ctx) {
-  const rule = codeRule(code);
+  const rule = codeRule(code, ctx);
   if (rule) return rule;
   if (ENV_DUMP_CODE.test(code) || codeNamesSecretEnv(code)) return RULE.secret;
   const secret = codeSecret(code, ctx);
@@ -729,15 +760,83 @@ function familyOf(program, path, text) {
   if (SHELL_EXT.test(path) || /^#!.*\b(?:ba|z|da|k)?sh\b/u.test(text ?? '')) return 'shell';
   return /\.(?:py|js|mjs|cjs|ts|rb|pl|php|lua|r)$/iu.test(path) ? 'code' : 'any';
 }
+// A script this run wrote may start programs. started-commands.mjs reads them, and each is judged as if it had been typed,
+// through the scripts it runs in turn, up to a count and a time. A script it cannot read stays refused.
+const MAX_STARTED = 80;
+const MAX_STARTED_MS = 4000;
+const startedLoads = (name, value) => name === 'PATH' || Boolean(pickingEnv(name, String(value)));
+const startedSecret = (ctx) => (value) => {
+  const env = ctx.env ?? process.env;
+  const home = env.HOME || homedir();
+  const candidates = [resolve(ctx.cwd ?? process.cwd(), expandHome(value, home))];
+  if (value.startsWith('/')) candidates.push(join(home, value));
+  return candidates.some((path) => protectedReason(path, env, false, ctx.root));
+};
+// What a script whose starts were all read may still not do by itself: dump the environment, use a named secret, send,
+// evaluate text. A string that only names a file is data (`['.env', 'node_modules']`); what the script does to a file it
+// names is judged as a command (`cat`, `tee`, `rm -rf`). Handing the environment to a child is no dump.
+function codeOwnRule(code, ctx) {
+  const copied = code.replace(/\.\.\.\s*(?:process\.env|os\.environ)|\*\*\s*os\.environ|env(?:ironment)?\s*[:=]\s*(?:process\.env|os\.environ)/gu, ' ');
+  if (ENV_DUMP_CODE.test(copied) || codeNamesSecretEnv(code)) return RULE.secret;
+  if (NET_SEND_CODE.test(code)) return RULE.forbidden;
+  if (DYNAMIC_EVAL.test(code) || ENV_DYNAMIC.test(code)) return RULE.unchecked;
+  return null;
+}
+// Whether an unread script may start a program: a launch word, a computed `process` entry, or a package that starts some.
+const STARTS_UNREAD = /\bprocess\s*\[|mainModule|getBuiltinModule|internalBinding|process\.binding|process\.dlopen/u;
+function startsProgramsText(text) {
+  return LAUNCH.test(text) || STARTS_UNREAD.test(text)
+    || /(?:^|\n)[ \t]*(?:from[ \t]+[\w.]+[ \t]+import\b|import\b)[^\n]*\b(?:pexpect|ptyprocess|plumbum|sh|git|dulwich|pygit2|fabric|invoke|paramiko|execa|shelljs|cross-spawn|zx)\b/u.test(text)
+    || /\b(?:require|from|import)\s*\(?\s*["'`][^"'`]*\b(?:execa|shelljs|cross-spawn|zx)\b/u.test(text);
+}
+function startedRule(commands, ctx, depth) {
+  if (depth > 5) return RULE.unchecked;
+  const budget = ctx.started?.budget ?? { count: 0, until: Date.now() + MAX_STARTED_MS };
+  const inner = { ...ctx, started: { ...ctx.started, budget, depth: depth + 1 } };
+  const queue = [...commands];
+  const seen = new Set();
+  // A start that fetches or unpacks unknown files makes a later start that runs a file unreadable.
+  let opaque = false;
+  for (let at = 0; at < queue.length; at += 1) {
+    if (seen.has(queue[at])) continue;
+    seen.add(queue[at]);
+    budget.count += 1;
+    if (budget.count > MAX_STARTED || Date.now() > budget.until) return RULE.unchecked;
+    for (const form of plainForms(queue[at])) {
+      if (Buffer.byteLength(form) > MAX_GUARD_BYTES) return RULE.unchecked;
+      // A start in a folder the reader cannot know: a read there is judged where the script stands, a write
+      // there is not known to stay inside the project, so it keeps today's refusal.
+      const unknownFolder = /^cd[ \t]+"?\$UNKNOWN"?[ \t]*\n/u.exec(form);
+      if (unknownFolder) {
+        const rest = form.slice(unknownFolder[0].length);
+        if (canWrite(rest)) return RULE.unchecked;
+        const rule = zeroTouchShell(rest, inner, depth + 1);
+        if (rule) return rule;
+        continue;
+      }
+      const head = baseName(form.split('\n').at(-1).trim().split(/\s+/u)[0] ?? '');
+      if (opaque && /^(?:bash|sh|zsh|dash|ksh|node|nodejs|python[\d.]*|ruby|perl|php)$/iu.test(head) && /\S+\.(?:sh|bash|mjs|cjs|js|py|rb|pl|php)\b/u.test(form)) return RULE.unchecked;
+      const rule = zeroTouchShell(form, inner, depth + 1);
+      if (rule) return rule;
+      if (/^(?:curl|wget|tar|unzip|7z|git)$/iu.test(head) && (!/^git$/iu.test(head) || /\bclone\b/u.test(form))) opaque = true;
+    }
+  }
+  return null;
+}
 /** Judges one file a command runs: text written earlier in this command, or a file this run wrote or changed. */
 function fileRule(path, program, state) {
   const abs = resolve(state.here, path);
   const key = locate(abs).real;
   if (state.writes.has(key) || state.writes.has(abs)) {
     const text = state.writes.has(key) ? state.writes.get(key) : state.writes.get(abs);
-    return text === null ? RULE.unchecked : scriptText(text, familyOf(program, abs, text), state);
+    if (text === null) return RULE.unchecked;
+    // Written and run in one command, a script that starts programs is not followed: nobody saw it before it ran.
+    if (familyOf(program, abs, text) === 'code' && LAUNCH.test(text)) return RULE.unchecked;
+    return scriptText(text, familyOf(program, abs, text), state);
   }
   const stamp = stampOf(abs);
+  const { depth: startedAt = 0, inline } = state.ctx.started ?? {};
+  if ((stamp || startedAt > 0) && inline?.has(basename(abs))) return RULE.unchecked;
   if (!stamp) return null;
   if (stamp.odd) return RULE.unchecked;
   if (!changedInRun(abs, stamp.at, state.ctx)) return null;
@@ -745,7 +844,20 @@ function fileRule(path, program, state) {
   const text = readSmall(abs);
   if (text === null) return RULE.unchecked;
   const family = familyOf(program, abs, text);
-  return scriptText(text, family, state) ?? (family === 'shell' ? null : importsRule(text, dirname(abs), program, state));
+  if (family === 'code') {
+    const found = SCRIPT_RUNNERS.test(program) ? startedCommands(text, program, { file: abs, cwd: state.here, loads: startedLoads, secret: startedSecret({ ...state.ctx, cwd: state.here }), call: state.ctx.started?.budget }) : null;
+    if (found) {
+      const own = codeOwnRule(text, state.ctx);
+      if (own) return own;
+      const started = { ...state.ctx.started, writes: state.writes };
+      return startedRule(found, { ...state.ctx, cwd: state.here, started }, started.depth ?? 0) ?? importsRule(text, dirname(abs), program, state);
+    }
+    if (startsProgramsText(text)) return RULE.unchecked;
+  }
+  const rule = scriptText(text, family, state);
+  if (rule) return rule;
+  if (family !== 'shell') return importsRule(text, dirname(abs), program, state);
+  return state.ctx.readScripts && state.depth < 5 ? zeroTouchShell(text, { ...state.ctx, cwd: state.here }, state.depth + 1) : null;
 }
 // Local modules code loads (`import notes.spawn`, `require('./x')`, `from './x.mjs'`): a file this run wrote runs with it.
 const PY_IMPORT = /(?:^|[;\n])\s*(?:from\s+([\w.]+)\s+import\b|import\s+([\w.]+(?:\s*,\s*[\w.]+)*))/gu;
@@ -859,6 +971,8 @@ const OPEN_RUNS = /\.(?:sh|command|terminal|app|workflow|scpt|bash|zsh|py|pl|rb|
 const SETTERS = new Set(['read', 'printf', 'mapfile', 'readarray', 'getopts']);
 const DECLARERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'set']);
 
+// A folder no interpreter would run as a program.
+const isPlainFolder = (path) => Boolean(lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) && !['__main__.py', 'index.js', 'index.cjs', 'index.mjs', 'package.json'].some((name) => existsSync(join(path, name)));
 // The target path a redirect or write verb names, resolved from the folder the command stands in.
 const resolved = (state, word) => resolve(state.here, expandHome(word.v, (state.ctx.env ?? process.env).HOME || homedir()));
 // Records what a segment writes, so a later segment of the same command that runs the file is judged on that text.
@@ -882,6 +996,10 @@ function noteWrites(seg, cmd, state, heredocBody) {
   // Inline code may write any file it names.
   for (const { body } of carriedText(seg, cmd).code) {
     for (const [, , literal] of body.matchAll(STRING_LITERAL)) state.writes.set(resolve(state.here, literal), null);
+  }
+  // A here-doc fed to an interpreter may write any file it names there too.
+  if (heredocBody !== null && cmd.program && INTERPRETERS.test(cmd.program)) {
+    for (const [, , literal] of heredocBody.matchAll(STRING_LITERAL)) state.writes.set(resolve(state.here, literal), null);
   }
 }
 
@@ -1003,6 +1121,66 @@ function secretBelowDir(dir, state) {
 }
 const DOTGLOB_ON = /\bshopt\s+-s\s+[^;\n&|]*\b(?:dotglob|globstar)\b|\bsetopt\s+[^;\n&|]*\b(?:globdots|dotglob|glob_dots)\b|\bGLOBIGNORE=/u;
 
+// Secret files a glob spells out in part (`.e*`, `~/.config/*/hosts.yml`): refused even when none is there yet. Any other
+// glob is judged by the files it matches now. A `*` matches no dot file unless the shell was told to (`*env(D)`, `set -4`).
+const DOT_SECRETS = ['.env', '.npmrc', '.netrc', '.git-credentials', '.ssh/id_rsa', '.ssh/id_ed25519', '.aws/credentials',
+  '.config/muse/settings.json', '.config/gh/hosts.yml', '.zsh_history', '.bash_history'];
+function globSpellsSecret(pattern, env, dots) {
+  const home = env.HOME || homedir();
+  const parts = expandHome(pattern, home).split('/').map((part) => {
+    if (part === '**') return '.*';
+    const source = part.replace(/[.+^${}()|\\]/gu, '\\$&').replaceAll('*', '[^/]*').replaceAll('?', '[^/]');
+    return !dots && /^[*?[]/u.test(part) ? `(?!\\.)${source}` : source;
+  });
+  if (!dots && !/\.\w|\w\/|\/\./u.test(pattern)) return false;
+  let whole;
+  try { whole = new RegExp(`^${parts.join('/')}$`, 'iu'); } catch { return true; }
+  return DOT_SECRETS.some((name) => whole.test(name) || whole.test(basename(name)) || whole.test(join(home, name)));
+}
+
+// A recursive delete the restore point cannot undo: of a folder the snapshot left out, of one that holds it, of a pattern
+// that can match it, or of something in it that was there before the run. A folder the run made inside one may go. The
+// folders of files over 5 MB count when they are taken whole.
+const DELETES_TREE = {
+  rm: (texts) => texts.some((text) => /^-[A-Za-z]*[rR]/u.test(text) || text === '--recursive'),
+  rmdir: (texts) => texts.some((text) => /^-[A-Za-z]*p/u.test(text) || text === '--parents'),
+  find: (texts) => texts.includes('-delete') || texts.some((text, at) => /^-(?:exec|execdir|ok|okdir)$/u.test(text) && /^(?:rm|rmdir)$/u.test(baseName(texts[at + 1] ?? ''))),
+};
+const PATTERN_PART = /[*?[{(]/u;
+function deletesUncovered(program, args, state) {
+  const { root, leftOut = [], largeIn = [], since = 0 } = state.ctx;
+  if (!root || (!leftOut.length && !largeIn.length) || !Object.hasOwn(DELETES_TREE, program)) return false;
+  const texts = args.map(textOf);
+  if (!DELETES_TREE[program](texts)) return false;
+  // `find` deletes below its starting folders; `--` ends the flags of `rm`.
+  const flagsEnd = texts.indexOf('--');
+  const firstTest = texts.findIndex((text) => /^(?:-(?![HLPEXdsx]+$)|[!(])/u.test(text));
+  const operands = program === 'find' ? texts.slice(0, firstTest < 0 ? texts.length : firstTest).filter((text) => !text.startsWith('-'))
+    : texts.filter((text, at) => (flagsEnd >= 0 && at > flagsEnd) || !text.startsWith('-'));
+  const real = (path) => locate(resolve(path)).real;
+  const named = (dirs) => dirs.map((dir) => real(join(root, dir)));
+  const home = (state.ctx.env ?? process.env).HOME || homedir();
+  return (operands.length ? operands : ['.']).some((operand) => {
+    const parts = resolve(state.here, expandHome(operand, home)).split('/');
+    const at = parts.findIndex((part) => PATTERN_PART.test(part));
+    const base = real(at < 0 ? parts.join('/') : parts.slice(0, at).join('/') || '/');
+    // The folders below `base` a pattern can reach: by its first part, unless it is more than `*` and `?`.
+    const reaches = (dir) => {
+      if (!within(base, dir)) return false;
+      if (at < 0) return true;
+      const next = relative(base, dir).split('/')[0];
+      if (!next) return false;
+      if (/[[{(]|\*\*/u.test(parts[at])) return true;
+      const source = parts[at].replace(/[.+^$|\]\\})]/gu, '\\$&').replaceAll('*', '.*').replaceAll('?', '.');
+      return new RegExp(`^${source}$`, 'iu').test(next);
+    };
+    if (named([...leftOut, ...largeIn]).some(reaches)) return true;
+    if (!named(leftOut).some((dir) => within(dir, base))) return false;
+    // Inside a left-out folder: only what the run made itself may go, and a pattern may match older files.
+    try { return at >= 0 || Math.floor(statSync(base).birthtimeMs) <= since; } catch { return false; }
+  });
+}
+
 /** The rule one lexed segment breaks, or null. */
 function segmentShape(seg, state, heredocBody = null) {
   let cmd = commandOf(seg.words);
@@ -1035,6 +1213,7 @@ function segmentShape(seg, state, heredocBody = null) {
   for (const word of [...seg.words, ...seg.redirs.map((r) => r.target).filter(Boolean)]) {
     if (!word.glob || word.quoted || word.dyn) continue;
     for (const hit of globHits(state.here, word.v) ?? []) if (protectedReason(hit, env, false, state.ctx.root)) return RULE.secret;
+    if (globSpellsSecret(word.v, env, state.dots)) return RULE.secret;
   }
   if (!program) { noteWrites(seg, cmd, state, heredocBody); return null; }
   if (program === 'cd') {
@@ -1094,6 +1273,14 @@ function segmentShape(seg, state, heredocBody = null) {
     const code = texts.filter((text) => !text.startsWith('-')).join(' ');
     if (ENV_DUMP_CODE.test(code) || codeNamesSecretEnv(code)) return RULE.secret;
   }
+  // `sed -n '1e node ok.mjs'`, `awk 'BEGIN{system("node ok.mjs")}'`: a program the same command wrote, run
+  // through the editor's own execution, is a script written and run in one command.
+  if (AWK.has(program) || program === 'sed' || program === 'gsed') {
+    for (const [, run] of texts.join(' ').matchAll(/\b(?:node|python[\d.]*|bash|sh)\s+([^\s'";|&]+)/gu)) {
+      const target = resolve(state.here, run);
+      if (state.writes.has(target) || state.writes.has(locate(target).real)) return RULE.unchecked;
+    }
+  }
   // Release, deploy and upload tools reached another way: `python -m twine`, `setup.py upload`, cloud and deploy CLIs, HTTPie.
   if (/^python[\d.]*$/u.test(program)) {
     const m = texts.indexOf('-m');
@@ -1114,6 +1301,7 @@ function segmentShape(seg, state, heredocBody = null) {
   if (HTTPIE.has(program) && httpieSends(texts)) return RULE.forbidden;
   const machine = machineRule(program, texts);
   if (machine) return machine;
+  if (deletesUncovered(program, args, state)) return RULE.uncovered;
   // Programs that run another command or code the guard does not read.
   const fed = seg.hereStrings.length > 0 || seg.fedBy !== null || seg.redirs.some((r) => /^<(?!<)|^<<$|^<<-$/u.test(r.op));
   if (COMMAND_RUNNERS.has(program) && (fed || texts.some((text) => !text.startsWith('-'))) && !ONLY_ASKS_VERSION(texts)) return RULE.unchecked;
@@ -1194,11 +1382,19 @@ function segmentShape(seg, state, heredocBody = null) {
       if (['Makefile', 'makefile', 'GNUmakefile'].some((name) => writtenSince(join(dir, name), state.ctx)) || (file >= 0 && writtenSince(resolve(state.here, texts[file + 1] ?? ''), state.ctx))) return RULE.unchecked;
     } else {
       const operands = direct ? [{ v: cmd.programRaw, dyn: false }] : args.filter((word) => !word.v.startsWith('-'));
-      const parseOnly = program === 'node' && texts.some((text) => /^(?:--check|-c)$/u.test(text)) && !texts.some((text) => /^(?:-r|--require|--import)/u.test(text));
-      for (const operand of operands) {
+      const firstOperandAt = args.findIndex((word) => !word.v.startsWith('-'));
+      const parseOnly = (program === 'node' && args.slice(0, firstOperandAt < 0 ? args.length : firstOperandAt).some((word) => /^(?:--check|-c)$/u.test(word.v)) && !texts.some((text) => /^(?:-r|--require|--import)/u.test(text)))
+        // `bash -n a.sh` only parses the file; a `+n` after it would run it again, so it is no syntax check.
+        || (isShell(program) && texts[0] === '-n' && texts.slice(1).every((text) => !/^[-+]/u.test(text)));
+      // `node --test x.test.mjs` runs what `npm test` runs, which no rule stops, so a test file of the project is not judged.
+      const inProject = (path) => Boolean(state.ctx.root) && within(realOf(state.ctx.root), locate(path).real);
+      const isTest = (word) => /^node(?:js)?$/u.test(program) && texts.includes('--test') && /[.-](?:test|spec)\.[cm]?[jt]s$/u.test(word.v) && inProject(resolved(state, word));
+      for (const [at, operand] of operands.entries()) {
         // `find -exec python3 {} \;` runs every file the find names, which the guard does not list.
         if (operand.dyn || operand.v.includes('{}')) return RULE.unchecked;
-        if (DATA_EXT.test(operand.v) || parseOnly) continue;
+        if (DATA_EXT.test(operand.v) || parseOnly || isTest(operand)) continue;
+        // A folder handed to a script (`node report.mjs docs`) is no code.
+        if (at > 0 && !direct && isPlainFolder(resolved(state, operand))) continue;
         const rule = fileRule(operand.v, program, state);
         if (rule) return rule;
       }
@@ -1221,7 +1417,8 @@ export function shapeRule(command, ctx = {}, depth = 0) {
   if (ZSH_RUNS_CODE.test(text.replace(/'[^']*'/gu, "''")) || INDIRECT_VALUE.test(text)) return RULE.unchecked;
   // With dot files matched by globs (`shopt -s dotglob`), `*env` reaches `.env`: a glob there is not read.
   if (DOTGLOB_ON.test(text) && lexed.segments.some((seg) => seg.words.some((word) => word.glob && !word.quoted))) return RULE.unchecked;
-  const state = { ctx, depth, here: ctx.cwd ?? process.cwd(), aliases: ctx.aliases ?? new Map(), writes: new Map() };
+  const state = { ctx, depth, here: ctx.cwd ?? process.cwd(), aliases: ctx.aliases ?? new Map(), writes: new Map(ctx.started?.writes) };
+  state.dots = /(?:^|[\s;&|(])set\s+-\w*4|[*?\]][\w.-]*\([^)\s]*D[^)\s]*\)/u.test(text);
   let doc = 0;
   for (const seg of lexed.segments) {
     const opens = seg.redirs.filter((r) => r.op === '<<' || r.op === '<<-').length;
@@ -1341,7 +1538,7 @@ function commitRule(command, ctx, home) {
 // Programs that only read (or only move the shell): a command made of these alone cannot write.
 const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'ls', 'wc', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'find', 'stat', 'file', 'diff',
   'cmp', 'comm', 'sed', 'awk', 'jq', 'yq', 'sort', 'uniq', 'cut', 'tr', 'nl', 'column', 'echo', 'printf', 'date', 'pwd', 'which', 'whereis', 'type',
-  'true', 'false', 'test', '[', '[[', 'basename', 'dirname', 'realpath', 'readlink', 'du', 'df', 'tree', 'id', 'whoami', 'uname', 'hostname', 'sleep',
+  'true', 'false', 'test', '[', '[[', 'basename', 'dirname', 'realpath', 'readlink', 'du', 'df', 'tree', 'id', 'whoami', 'uname', 'hostname', 'sleep', 'sysctl',
   'seq', 'md5', 'md5sum', 'shasum', 'sha256sum', 'cd', 'for', 'in', 'case', 'export', 'local', 'declare', 'unset', 'shift', 'return', 'break',
   'continue', 'exit', 'set', 'wait', 'read', ':', 'git']);
 const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'grep', 'blame', 'describe', 'shortlog', 'branch', 'remote', 'cat-file', 'ls-tree']);
@@ -1374,25 +1571,122 @@ const DELETE_LIKE = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'chmod', 'c
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const insidePlugin = (path) => within(PLUGIN_ROOT, path) || within(realOf(PLUGIN_ROOT), locate(path).real);
 
+// Where the shell can stand at each step of a command. A `cd` that may not have run (behind `&&`, in a branch, into a folder
+// that may be gone) leaves both folders possible, and every later word is then read from each of them. After a loop that
+// ends somewhere else than it began no one folder is sure: NOWHERE is outside every writable root.
+const NOWHERE = '/\u0000nowhere';
+const LEAD = /^\s*(for|while|until|if|case|do|then|else|elif|done|fi|esac|time|!|[{}])(?=\s|$)/u;
+const BLOCKS = new Set(['for', 'while', 'until', 'if', 'case', '{']);
+const LEAVES_FOLDERS = new Set(['mkdir', 'touch', 'cp', 'tee', 'node', 'python3', 'python', 'export', 'local']);
+class Whereabouts {
+  constructor(cwd, home) {
+    this.home = home;
+    this.here = new Set([cwd]);
+    this.seen = new Set([cwd]);
+    this.shells = [];
+    this.blocks = [];
+    this.made = new Set();
+    this.moved = false;
+    this.sure = true;
+    this.last = null;
+    this.stack = [];
+  }
+
+  // The words that open or close a block at the head of a step; returns the step without them.
+  lead(text) {
+    let rest = text;
+    for (let m = LEAD.exec(rest); m; m = LEAD.exec(rest)) {
+      rest = rest.slice(m[0].length);
+      const word = m[1];
+      if (BLOCKS.has(word)) {
+        this.blocks.push({ word, before: new Set(this.here) });
+        if (word === 'for' || word === 'case') return '';
+      } else if (word === 'else' || word === 'elif') this.here = new Set([...this.here, ...(this.blocks.at(-1)?.before ?? [])]);
+      else if (['done', 'fi', 'esac', '}'].includes(word)) {
+        const { word: opened, before } = this.blocks.pop() ?? { before: this.here };
+        const stays = before.size === this.here.size && [...before].every((dir) => this.here.has(dir));
+        if (stays) continue;
+        this.here = new Set([...before, ...this.here]);
+        this.last = null;
+        if (['for', 'while', 'until'].includes(opened)) this.here.add(NOWHERE);
+      }
+    }
+    return rest;
+  }
+
+  operator(op) {
+    if (op === '(' || op === '$(' || (op === '`' && !this.shells.at(-1)?.tick)) this.shells.push({ here: new Set(this.here), tick: op === '`' });
+    else if ((op === ')' || op === '`') && this.shells.length) {
+      this.here = this.shells.pop().here;
+      this.last = null;
+    }
+  }
+
+  // One step: `before` and `after` are the operators around it.
+  step(program, args, before, after) {
+    const operands = args.filter((word) => !word.startsWith('-'));
+    const piped = [before, after].some((op) => op === '|' || op === '|&' || op === '&' && op === after);
+    const reached = !piped && (!['&&', '||'].includes(before) || (before === '&&' && this.sure));
+    this.sure = false;
+    if (program === 'mkdir') {
+      for (const word of operands) for (const dir of this.here) this.made.add(resolve(dir, expandHome(word, this.home)));
+      this.sure = reached;
+    } else if (program === 'popd' || (program === 'cd' && args.includes('-')) || (program === 'pushd' && !operands.length)) {
+      // Back where the last sure move came from; `popd` with a number, and a second `pushd`, are not followed.
+      const back = program === 'popd' ? this.stack.pop() : program === 'cd' ? this.last : null;
+      const known = back && !operands.length && !args.some((word) => /^[-+]\d/u.test(word));
+      this.last = null;
+      this.sure = Boolean(reached && known);
+      this.here = this.sure ? back : new Set([...this.seen, NOWHERE]);
+    } else if (program === 'cd' || program === 'pushd') {
+      const to = new Set([...this.here].map((dir) => (dir === NOWHERE && !isAbsolute(expandHome(operands[0] ?? '~', this.home)) ? NOWHERE : resolve(dir, expandHome(operands[0] ?? '~', this.home)))));
+      const up = /^\.\.(?:\/\.\.)*\/?$/u.test(operands[0] ?? '');
+      this.sure = reached && operands.length < 2 && [...to].every((dir) => up || (!this.moved && this.isFolder(dir)));
+      this.last = this.sure ? this.here : null;
+      if (program === 'pushd') this.stack.push(this.last);
+      this.here = this.sure ? to : new Set([...this.here, ...to]);
+      for (const dir of to) this.seen.add(dir);
+    } else if (!READERS.has(program) && !LEAVES_FOLDERS.has(program)) this.moved = true;
+    else if (program === 'git' && !GIT_READS.has(args.find((word) => !word.startsWith('-')) ?? '')) this.moved = true;
+  }
+
+  isFolder(path) {
+    if (this.made.has(path)) return true;
+    try { return statSync(path).isDirectory(); } catch { return false; }
+  }
+}
+
 // Every path-like word, `all` for the secret check; `writes` for the .git, state and outside checks. `cp` and `ln` write only
 // their last word, so a source outside the project is a read; every other program writes anywhere it names.
+const TREE_VERBS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'find', 'truncate', 'rsync']);
+const STEP_ENDS = /(\n|;|&&|\|\||\|&|\||&|\$\(|`|\(|\))/u;
 function pathWords(command, cwd, home) {
   const all = [];
   const writes = [];
   const moves = [];
-  let here = cwd;
-  for (const segment of segmentsOf(command.replace(URL_WORD, ' '))) {
+  const deletes = [];
+  const shell = new Whereabouts(cwd, home);
+  // `\(` and `\)` alone are operands (of `find`, of `test`), not a subshell.
+  const parts = command.replace(URL_WORD, ' ').replace(/\\\n/gu, ' ').replace(/(?<=\s)\\[()](?=\s|$)/gu, ' ').split(STEP_ENDS);
+  for (let at = 0; at < parts.length; at += 1) {
+    if (at % 2) {
+      shell.operator(parts[at]);
+      continue;
+    }
+    const segment = segmentsOf(parts[at])[0] ?? [];
+    shell.lead(parts[at]);
     const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
     const program = basename(tokens[0] ?? '');
-    if (program === 'cd') {
-      here = resolve(here, expandHome(tokens[1] ?? '~', home));
-      moves.push(here);
-    }
+    if (!program) continue;
+    // An operator after nothing (`&&`, a line break) still joins the steps around it.
+    let joins = at - 1;
+    while (joins > 1 && parts[joins] === '\n' && !parts[joins - 1].trim()) joins -= 2;
+    shell.step(program, tokens.slice(1), parts[joins] ?? '', parts[at + 1] ?? '');
+    if (program === 'cd' || program === 'pushd') moves.push(...[...shell.here].filter((dir) => dir !== NOWHERE && dir !== cwd));
     // A segment's program is not a target (a bare name or a system binary); a path that opens a segment cut at a
     // parenthesis is (`open('~/.zshrc')`).
     const checked = tokens.filter((token, index) => index > 0 || (/[/~]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token)));
     const toLast = (program === 'ln' || program === 'cp') && !tokens.some((token) => /^(?:-t|--target-directory)/u.test(token));
-    const here0 = here;
     checked.forEach((token, index) => {
       const expanded = expandHome(token, home);
       if (DELETE_LIKE.has(program) && /^\/\*?$/u.test(expanded)) {
@@ -1407,13 +1701,23 @@ function pathWords(command, cwd, home) {
       // A program that takes paths (`rm -rf x`) names a path with every operand, a bare name included.
       const pathy = TARGET_VERBS.has(program) || expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.pem$|\.key$|^\.env/u.test(expanded);
       if (!pathy) return;
-      const abs = resolve(here0, expanded);
-      all.push(abs);
-      // `cd` only moves the shell: its folder is checked as a move (below), not as a write target.
-      if (program !== 'cd' && (!toLast || index === checked.length - 1)) writes.push(abs);
+      // `find -path '*/.git/*'` names a pattern to compare with, not a place it writes.
+      const compared = program === 'find' && !tokens.some((word) => /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/u.test(word)) && /^-(?:i?path|i?name|i?wholename|i?regex)$/u.test(tokens[tokens.indexOf(token) - 1] ?? '');
+      // What `..` reaches from a new temp folder is not known.
+      const lost = inMadeFolder(expanded) && expanded.split('/').includes('..');
+      for (const dir of lost ? [NOWHERE] : shell.here) {
+        const abs = lost ? NOWHERE : resolve(dir, expanded);
+        all.push(abs);
+        // `npm --prefix . test` names the folder it works in and writes nothing by that.
+        const worksHere = /^\.\/?$/u.test(expanded) && dir === cwd && !insideProtected(cwd) && !TARGET_VERBS.has(program);
+        // `cd` only moves the shell: its folder is checked as a move (below), not as a write target.
+        if (program === 'cd' || compared || worksHere || (toLast && index !== checked.length - 1)) continue;
+        writes.push(abs);
+        if (TREE_VERBS.has(program)) deletes.push(abs);
+      }
     });
   }
-  return { all, writes, moves };
+  return { all, writes, moves, deletes };
 }
 
 const secretReason = (path, ctx) => protectedReason(path, ctx.env ?? process.env, false, ctx.root);
@@ -1453,7 +1757,7 @@ export function insideProtected(path) {
 export function makeWritable(ctx) {
   const projects = [ctx.root].map(realOf);
   const explicit = [...projects, ...(ctx.roots ?? []).filter((r) => r.write).map((r) => realOf(r.path))];
-  const temps = [tmpdir(), '/tmp', '/var/tmp'].map(realOf);
+  const temps = ctx.noTemps ? [] : [tmpdir(), '/tmp', '/var/tmp'].map(realOf);
   return (path) => {
     const real = locate(path).real;
     if (explicit.some((root) => within(root, real))) return true;
@@ -1523,8 +1827,40 @@ function decodedView(command, ctx) {
   return { text: parts.join(' ; '), unknown, linksOut };
 }
 
+// Whether the command sets one of the names `decodedView` fills in and uses it: `PWD=docs; rm -rf $PWD/x`.
+const FOLDER_NAMES = 'HOME|PWD|TMPDIR|XDG_CONFIG_HOME|XDG_DATA_HOME|XDG_STATE_HOME|XDG_CACHE_HOME';
+const SETS_FOLDER = new RegExp(`(?:^|[\\s;&|(])(${FOLDER_NAMES})\\+?=[^\\s;&|]*[ \\t]*(?:[;\\n&|)]|$)|\\b(?:export|read|for|declare|typeset|local|unset|printf[ \\t]+-v)\\b[^;\\n&|]*\\b(${FOLDER_NAMES})\\b`, 'gu');
+const resetsFolderName = (command) => [...command.matchAll(SETS_FOLDER)].some(([, a, b]) => new RegExp(`\\$\\{?${a ?? b}\\b`, 'u').test(command) || /~/u.test(command) && (a ?? b) === 'HOME');
+
 /** The one rule a shell command breaks, or null. `ctx`: `{ cwd, root, roots, charter, env }`. */
 export function zeroTouchShell(command, ctx, depth = 0) {
+  if (depth === 0) {
+    // Every plain form must pass; one the rules cannot read whole ends it before any other parse.
+    const forms = plainForms(command);
+    if (forms.some((form) => Buffer.byteLength(form) > MAX_GUARD_BYTES)) return RULE.tooLong;
+    // One tool call, one budget for what its scripts start.
+    // A plain form drops the strings of inline code, and one of them may name a file this command writes and then runs.
+    const { text: outer, bodies } = splitHeredocs(command);
+    const code = [...bodies, ...quotedCode(outer)].filter(({ feeder }) => feeder === 'code');
+    const inline = new Set(code.flatMap(({ body }) => [...body.matchAll(STRING_LITERAL)].map(([, , text]) => baseName(text))));
+    const started = { depth: 0, inline, budget: { count: 0, until: Date.now() + MAX_STARTED_MS } };
+    // A target that is known only because a name was filled in: a delete there must stay in the project.
+    const filled = forms.some((form) => form !== command) && command.length <= 4 * MAX_GUARD_BYTES && decodedView(command, ctx).unknown;
+    const judge = (more) => {
+      for (const form of forms) {
+        const rule = zeroTouchShell(form, { ...ctx, filled, started, ...more }, 1);
+        if (rule) return rule;
+      }
+      return null;
+    };
+    const rule = judge({});
+    if (rule || (forms.length === 1 && forms[0] === command)) return rule;
+    // Only the plain forms may run: then a shell script they run is read line by line like a typed command.
+    return zeroTouchShell(command, { ...ctx, started }, 1) ? judge({ readScripts: true }) : null;
+  }
+  return zeroTouchOne(command, ctx, depth);
+}
+function zeroTouchOne(command, ctx, depth = 0) {
   if (Buffer.byteLength(command) > MAX_GUARD_BYTES) return RULE.tooLong;
   const text = deniedByText(command, ctx);
   if (text) return text;
@@ -1535,8 +1871,11 @@ export function zeroTouchShell(command, ctx, depth = 0) {
   if (depth < 4) {
     const { text: outer, bodies } = splitHeredocs(command);
     for (const { feeder, body } of [...bodies, ...quotedCode(outer)]) {
-      const rule = feeder === 'shell' ? zeroTouchShell(body, ctx, depth + 1) : null;
-      if (rule) return rule;
+      if (feeder !== 'shell') continue;
+      for (const form of plainForms(body)) {
+        const rule = zeroTouchShell(form, ctx, depth + 1);
+        if (rule) return rule;
+      }
     }
   }
   const view = decodedView(command, ctx);
@@ -1545,8 +1884,12 @@ export function zeroTouchShell(command, ctx, depth = 0) {
   const all = [...raw.all, ...decoded.all];
   if (all.some((path) => secretReason(path, ctx))) return RULE.secret;
   if (!canWrite(command) && !canWrite(view.text)) return null;
-  if (view.unknown || view.linksOut) return RULE.unchecked;
+  if (view.unknown || view.linksOut || resetsFolderName(command)) return RULE.unchecked;
   const writable = makeWritable(ctx);
+  if (ctx.filled) {
+    const inProject = makeWritable({ ...ctx, noTemps: true });
+    if ([...raw.deletes, ...decoded.deletes].some((path) => !inMadeFolder(path) && !inProject(path))) return RULE.outside;
+  }
   const writes = [...raw.writes, ...decoded.writes];
   for (const path of writes.filter((p) => !insidePlugin(p))) {
     const rule = writeRule(path, ctx, writable);

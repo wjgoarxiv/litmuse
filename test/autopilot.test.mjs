@@ -187,7 +187,7 @@ test('S-SEC-22 / S-SEC-23 / S-SEC-24 an unknown git subcommand, a package script
   }
 });
 
-test('N-MU4 a held search that holds the word version no longer keeps a finished run open; a held git push still does', () => {
+test('N-MU4 a held search that holds the word version no longer keeps a finished run open; neither does a held git push', () => {
   const ws = workspace({ rows: TICKED });
   start(ws, 'nm4a');
   assert.equal(bash(ws, 'nm4a', 'rg -n "check:version" $X').code, 2);
@@ -197,8 +197,9 @@ test('N-MU4 a held search that holds the word version no longer keeps a finished
   const ws2 = workspace({ rows: TICKED });
   start(ws2, 'nm4b');
   assert.equal(bash(ws2, 'nm4b', 'git push origin $X').code, 2);
-  assert.match(stop(ws2, 'nm4b').stderr, /WAITING-ON-USER/);
-  assert.equal(state(ws2, 'nm4b').run.status, 'active');
+  assert.ok(state(ws2, 'nm4b').run.parked[0].held, 'the push was held (a name the guard cannot check)');
+  assert.match(stop(ws2, 'nm4b').stderr, /is complete/);
+  assert.equal(state(ws2, 'nm4b').run.status, 'done');
 });
 
 test('B7 reads run during a run: gh pr view, ps and a git read in a Scope root are not parked', () => {
@@ -1204,7 +1205,7 @@ test('R10-5 a run record that fails its seal keeps the lit deny refusals; a corr
   assert.equal(bash(ws, 'r10', 'touch fresh.txt').code, 2);
 });
 
-test('R11 read-only git remote forms run and never keep a finished run open; git remote show and fetch stay outward', () => {
+test('R11 read-only git remote forms run and never keep a finished run open, nor does a held step; git remote show stays outward', () => {
   const ws = workspace({ rows: TICKED });
   start(ws, 'r11a');
   for (const cmd of ['git remote', 'git remote -v', 'git remote get-url origin']) assert.equal(bash(ws, 'r11a', cmd).code, 0, cmd);
@@ -1215,8 +1216,8 @@ test('R11 read-only git remote forms run and never keep a finished run open; git
   start(ws2, 'r11b');
   assert.equal(bash(ws2, 'r11b', 'git fetch $X').code, 2);
   const r = stop(ws2, 'r11b');
-  assert.match(r.stderr, /WAITING-ON-USER/);
-  assert.doesNotMatch(r.stderr, /is complete/);
+  assert.match(r.stderr, /is complete/, 'no answer can run a held step');
+  assert.match(r.stderr, /git fetch \$X/, 'the closing reply still names it');
 
   const ws3 = workspace({ rows: TICKED });
   start(ws3, 'r11c');
@@ -1579,6 +1580,60 @@ test('hygiene: a list shown more than 30 minutes ago is shown again instead of r
   assert.equal(existsSync(join(shared, 'first.txt')), false, 'an old list never runs');
   prompt(ws, 'hy3', 'lit approve');
   assert.ok(existsSync(join(shared, 'first.txt')), 'the fresh list runs');
+});
+
+test('9.247 a step re-parked after its named file changed is shown again before an answer runs it', () => {
+  const { ws, shared } = workspace({ shared: true });
+  start(ws, 'rp1');
+  writeFileSync(join(shared, 'first.txt'), 'before\n');
+  bash(ws, 'rp1', `touch ${shared}/first.txt`);
+  wrapUp(ws, 'rp1');
+  assert.ok(state(ws, 'rp1').run.snapshot.steps.some((s) => s.command.includes('first.txt')), 'the step is in the shown list');
+  writeFileSync(join(shared, 'first.txt'), 'changed since it parked\n');
+  const again = bash(ws, 'rp1', `touch ${shared}/first.txt`);
+  assert.equal(again.code, 2, 'it parks again, it does not run');
+  assert.match(again.stderr, /changed since it parked/);
+  assert.equal(state(ws, 'rp1').run.snapshot.steps.some((s) => s.command.includes('first.txt')), false, 'it left the shown list');
+  const r = prompt(ws, 'rp1', 'lit approve');
+  assert.match(r.ctx, /had no shown/, 'the old list runs nothing for it');
+  const r2 = prompt(ws, 'rp1', 'lit approve');
+  assert.match(r2.ctx, /ran \d+ of 1 listed/);
+});
+
+test('9.246 an old shown list still runs when it is still the queue and its pushes would send what they did', () => {
+  const ws = workspace();
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: ws });
+  spawnSync('git', ['add', '-A'], { cwd: ws });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'base'], { cwd: ws });
+  start(ws, 'rp2');
+  bash(ws, 'rp2', 'git push origin main');
+  wrapUp(ws, 'rp2');
+  assert.ok(state(ws, 'rp2').run.snapshot.steps[0].refs, 'the shown push carries a refs digest');
+  editRun(ws, 'rp2', (run) => { run.snapshot.at = Date.now() - 45 * 60 * 1000; });
+  const r = prompt(ws, 'rp2', 'lit approve x');
+  assert.doesNotMatch(r.ctx, /more than 30 minutes old/, 'the unchanged push list runs although it is old');
+  assert.match(r.ctx, /listed \[X\] steps/);
+  // Once HEAD moves, the same list is old again: shown, not run.
+  const ws2 = workspace();
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: ws2 });
+  spawnSync('git', ['add', '-A'], { cwd: ws2 });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'base'], { cwd: ws2 });
+  start(ws2, 'rp3');
+  bash(ws2, 'rp3', 'git push origin main');
+  wrapUp(ws2, 'rp3');
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'moved'], { cwd: ws2 });
+  editRun(ws2, 'rp3', (run) => { run.snapshot.at = Date.now() - 45 * 60 * 1000; });
+  const r2 = prompt(ws2, 'rp3', 'lit approve x');
+  assert.match(r2.ctx, /more than 30 minutes old/);
+  assert.equal(state(ws2, 'rp3').run.parked.length, 1, 'nothing ran');
+});
+
+test('9.255 a parked git fetch does not keep a finished run open', () => {
+  const ws = workspace({ rows: TICKED });
+  start(ws, 'rp4');
+  assert.equal(bash(ws, 'rp4', 'git fetch origin').code, 2);
+  assert.equal(state(ws, 'rp4').run.parked[0].tier, 'X');
+  assert.match(stop(ws, 'rp4').stderr, /is complete/);
 });
 
 test('hygiene: a failed step stops only the later steps parked in its turn; steps from other turns still run', () => {

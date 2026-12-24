@@ -138,7 +138,7 @@ export function locate(abs, hops = LINK_HOPS) {
 
 export const within = (base, p) => {
   const rel = relative(fold(base), fold(p));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
 function homes(env) {
@@ -162,7 +162,7 @@ const HOME_WRITE_ONLY = ['.local/share/muse'];
 // Case-insensitive: on a case-folding disk `.ENV` and `ID_RSA` are the same files.
 const ENV_FILE = /^\.env(?:\.[\w-]+)*~?$|^\.envrc~?$/i;
 const ENV_EXAMPLE = /\.(?:example|sample|template)$/i;
-const KEY_FILE = /^id_(?:rsa|dsa|ecdsa|ed25519)$|\.pem$|^\.mcp\.json$|^\.(?:npmrc|netrc|pypirc)$/i;
+const KEY_FILE = /^id_(?:rsa|dsa|ecdsa|ed25519)$|\.(?:pem|key|p12|pfx|jks|keystore)$|^\.mcp\.json$|^\.(?:npmrc|netrc|pypirc)$/i;
 // All of a repository's git settings, where a token can sit in an `extraheader` or a remote URL.
 const GIT_CONFIG = /[\\/]\.git[\\/](?:.*[\\/])?config(?:\.worktree)?$/i;
 // A file in a home folder, outside the workspace, whose name says it holds a credential (`~/.config/x-token`).

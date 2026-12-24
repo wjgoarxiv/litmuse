@@ -399,7 +399,7 @@ A refused step is never parked. The model is told not to retry it or reach the s
 
 When every row is ticked and the plan's `## Done when` check exits 0, the run closes itself with one sentence such as `plans/p.md is complete: every row is ticked and \`npm test\` passed.` and names up to three skipped steps, or counts them when there are more. When it ends any other way, the report lists the rows done, the rows blocked with their reasons, the skipped steps (a list headed `Skipped` with their count and "run any you want yourself") and the restore line. Nothing is asked, and your next prompt is an ordinary one.
 
-**The restore point.** The report names the run id. In the project folder, `npx @litfamily/litmuse@latest restore <run id>` puts every saved file back as it was when the run began, and `--exact` also removes files made since. The last five runs are kept. The copy leaves out `.git`, `.litmuse`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`, files over 5 MB and folders that hold their own `.git`, so a restore never touches them. A project over 500 MB or 50,000 files gets no restore point, and that run asks instead, with a line that says so. A restore cannot take back a step that already left your machine.
+**The restore point.** The report names the run id. In the project folder, `npx @litfamily/litmuse@latest restore <run id>` puts every saved file back as it was when the run began, and `--exact` also removes files made since. Whatever it replaces or removes is first moved to `.litmuse/restored-over/` and named, and a file older than the restore point stays. The last five runs are kept. The copy leaves out `.git`, `.litmuse`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`, files over 5 MB and folders that hold their own `.git`, so a restore never touches them. A project over 500 MB or 50,000 files is saved without its largest folders. The run names them at the start and in the report, because a change or a delete in there cannot be undone, and it refuses to delete them whole. When even that does not make it fit, the run asks instead, with a line that says so. A restore cannot take back a step that already left your machine.
 
 **The asking run.** With `autonomy ask`, the guard lets through only readers, the plan's check, the repo's own test and check commands, npm scripts its package.json declares (unless one reads like a release), read-only wait loops and scripts inside the project. Any other step, such as the push above, is parked with its exact text and folder, and the model carries on with what is left. A read outside the project and every Scope root is refused with a hint to add a `Scope roots:` line. When the run has done what it can, it ends in one of two ways. If every row is ticked and the check passes, it closes itself as above. If something needs you, the last reply is one inbox that starts with `WAITING-ON-USER:`. It lists the newest parked steps whole, numbered, outward ones first, with a folder only when it differs from the project root, then the rows that are waiting or impossible, then the answers, one per line. Every refusal on the way opens with `Not a crash: LitMuse's start-work guard stopped this call on purpose.` You answer with one prompt:
 
@@ -407,7 +407,7 @@ When every row is ticked and the plan's `## Done when` check exits 0, the run cl
 - `lit approve x`, typed exactly, also runs the shown outward steps: push, tag, publish, delete, install.
 - `lit deny` drops every parked step and keeps refusing it. `lit clear` empties the list and refuses nothing, so a step can park again. `lit skip-row 2` skips row 2. `lit pause` and `lit resume` stop and restart the run. `lit lane-finalize <lane>` closes a helper whose record went stale, so the run can finish.
 
-An answer to a list shown more than 30 minutes ago runs nothing and shows the list as it is now; the next answer runs that one. A parked step the run did not ask for again in 12 hours drops off the list. Every step is checked again before it runs, and a step that runs past 100 s is stopped and stays parked. A step that fails stays parked and holds back only the later steps parked in the same turn; the rest still run, and the reply names each failed step.
+An answer to a list shown more than 30 minutes ago runs nothing and shows the list as it is now; the next answer runs that one. A list of only `git push` and `git tag` steps still counts while the queue and your branches, tags and remotes are as they were. A parked step the run did not ask for again in 12 hours drops off the list. Every step is checked again before it runs, and a step that runs past 100 s is stopped and stays parked. A step that fails stays parked and holds back only the later steps parked in the same turn; the rest still run, and the reply names each failed step.
 
 **In both modes.** A secret file, your real home folder and any command that prints a stored credential or the whole environment (`printenv`, a bare `env`, `export -p`, `gh auth token`, `git credential fill`, `cat .git/config`) are refused outright and never parked, so no answer can replay them. `lit cancel` ends the run from any folder of the project, and a second session of the project may watch the run and may not change anything until you type `lit cancel` in the first or 15 quiet minutes pass. A script inside the project can still do whatever its author wrote, so keep the plan's own scripts honest. Muse shows no hook text, so the completion line, the report and the inbox reach you through the model, which the hook tells to repeat them word for word.
 
@@ -604,8 +604,11 @@ choice, a run the user started (`yes`, `go`, `lit start plans/<f>.md`) is `zero-
   The guard reads a command the way the shell does (quotes joined, escapes and `$'..'` decoded) and looks through
   wrappers (`nice`, `env`, `timeout`, `flock`, `xargs`, `time`, `su -c`), package launchers (`npx`, `pnpm dlx`,
   `yarn exec`, `npm exec`), shell bodies (`bash -c`, `eval`, `env -S`, here-strings, alias and trap bodies, `find -exec`)
-  and a script this run wrote or changed (read as text, also when it is written and run in one command or piped into an
-  interpreter). A shape it cannot resolve (a program built from an expansion, a preload or loader flag, a program-picking
+  and a script this run wrote or changed (also when it is written and run in one command or piped into an interpreter).
+  It judges what a command means: text that is only written into a file (a `cat` document, an edit in inline Python) is
+  data, so a note about `git push` is no push, and a name set once to a plain value stands for that value. A Node or
+  Python script the run wrote is judged by the programs it starts, each as if typed; one the guard cannot read in full is
+  judged by its text. A shape it cannot resolve (a program built from an expansion, a preload or loader flag, a program-picking
   setting such as `GIT_SSH_COMMAND` or `NODE_OPTIONS=--require`, a zsh glob qualifier) is skipped as a call the guard
   cannot check, and an upload, a remote copy, a registry or `gh` write, and a secret read are refused. Limits: it is
   not a sandbox against hostile code. A script a written script imports, a program the run compiled, a `conftest.py`,
@@ -615,10 +618,15 @@ choice, a run the user started (`yes`, `go`, `lit start plans/<f>.md`) is `zero-
 - **The restore point** is a commit `refs/runs/<run id>` in `.litmuse/snapshots.git`, a private bare store written through
   a private index, so the project's own git (its index, refs and hooks) is never touched. It holds ignored files too
   (plans, handoffs, evidence). Left out: `.git`, `.litmuse`, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`, any file over
-  5 MB, and a folder that holds its own `.git`. A project over 500 MB or 50,000 files, no git, or a store that cannot be
-  written gives no restore point, and the run then asks and says so. The last five run refs stay.
-  `litmuse restore <run id> [--exact]` run in the project folder puts the saved files back; `--exact` also removes files
-  made since, and never removes anything inside a folder that has its own `.git`. It exits 1 with a reason when the store
+  5 MB, and a folder that is a git repository of its own. A project over 500 MB or 50,000 files is saved without its
+  largest folders, as `refs/partial/<run id>`, and the start note, the report and `restore` name them: a change or a
+  delete in there cannot be undone, and the run refuses to delete them whole. Files over 5 MB do not count toward the
+  500 MB. A project with too much directly in its own folder, no git, or a store that cannot be written gives no restore
+  point, and the run then asks and says so. The last five run refs stay, both kinds together.
+  `litmuse restore <run id> [--exact]` run in the project folder writes the saved files that differ, byte for byte;
+  `--exact` also removes files made since. A restore deletes nothing: what it replaces or removes is moved to
+  `.litmuse/restored-over/<run id>-<time>/` and named. Files older than the snapshot, files that were too large to save,
+  and anything inside a repository of its own stay. It exits 1 with a reason when the store
   or the run id is missing.
 - **In both modes** a command that prints a stored credential or the whole environment (`printenv`, a bare `env` or one
   called by path, `export -p`, `declare -x`, a bare `set`, `gh auth token`, `gh auth status -t`, `git credential fill`,
@@ -715,7 +723,9 @@ choice, a run the user started (`yes`, `go`, `lit start plans/<f>.md`) is `zero-
   as timed out, and a later answer holds it instead of running it again, so the steps behind it still run; its output tail reaches the model labelled untrusted inert data. A step that exits non-zero stays
   parked and stops only the later steps parked in the same turn; steps parked in other turns still run, and the reply
   names every failed step. An answer to a list drawn more than 30 minutes ago runs nothing and draws the list again,
-  which the next answer runs. A parked step not asked for again in 12 hours is dropped when the run record is read
+  which the next answer runs, unless it is still the queue and holds only `git push` and `git tag` steps whose branches,
+  tags, HEAD and remote settings are unchanged. A step parked again after a file it names changed leaves the drawn list
+  and is shown once more. A held step and a plain remote read (`git fetch`, `npm view`) do not keep a finished run open. A parked step not asked for again in 12 hours is dropped when the run record is read
   (counted in `expired`); path boundaries stay. `lit deny` drops every parked step and
   keeps those commands refused; `lit clear` (`lit 비우기`) empties the list, held steps and paths too, and refuses
   and grants nothing, so a step may park again (a full list names it beside `lit deny`); `lit skip-row [N]` ticks row N with a `SKIPPED (lit skip-row):` note.
