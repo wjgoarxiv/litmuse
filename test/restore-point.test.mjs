@@ -111,11 +111,14 @@ test('--exact takes away only files made since; older ones and left-out folders 
   box.put('big.csv', 'short now\n');
   renameSync(box.at('실험'.normalize('NFD')), box.at('moved'));
   renameSync(box.at('Notes'), box.at('notes'));
+  // Where letter case tells two names apart, `notes` is a moved folder like any other.
+  const cased = !box.has('Notes');
   const done = restoreSnapshot(box.root, 'r1', { exact: true });
   assert.deepEqual(done.removed, ['new/deep/later.txt']);
   assert.equal(box.read(`${done.saved_in}/new/deep/later.txt`), 'later\n');
   assert.equal(box.has('new'), false, 'the emptied folders go');
-  assert.equal(done.kept_older.length, 21);
+  assert.equal(done.kept_older.length, cased ? 22 : 21);
+  assert.equal(done.kept_older.includes('notes/n.md'), cased);
   assert.ok(done.kept_older.includes('big.csv'));
   assert.equal(readdirSync(box.at('moved')).length, 20);
   assert.deepEqual(done.left_out.map((dir) => dir.normalize('NFC')), ['실험']);
