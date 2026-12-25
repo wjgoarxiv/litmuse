@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.17 — 2026-12-25
 
 - `lit now` tells you where this session stands and what you do next, in a short answer in your language. `lit 지금`, `lit 현황` and `/lit-now` do the same. In a new session it shows the card of `lit adhd`, about all your recent sessions.
 - You can also just ask: a message that is only a question such as `what should I do now?`, `ETA?`, `현재 상황은?` or `내가 뭐하면 돼?` gets the same answer without `lit`. A question about something else, or one with a task in it, is left alone.
