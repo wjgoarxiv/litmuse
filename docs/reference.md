@@ -65,7 +65,7 @@ and you can skip any step you do not need.
 | 5. Review | `lit review` | A review in five lanes, findings first |
 | 6. Hand off | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
 
-**Words that pick a route.** Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit adhd`, `lit humanize`.
+**Words that pick a route.** Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit now`, `lit adhd`, `lit humanize`.
 
 Add `+viz`, `+research` or another `+` word after `lit` (`lit +viz plot the results`) to put a companion skill beside the route; LitMuse also adds one on its own when the task clearly asks for it, up to eight beside the route.
 
@@ -93,7 +93,7 @@ Muse still runs the session and picks the model; LitMuse adds the way of working
 | --- | --- |
 | Takes a line and gets to work | Pins the goal and writes the failing test first |
 | Fills its context over a long session | Writes the handoff before compaction, reads it back after |
-| Opens the next session blank | `lit adhd` reads every recent session and names the one next step |
+| Opens the next session blank | `lit now` reads your recent sessions and names the one next step |
 | Calls it done when the model says so | Checks the plan with tests and real-surface proof |
 
 **33 skills** load on demand, each a dense Muse skill with the references and scripts it needs inside its own folder. The catalog holds only their short descriptions, so they keep their place even next to a large personal skill collection. Ten short stubs stand in for the skills that became LitFamily extensions (see [Extensions](#extensions)).
@@ -114,7 +114,7 @@ The skills call programs already on your machine: Python 3.10 to 3.14 for autore
 
 | Part | What it is |
 | --- | --- |
-| **5 commands** | `/lit <route> <task>`, `/lit-korean <file or text>`, `/lit-status`, `/lit-hud`, `/review-plan <plan file>` |
+| **6 commands** | `/lit <route> <task>`, `/lit-now`, `/lit-korean <file or text>`, `/lit-status`, `/lit-hud`, `/review-plan <plan file>` |
 | **10 hooks** | Routing, plan limits, the ledger, handoffs and the live card ([each hook](#hooks)) |
 | **11 agents** | Spawned as `litmuse/<name>` (list below) |
 | **Models** | `npx @litfamily/litmuse models` reads them from Muse's own catalog |
@@ -184,6 +184,10 @@ Every picture on this page that shows a card, a hook or a report is real output 
 **A run with nothing left over** closes with one sentence.
 
 <p align="center"><img src="./assets/showcase/done.webp" width="820" alt="The Stop hook once every row is ticked and node ok.mjs passed: plans/2026-11-30-quoted-commas.md is complete." /></p>
+
+**Where am I, and what do I do now?** Type `lit now` (`lit 지금`, `lit 현황` or `/lit-now`). In a session that has done some work, Muse answers from this session in at most about 25 lines: where it stands, the stages, what is happening, what you do now and, only if it was measured, how long is left. In a new session it shows the card `lit adhd` prints, about all your recent sessions. Add only a language or a form if you like (`lit now in English`); with a task after it (`lit now add a login page`) it is an ordinary `lit` request.
+
+You can also just ask, without `lit`: `what should I do now?`, `ETA?`, `현재 상황은?`, `내가 뭐하면 돼?`. That works only when the whole message is such a question, and then no LIT line is shown. Either way the question only looks: a run goes on in the same turn, and an approval that waits for your `yes` keeps waiting. Muse shows no text from a hook, so the model writes this answer; the hook tells it what to read. The hook finds out whether a session is new from Muse's own session log. When it cannot read that log, the answer comes from this session.
 
 **The short answer after a break.** `lit adhd recap` draws the journey map you saw in the README. Plain `lit adhd` is shorter. A word after `recap` picks the language (`en`, `english`, `ko`, `korean`, `영어로`, `한국어로`) only when nothing but language words and at most one id follow `recap` (`lit recap english homework session` stays Korean); anything else that looks like an id names a session. A route word counts only as a word of its own, so a file name or path (`lit continue HANDOFF.md`, `lit review.md`) never picks a route. A dot joins a name only before an ASCII letter, digit, `_` or `-`; a full stop or an ellipsis (`lit review.`, `lit... fix this`, `lit review.고쳐줘`) is punctuation, and a hyphen compound (`code-review`) stays one word, as before. A start that names a plan that does not exist starts nothing and leaves the run you have as it is; a start of another plan in the same session replaces the run and says whether the earlier one was finished or replaced (a failed check, open rows or an unreadable plan mean replaced), without running its `Done when` check.
 
@@ -446,7 +450,7 @@ The model also calls helpers when the task has the shape that pays for them. The
 
 Everything else, including a small fix, stays a single pass. During a start-work run the helpers follow the run guard: only the read-only `litmuse/*` agents start at first, and `litmuse/lit-executor` starts once your Muse has named a child session to the SubagentStart hook, so the child's own calls meet the same guard.
 
-Nothing here happens without the word `lit`. A prompt that does not start or end with `lit` starts no route, no plan guard, no run, no skill steps and no helper. The only thing it can get is the one suggestion described under [Suggestions without `lit`](#suggestions-without-lit), and when no rule fits it gets nothing.
+Nothing here happens without the word `lit`. A prompt that does not start or end with `lit` starts no route, no plan guard, no run, no skill steps and no helper. It can get two things: the answer to a message that only asks where things stand (`what should I do now?`), and the one suggestion described under [Suggestions without `lit`](#suggestions-without-lit). Otherwise it gets nothing.
 
 ## Hooks
 
@@ -456,7 +460,7 @@ of its code, so an update that changes a hook asks you again.
 | Hook | What it does |
 | --- | --- |
 | SessionStart | LitMuse context and routes. After a compaction it re-injects the saved handoff once and, when a start-work run or lit-loop goal of this session is active, tells the model once to read the handoff and continue the current row. It adds the answer style you chose with `litmuse style`. |
-| UserPromptSubmit | `lit` activation. A later `lit` while its route is active continues it, `lit <other route>` switches, a bare `lit` resumes a started plan, and `lit new` or `lit restart` starts over. During a start-work run it answers `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`, `lit lane-finalize <lane>` and `lit cancel`; it also answers `lit-handoff auto`, `lit check-back`, `lit prune`, `lit invite @id` and `lit workflow`. For a `lit` work prompt it plans the skills, sends the key steps of seven of them and, when the prompt's words show the shape, one helper line (explore, parallel, fan-out or review). A prompt without `lit` gets one suggestion note, or nothing. Deadline 110 s, for one replay. |
+| UserPromptSubmit | `lit` activation. A later `lit` while its route is active continues it, `lit <other route>` switches, a bare `lit` resumes a started plan, and `lit new` or `lit restart` starts over. During a start-work run it answers `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`, `lit lane-finalize <lane>` and `lit cancel`; it also answers `lit-handoff auto`, `lit check-back`, `lit prune`, `lit invite @id` and `lit workflow`. `lit now`, or a message that only asks where things stand, is answered first and changes no record. For a `lit` work prompt it plans the skills, sends the key steps of seven of them and, when the prompt's words show the shape, one helper line (explore, parallel, fan-out or review). Any other prompt without `lit` gets one suggestion note, or nothing. Deadline 110 s, for one replay. |
 | PreToolUse | During lit-plan: writes through write_file, edit_file, apply_patch or delete_file stay inside `plans/` and `.litmuse/`, shell commands are read-only, and only read-only LitMuse agents may be spawned. During a start-work run: skips (`zero-touch`) or parks (`ask`) the steps the run guard will not let through, refuses secrets, host homes and credential printers in both modes, and allows `create_goal` for a `goal: native` plan and after you answered `yes goal` (or `yes` to a goal question), and refuses any other goal. On every route: guards against clustered negations and clustered hedges that a write adds to Markdown or text prose. |
 | PostToolUse | The tool ledger, plus the whole-line comments an edit added for comment-checker and an advisory lit-humanizer check on written prose. It moves the card's stage (a test file written, a row ticked, a plan saved), records code edits and check runs for the receipt gate, names the skill plan on the first file change, and, after an edit in a lit session, adds only the checks that edit earned. |
 | PostToolUseFailure | Ledger. |

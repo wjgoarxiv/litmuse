@@ -391,12 +391,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 32126,
-        "sha256": "27e95b0002b9976bd020bda7115aeb4243b7b9b133af3a32ca98efeb8a451e89"
+        "bytes": 32326,
+        "sha256": "e633a9785125de85b0da196b0417ade8e59cd06ccc9bdf92eff3c385938dbc28"
       },
       "files": 5,
-      "bytes": 51252,
-      "sha256": "41bafc7e7ca78161585a7774e9e3aef71f9c6c5e78cac85f23ed18af3fec1884"
+      "bytes": 51452,
+      "sha256": "c32d032049154e609787a21adc2a1511659ffe759dff1130b4dcf1d2e9c59e9c"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -788,10 +788,12 @@
     "plugin/agents/quality-reviewer.md",
     "plugin/commands/lit-hud.md",
     "plugin/commands/lit-korean.md",
+    "plugin/commands/lit-now.md",
     "plugin/commands/lit-status.md",
     "plugin/commands/lit.md",
     "plugin/commands/review-plan.md",
     "plugin/context/child.md",
+    "plugin/context/lit-now.md",
     "plugin/context/session.md",
     "plugin/context/style-asd-ste100.md",
     "plugin/context/style-eli5.md",
@@ -819,6 +821,7 @@
     "plugin/hooks/lib/lit-session.mjs",
     "plugin/hooks/lib/moved.mjs",
     "plugin/hooks/lib/next-step.mjs",
+    "plugin/hooks/lib/now-view.mjs",
     "plugin/hooks/lib/plain-forms.mjs",
     "plugin/hooks/lib/plan-notice.mjs",
     "plugin/hooks/lib/policy.mjs",
@@ -839,6 +842,7 @@
     "plugin/hooks/lib/stack-moves.mjs",
     "plugin/hooks/lib/stage.mjs",
     "plugin/hooks/lib/started-commands.mjs",
+    "plugin/hooks/lib/status-question.mjs",
     "plugin/hooks/lib/suggest.mjs",
     "plugin/hooks/lib/workflow-stack.mjs",
     "plugin/hooks/lib/zero-touch.mjs",

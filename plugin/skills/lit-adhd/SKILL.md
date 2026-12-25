@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "What do I do now: one verdict across sessions; detail board, recap. Alias lit-rewind."
+description: "내가 뭐하면 돼? `lit now`. All sessions: verdict, detail, recap (lit-rewind)."
 goal: never
 ---
 
@@ -24,6 +24,7 @@ goal: never
 | --- | --- | --- |
 | hook-injected | `lit adhd`, `lit rewind`, `$lit-adhd`, `$lit-rewind` | The hook inlined this body. Run the collector, then write the brief. |
 | command-routed | `/litmuse:lit-adhd`, `/litmuse:lit-rewind` | Same procedure; the slash form names this skill. |
+| now | `lit now`, `lit 지금`, `lit 현황`, `/lit-now`, or a prompt that only asks where things stand | The hook answers it without this body: this session once it has work, else the verdict card. |
 | verdict (default) | `lit adhd` with no view word | Run with no view flag; show the card as printed. |
 | here | `--here`, `여기만`, `this folder only` | Pass `--here`; the view stays the same. |
 | detail | `lit adhd 자세히`, `lit adhd detail`, `--detail` | Pass `--detail`; the KPI board and the per-session list under it. |

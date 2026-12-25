@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` tells you where this session stands and what you do next, in a short answer in your language. `lit 지금`, `lit 현황` and `/lit-now` do the same. In a new session it shows the card of `lit adhd`, about all your recent sessions.
+- You can also just ask: a message that is only a question such as `what should I do now?`, `ETA?`, `현재 상황은?` or `내가 뭐하면 돼?` gets the same answer without `lit`. A question about something else, or one with a task in it, is left alone.
+- Asking changes nothing. A run goes on in the same turn, and a question that waits for your `yes` still takes it afterwards.
+- `lit adhd` and `lit recap` work as before.
+- The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.16 — 2026-12-25
 
 - A run without questions is stopped less often by mistake. Writing or editing text that mentions `git push` is no push, a name set to a plain value is read as that value, and a Node or Python script the run wrote is judged by the programs it starts. What was refused for a reason stays refused, and several ways around the guard that used to work are now refused too.

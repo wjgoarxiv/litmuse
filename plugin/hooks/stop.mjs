@@ -9,7 +9,8 @@ import { markLiveness, recordWaiting } from './lib/stage.mjs';
 import { RESUME_LEAD, takeCompaction } from './lib/resume.mjs';
 import { decidedSkills } from './lib/skill-cores.mjs';
 import { autoHandoffDue } from './lib/auto-handoff.mjs';
-import { probeStop, receiptStop } from './lib/receipts.mjs';
+import { codeEditedSince, probeStop, receiptStop } from './lib/receipts.mjs';
+import { statusTurnSince } from './lib/now-view.mjs';
 
 // The newest plan written since the route started, as `plans/<name>.md`, or null.
 function planWrittenSince(cwd, since) {
@@ -118,6 +119,12 @@ const safely = (read) => {
   }
 };
 
+// A turn that only answered `lit now` or a plain status question. One that went on to write code or a plan is a turn of work.
+function onlyStatus(payload) {
+  const since = statusTurnSince(payload);
+  return since !== null && !codeEditedSince(payload, since) && !planWrittenSince(workspaceOf(payload), since);
+}
+
 // The lit-plan gate holds a turn at most once, so a model that cannot write the plan still ends.
 run((payload) => {
   // The liveness mark is written last, after every other record this hook writes, and says what the hook decided: a Stop that
@@ -126,9 +133,16 @@ run((payload) => {
   if (/^\s*WAITING-ON-USER\s*:/mu.test(replyText(payload))) safely(() => recordWaiting(payload, true));
   // Every stop takes the compaction mark, so a later run never inherits an old compaction.
   const compacted = safely(() => takeCompaction(payload)) === true;
-  safely(() => markLoopQuestion(payload));
+  // Its reply is no answer to an older question, so no gate of that work reads it; a running plan or goal still goes on.
+  const status = safely(() => onlyStatus(payload)) === true;
+  if (!status) safely(() => markLoopQuestion(payload));
   const handoff = safely(() => autoHandoffDue(payload, { running: readSession(payload)?.run?.status === 'active' }));
   if (handoff) block(handoff);
+  if (status) {
+    const live = activeRoute(payload);
+    if (live && live.route !== 'lit-plan') continuationHold(payload, live, { compacted });
+    return;
+  }
   const goalHold = safely(() => ownedGoalReady(payload));
   if (goalHold) block(compacted ? `${RESUME_LEAD} ${goalHold}` : goalHold);
   // Q01/Q02 receipts, then the Q03 interface probe: each holds at most twice per prompt and never on unreadable state.

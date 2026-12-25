@@ -13,7 +13,7 @@
 
 Muse에게 기능을 하나 부탁하면 코드를 쓰고 끝났다고 합니다. 그런데 다음 날 보니 테스트는 한 번도 돌지 않았습니다. 새 세션을 열면 프로젝트 설명을 처음부터 다시 해야 합니다.
 
-LitMuse를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Muse는 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적어 두고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇은 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `lit handoff`라고 치면 Muse가 기록을 남깁니다. 다음 세션에서 `lit adhd`를 치면 그 기록을 읽고 어디서 이어 가면 되는지 알려 줍니다.
+LitMuse를 쓰면 같은 요청에 `lit`만 붙이면 됩니다. Muse는 먼저 이 작업에서 "끝났다"가 무슨 뜻인지 적어 두고, 실패하는 테스트를 추가해 통과시킨 뒤, 무엇을 확인했고 무엇은 확인하지 못했는지 알려 줍니다. 작업을 멈출 때 `lit handoff`라고 치면 Muse가 기록을 남깁니다. 다음 세션에서 `lit now`를 치면 어디서 이어 가면 되는지 알려 줍니다.
 
 <p align="center"><a href="#설치">설치</a> &nbsp; <a href="#빠른-시작">빠른 시작</a> &nbsp; <a href="#이런-화면을-봅니다">화면 예시</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md">참고 문서</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#안전">안전</a> &nbsp; <a href="./README.md">English</a></p>
 
@@ -101,10 +101,14 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 답은 `🔥 LIT IGNITED · lit-loop 🔥`로 시작합니다. Muse는 실패하는 테스트를 쓰고, 버그를 고치고, 테스트를 다시 돌린 뒤
 무엇을 확인했고 무엇을 확인하지 못했는지 알려 줍니다.
 
-하루를 마칠 때는 `lit handoff`라고 치세요. 다음에 와서 `lit adhd recap`을 치면 어디까지 했는지 보여 줍니다.
+일이 도는 중에 어디까지 왔는지 모르겠으면 `lit now`라고 치거나, 그냥 "내가 뭐하면 돼?"라고 물어보세요. 지금 어디쯤인지,
+무슨 일이 돌고 있는지, 내가 할 일이 있는지 짧게 답합니다. 할 일이 없을 때도 많고, 하던 일은 멈추지 않습니다.
 
-`lit`을 붙이지 않은 요청은 평소의 Muse Code 그대로 처리됩니다. LitMuse가 덧붙일 수 있는 것은
-[설치해 둔 확장을 알려 주는 힌트](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#lit-없이-받는-제안) 하나뿐입니다.
+하루를 마칠 때는 `lit handoff`라고 치세요. 다음 날 새 세션에서 `lit now`를 치면 최근 세션을 통틀어 이어서 할 일 하나를,
+`lit adhd recap`을 치면 지나온 길 전체를 보여 줍니다.
+
+`lit`을 붙이지 않은 요청은 평소의 Muse Code 그대로 처리됩니다. LitMuse가 덧붙이는 것은 둘입니다.
+지금 상황을 물었을 때의 답과 [설치해 둔 확장을 알려 주는 힌트](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#lit-없이-받는-제안)입니다.
 
 ## 이렇게 입력합니다
 
@@ -120,7 +124,8 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 | 한 일을 검토받기 | `lit review` | 다섯 갈래의 검토, 문제부터 |
 | 궁금한 것 조사하기 | `lit research <질문>` | 출처가 달린 답 |
 | 오늘은 여기까지 | `lit handoff` | 만든 것, 확인한 방법, 남은 일을 적은 파일 |
-| 돌아와서 이어 가기 | `lit adhd`, `lit adhd recap` | 지금 할 일 하나, 또는 전체 지도 |
+| 지금 뭘 하면 되는지 알기 | `lit now` | 이 세션이 어디쯤인지와 내가 할 일. 새 세션에서는 이어서 할 일 하나 |
+| 모든 세션 한눈에 보기 | `lit adhd`, `lit adhd recap` | 지금 할 일 하나, 또는 전체 지도 |
 
 [더 많은 시작 방법](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#시작하는-방법) · [스킬 33개 모두 보기](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#들어-있는-것) ·
 [모든 명령과 설정](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#명령과-설정)

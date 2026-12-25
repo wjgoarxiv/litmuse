@@ -54,7 +54,7 @@ Commands
   restore      <run id> [--exact]: put the project back as it was when a zero-touch run began (run it there)
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
   rewind       What to do now (verdict card) [--lang ko|en] [--detail | --recap [id]] [--json] [--here]
-               [--since 7d] [--max 12] [--session <id>]
+               [--since 7d] [--max 12] [--session <id>]; "lit now" shows this card in a new session
   extensions   list | check | install | update | remove | prune-backups | prune-versions: the LitFamily
                extensions (decks to 3D scenes) as Muse user skills (litmuse extensions help; writes only with --yes)
   agent-file   project [--dir <path>]: add or refresh the marked LitFamily block in this repo's AGENTS.md

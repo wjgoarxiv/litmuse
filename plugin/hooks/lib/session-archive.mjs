@@ -4,7 +4,7 @@ import { sessionPath } from './common.mjs';
 
 export const ARCHIVE_MS = 7 * 24 * 60 * 60 * 1000;
 
-const stem = (name) => name.replace(/\.(receipts\.json|json|journal|handoff)$/u, '');
+const stem = (name) => name.replace(/\.(receipts\.json|json|journal|handoff|status-turn)$/u, '');
 
 // X44: a whole session moves together or not at all — idle means every file idle, destinations
 // are preflighted, and a failed rename puts moved files back. Nothing is deleted.

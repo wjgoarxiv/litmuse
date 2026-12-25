@@ -60,7 +60,7 @@ Muse가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고치�
 | 5. 검토 | `lit review` | 다섯 갈래로 검토하고 발견한 문제부터 알려 줍니다 |
 | 6. 넘겨주기 | `lit handoff` | 만든 것, 확인한 방법, 남은 일을 파일로 남깁니다 |
 
-**경로를 고르는 낱말.** 프롬프트를 `lit`으로 시작합니다. `lit`만 쓰면 작업에 맞는 스킬을 모두 챙긴 lit-loop가 돌고, 뒤에 붙는 낱말이 경로를 고릅니다: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit adhd`, `lit humanize`.
+**경로를 고르는 낱말.** 프롬프트를 `lit`으로 시작합니다. `lit`만 쓰면 작업에 맞는 스킬을 모두 챙긴 lit-loop가 돌고, 뒤에 붙는 낱말이 경로를 고릅니다: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit now`, `lit adhd`, `lit humanize`.
 
 `lit` 뒤에 `+viz`, `+research` 같은 `+` 낱말을 붙이면(`lit +viz 결과 그려 줘`) 경로 옆에 도우미 스킬이 붙습니다. 일이 분명히 그걸 원할 때는 LitMuse가 알아서 붙이고, 경로 옆에 최대 여덟 개까지 붙습니다.
 
@@ -88,7 +88,7 @@ Muse가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고치�
 | --- | --- |
 | 한 줄을 받고 바로 일을 시작합니다 | 목표를 고정하고 실패하는 테스트를 먼저 씁니다 |
 | 긴 세션에서 컨텍스트가 찹니다 | 컴팩션 전에 인계를 쓰고 뒤에 다시 읽습니다 |
-| 다음 세션은 빈자리에서 시작합니다 | `lit adhd`가 최근 세션을 모두 읽고 다음 일 하나를 가리킵니다 |
+| 다음 세션은 빈자리에서 시작합니다 | `lit now`가 최근 세션을 읽고 다음 일 하나를 가리킵니다 |
 | 모델이 끝났다고 하면 끝납니다 | 계획에 맞춰 테스트와 실제 확인으로 검증합니다 |
 
 **스킬 33개**는 필요할 때 불러오는 밀도 높은 Muse 스킬이며, 각 스킬에 필요한 참고 문서와 스크립트가 그 스킬 폴더 안에 함께 들어 있습니다. 카탈로그에는 짧은 설명만 올라가므로 개인 스킬이 많은 환경에서도 자리를 지킵니다. 여기에 LitFamily 확장이 된 스킬의 짧은 스텁 열 개가 더해집니다([확장](#확장) 참고).
@@ -109,7 +109,7 @@ Muse가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고치�
 
 | 구성 | 내용 |
 | --- | --- |
-| **명령 5개** | `/lit <경로> <작업>`, `/lit-korean <파일 또는 글>`, `/lit-status`, `/lit-hud`, `/review-plan <계획 파일>` |
+| **명령 6개** | `/lit <경로> <작업>`, `/lit-now`, `/lit-korean <파일 또는 글>`, `/lit-status`, `/lit-hud`, `/review-plan <계획 파일>` |
 | **훅 10개** | 경로 선택, 계획 제한, 기록, 인계, 실시간 카드([훅별 설명](#훅)) |
 | **에이전트 11개** | `litmuse/<이름>`으로 띄움(아래 목록) |
 | **모델** | `npx @litfamily/litmuse models`가 Muse 자체 카탈로그에서 읽음 |
@@ -179,6 +179,10 @@ Muse 안에서 `/skills`는 LitMuse 스킬을, `/plugins`는 플러그인을 보
 **남은 것이 없는 실행**은 한 문장으로 닫힙니다.
 
 <p align="center"><img src="./assets/showcase/done.webp" width="820" alt="모든 행이 체크되고 node ok.mjs가 통과한 뒤의 Stop 훅: plans/2026-11-30-quoted-commas.md가 완료되었습니다." /></p>
+
+**지금 어디쯤이고, 나는 뭘 하면 되나.** `lit now`라고 칩니다(`lit 지금`, `lit 현황`, `/lit-now`도 같습니다). 이미 일을 한 세션에서는 그 세션 이야기만 길어야 스물다섯 줄쯤으로 답합니다. 어디까지 왔는지, 단계별로 어떤지, 지금 무슨 일이 돌고 있는지, 내가 할 일은 무엇인지, 그리고 재 본 적이 있을 때만 얼마나 남았는지입니다. 새 세션에서는 `lit adhd`와 같은 카드로 최근 세션 전체를 보여 줍니다. 뒤에는 언어나 모양만 붙일 수 있습니다(`lit now 알기 쉽게`). 할 일을 붙이면(`lit now 로그인 화면 추가해줘`) 평소의 `lit` 요청입니다.
+
+`lit` 없이 그냥 물어봐도 됩니다. `현재 상황은?`, `내가 뭐하면 돼?`, `ETA?`처럼 메시지 전체가 이런 질문일 때만 통하고, 이때는 LIT 줄이 나오지 않습니다. 어느 쪽이든 보기만 합니다. 돌던 일은 같은 턴에서 이어지고, `yes`를 기다리던 승인은 그대로 기다립니다. Muse는 훅이 쓴 글을 화면에 보여 주지 않으므로 답은 모델이 쓰고, 훅은 무엇을 보고 답할지 알려 줍니다. 새 세션인지는 Muse가 남기는 세션 기록으로 가리고, 그 기록을 읽을 수 없으면 이 세션 이야기로 답합니다.
 
 **쉬고 돌아왔을 때의 짧은 답.** `lit adhd recap`은 README에서 본 여정 지도를 그립니다. 그냥 `lit adhd`는 더 짧습니다. `recap` 뒤의 `en`, `english`, `ko`, `korean`, `영어로`, `한국어로`는 그 뒤에 언어 낱말과 아이디 하나 말고는 아무것도 없을 때만 언어를 고르고(`lit recap english homework session`은 한국어 그대로), 그 밖에 아이디처럼 생긴 말은 세션 이름으로 읽습니다. 경로나 파일 이름(`lit continue HANDOFF.md`, `lit review.md`) 속의 낱말은 루트를 고르지 않고, 따로 떨어진 낱말만 고릅니다. 점은 바로 뒤에 영문 글자, 숫자, `_`, `-`가 올 때만 이름을 잇습니다. 마침표나 말줄임표(`lit review.`, `lit... fix this`, `lit review.고쳐줘`)는 문장부호이고, 하이픈으로 이은 낱말(`code-review`)은 전과 같이 한 낱말입니다. 없는 계획을 이름으로 든 시작은 아무것도 시작하지 않고 지금 돌던 실행을 그대로 둡니다. 같은 세션에서 다른 계획을 시작하면 실행이 바뀌고, 앞 실행이 끝난 것인지 바뀐 것인지(확인 실패, 남은 행, 읽을 수 없는 계획이면 바뀐 것) 알려 주며 `Done when` 확인은 돌리지 않습니다.
 
@@ -440,7 +444,7 @@ npx @litfamily/litmuse extensions prune-backups --older-than 30 --yes
 
 그 밖의 일은 작은 수정까지 모두 한 번에 끝냅니다. start-work 실행 중에는 도우미도 실행 가드를 따릅니다. 처음에는 읽기 전용 `litmuse/*` 에이전트만 시작하고, `litmuse/lit-executor`는 내 Muse가 SubagentStart 훅에 자식 세션을 한 번 알려 준 뒤에 시작합니다. 그래야 자식의 호출도 같은 가드를 만납니다.
 
-이 모든 것은 `lit`이라는 말이 있어야 일어납니다. `lit`으로 시작하거나 끝나지 않는 프롬프트에는 경로도, 계획 가드도, 실행도, 스킬 단계도, 도우미도 없습니다. 받을 수 있는 것은 [`lit` 없이 받는 제안](#lit-없이-받는-제안)에 나오는 제안 하나뿐이고, 맞는 규칙이 없으면 아무것도 붙지 않습니다.
+이 모든 것은 `lit`이라는 말이 있어야 일어납니다. `lit`으로 시작하거나 끝나지 않는 프롬프트에는 경로도, 계획 가드도, 실행도, 스킬 단계도, 도우미도 없습니다. 받을 수 있는 것은 둘입니다. 지금 상황만 묻는 메시지(`내가 뭐하면 돼?`)에 대한 답과, [`lit` 없이 받는 제안](#lit-없이-받는-제안)에 나오는 제안 하나입니다. 그 밖에는 아무것도 붙지 않습니다.
 
 ## 훅
 
@@ -450,7 +454,7 @@ LitMuse에는 훅 10개가 있습니다. Muse는 사용자가 승인한 뒤에�
 | 훅 | 하는 일 |
 | --- | --- |
 | SessionStart | LitMuse 컨텍스트와 경로 표. 컴팩션 뒤에는 저장해 둔 인계 메모를 한 번 다시 넣고, 이 세션의 start-work 실행이나 lit-loop 목표가 진행 중이면 인계 메모를 읽고 지금 행을 이어 가라고 모델에게 한 번 알립니다. `litmuse style`로 고른 답변 스타일도 더합니다. |
-| UserPromptSubmit | 맨 앞의 `lit` 활성화. 같은 경로가 이미 켜져 있으면 이어서 진행하고, 다른 경로면 전환하며, 맨 `lit`은 시작한 계획을 재개하고, `lit new`·`lit restart`는 새로 시작합니다. start-work 실행 중에는 `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`, `lit lane-finalize <lane>`, `lit cancel`에 직접 답하고, `lit-handoff auto`, `lit check-back`, `lit prune`, `lit invite @id`, `lit workflow`에도 답합니다. `lit` 작업 프롬프트에는 스킬 계획을 세우고, 그중 일곱 스킬의 핵심 단계를 싣고, 프롬프트의 말이 모양을 보여 주면 도우미 줄(탐색, 병렬, 대량, 검토) 하나를 붙입니다. `lit` 없는 프롬프트에는 제안 메모 하나를 붙이거나 아무것도 붙이지 않습니다. 제한 시간 110초(재실행 한 번분). |
+| UserPromptSubmit | 맨 앞의 `lit` 활성화. 같은 경로가 이미 켜져 있으면 이어서 진행하고, 다른 경로면 전환하며, 맨 `lit`은 시작한 계획을 재개하고, `lit new`·`lit restart`는 새로 시작합니다. start-work 실행 중에는 `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`, `lit lane-finalize <lane>`, `lit cancel`에 직접 답하고, `lit-handoff auto`, `lit check-back`, `lit prune`, `lit invite @id`, `lit workflow`에도 답합니다. `lit now`나 지금 상황만 묻는 메시지에는 가장 먼저 답하고 아무 기록도 바꾸지 않습니다. `lit` 작업 프롬프트에는 스킬 계획을 세우고, 그중 일곱 스킬의 핵심 단계를 싣고, 프롬프트의 말이 모양을 보여 주면 도우미 줄(탐색, 병렬, 대량, 검토) 하나를 붙입니다. 그 밖의 `lit` 없는 프롬프트에는 제안 메모 하나를 붙이거나 아무것도 붙이지 않습니다. 제한 시간 110초(재실행 한 번분). |
 | PreToolUse | lit-plan 동안 write_file·edit_file·apply_patch·delete_file 쓰기는 `plans/`와 `.litmuse/` 안으로 제한하고, 셸 명령은 읽기 전용만, 자식 에이전트는 읽기 전용 LitMuse 에이전트만 허용합니다. start-work 실행 중에는 실행 가드가 통과시키지 않는 단계를 건너뛰거나(`zero-touch`) 보관하고(`ask`), 비밀, 호스트 홈, 자격 증명을 출력하는 명령은 두 방식 모두에서 거절하며, `create_goal`은 `goal: native` 계획과 `yes goal`(또는 목표 질문에 한 `yes`)로 답한 뒤에 허용하고, 그 밖의 목표는 거절합니다. 모든 경로에서 쓰기가 Markdown이나 텍스트 글에 새로 더하는 부정문 몰림과 얼버무림 몰림을 검사합니다. |
 | PostToolUse | 도구 기록. 편집이 새로 더한 한 줄 주석을 comment-checker에 넘기고, 쓴 글에는 lit-humanizer 참고 검사를 합니다. 카드의 단계를 옮기고(테스트 파일 작성, 체크한 행, 저장한 계획), 검사 영수증 게이트를 위해 코드 편집과 검사 실행을 기록하며, 첫 파일 변경 때 스킬 계획을 알리고, lit 세션에서 편집한 뒤에는 그 편집에 해당하는 검사만 더합니다. |
 | PostToolUseFailure | 기록. |

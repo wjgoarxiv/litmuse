@@ -113,6 +113,10 @@ Re-checked on 1.4.23 (2026-11-18), offline, binary strings and `--help` only:
   `/ultra-brainstorm` is Muse's skill slash. An unknown skill frontmatter key (`goal: never`) validates clean.
 
 - UserPromptSubmit and SessionStart `hookSpecificOutput.additionalContext` reach the model. Hook stdout cap 16 KiB.
+- UserPromptSubmit gets the typed text also for a plugin command (`/lit-now in English`); the TUI gives the model the
+  expanded body, `muse exec` the typed text. `transcript_path` is null, so `lit now` finds the session log by its id. A
+  slash command writes no `user_intent` record there, only `run` / `started` with the typed prompt; a fork opens with
+  `session.fork.turn` records; `/clear` starts a new session id (probed on 1.5.5, 2026-12-25).
 - Hooks and agent definitions need `muse plugins approve litmuse:hook:<id>` and
   `litmuse:agent_definition:litmuse/<name>`; skills and commands work without approval. `muse plugins remove`
   clears the approvals.

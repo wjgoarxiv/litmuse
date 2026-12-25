@@ -13,6 +13,7 @@ import { firedRules, hasSlash, offeredRules, stripRelayed, suggestionNote } from
 import { takeProseRule } from './lib/lit-session.mjs';
 import { answerAutoHandoff, contextPressureNote } from './lib/auto-handoff.mjs';
 import { checkBackPrompt } from './lib/check-back.mjs';
+import { nowView } from './lib/now-view.mjs';
 import { crucibleLabel, crucibleMode, crucibleNote } from './lib/crucible-mode.mjs';
 import { PRUNE_PROMPT, pruneLines, pruneReport } from './lib/prune.mjs';
 import { INVITE_PROMPT, inviteLines, recordInvite } from './lib/invite.mjs';
@@ -504,6 +505,12 @@ function main(input) {
   const own = stripRelayed(raw);
   if (raw.trim() && !own.trim()) return;
   const payload = own === raw ? input : { ...input, prompt: own };
+  // `lit now` and a plain status question are answered before any record is touched: they change nothing.
+  const now = (() => { try { return nowView(payload, raw, own); } catch { return null; } })();
+  if (now) {
+    emitContext('UserPromptSubmit', now.route ? [...banner('LIT IGNITED', 'lit-now'), now.text].join('\n') : now.text);
+    return;
+  }
   // C05: the whole prompt `lit invite @id` records the first inviter on this machine and sends nothing.
   const invite = INVITE_PROMPT.exec(String(payload.prompt));
   if (invite) {

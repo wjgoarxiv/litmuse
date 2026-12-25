@@ -16,8 +16,7 @@ never ran. You open a new session and explain the whole project again.
 
 With LitMuse you add `lit` to the same request. Muse first writes down what "finished" means for this task,
 adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you
-stop, type `lit handoff`. Muse saves a note, and in the next session `lit adhd` reads it and tells you where to
-pick up.
+stop, type `lit handoff`. Muse saves a note, and in the next session `lit now` tells you where to pick up.
 
 <p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md">Reference</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#safety">Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
 
@@ -106,11 +105,14 @@ lit fix the date parsing bug in src/dates.js, with a test
 The reply opens with `🔥 LIT IGNITED · lit-loop 🔥`. Muse writes a test that fails, fixes the bug, runs the test again, and
 ends by telling you what it checked and what it could not.
 
-When you stop for the day, type `lit handoff`. Next time, type `lit adhd recap --en` and Muse shows you where you were.
-`--en` asks for English, because these two views answer in Korean otherwise.
+Lost track while it works? Type `lit now`, or just ask "what should I do now?". You get a short answer in your language:
+where this session stands, what is happening, and what you do next, which is often nothing. The work goes on.
 
-A request without `lit` runs as plain Muse Code. The one thing LitMuse may add is a
-[hint about an extension you installed](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#suggestions-without-lit).
+When you stop for the day, type `lit handoff`. Next time, `lit now` in a new session shows the one thing to pick up across
+your recent sessions, and `lit adhd recap --en` draws the whole road.
+
+A request without `lit` runs as plain Muse Code. LitMuse adds something in two cases only: you ask
+where things stand, or it has a [hint about an extension you installed](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#suggestions-without-lit).
 
 ## What you can type
 
@@ -126,7 +128,8 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | Have work reviewed | `lit review` | A review from five angles, problems first |
 | Research a question | `lit research <question>` | An answer with its sources |
 | Stop for now | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
-| Come back | `lit adhd --en`, `lit adhd recap --en` | The one thing to do now, or the whole map |
+| Know what to do now | `lit now` | Where this session stands and what you do next; in a new session, the one thing to pick up |
+| See all your sessions | `lit adhd --en`, `lit adhd recap --en` | The one thing to do now, or the whole map |
 
 [More ways to start](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#ways-to-start) · [all 33 skills](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-you-get) ·
 [every command and setting](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#commands-and-settings)

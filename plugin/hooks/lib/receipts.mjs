@@ -57,6 +57,9 @@ export function recordEdit(payload, paths) {
   write(payload, { ...data, edit: (data.edit ?? 0) + 1, editAt: Date.now(), ...ui });
 }
 
+/** True when a code edit was recorded after `at`. */
+export const codeEditedSince = (payload, at) => (read(payload).editAt ?? 0) >= at;
+
 /** A browser probe run from the shell: passed counts only when it ran after the last interface edit. */
 export function recordProbe(payload, command, ok) {
   if (!PROBE.test(String(command ?? '').trim())) return;
