@@ -1722,6 +1722,35 @@ function pathWords(command, cwd, home) {
   return { all, writes, moves, deletes };
 }
 
+// A statement that only looks (`ls ~/notes`, `cat a.md | head`) writes nothing, also beside a step that may write. It is taken
+// out before the write check. Everything stays when a later step could take its names up (a substitution, a group, a loop, a
+// here-doc, `$_`), and when the command gives `ls` a new meaning.
+const LINE_PART = /'[^']*'|"(?:[^"\\`$]|\\[\s\S]|\$\{\w+\}|\$(?![({]))*"|\d?>&\d|&>|&&|\|\||\|&|\$\{\w+\}|\$(?![({'"])|<(?![<(])|(?<=[^\s;&|])#|[^'"\\`(){}#$<]/gyu;
+const LOOKS = /^(?:\/(?:usr\/)?bin\/)?(?:ls|cat|head|tail|wc|stat|du|grep)(?=\s|$)/u;
+const BEFORE_VERB = /^\s*(?:(?:command|builtin)\s+(?:-\w+\s+)*|\w+\+?=\S*\s+)*/u;
+const TURNS_SHELL = /^(?:\S*[\0$]|\w*aliases\[|functions\[|(?:alias|hash|enable|autoload|eval|source|exec|trap|function|coproc|declare|typeset|local|for|while|until|if|case|select|repeat|do|then|else|elif|fi|done|esac|time|!|\.)(?=\s|$))/u;
+const NO_OUTPUT = /[\d&]?>>?\s*\/dev\/null(?![^\s|])/gu;
+function lookless(command) {
+  const parts = command.match(LINE_PART) ?? [];
+  if (parts.join('') !== command || /\$_(?!\w)|\$\{_\}|(?<![$\w{])(?:PATH\b|path\+?=)/u.test(command)) return command;
+  const steps = [{ text: '', bare: '', end: '' }];
+  for (const part of parts) {
+    const step = steps.at(-1);
+    // A line break after a pipe does not end the step.
+    if (['&&', '||', ';', '&'].includes(part) || (part === '\n' && !/\|\s*$/u.test(step.bare))) {
+      step.end = part;
+      steps.push({ text: '', bare: '', end: '' });
+      continue;
+    }
+    step.text += part;
+    // One mark for a quoted part: an operator in it is text.
+    step.bare += part.replace(/^['"][\s\S]*$/u, '\0').replace(/^\d?>&\d$/u, ' ').replace(/^\|&$/u, '|');
+  }
+  if (steps.some(({ bare }) => TURNS_SHELL.test(bare.replace(BEFORE_VERB, '')))) return command;
+  const looks = (bare) => !/[<>]/u.test(bare.replace(NO_OUTPUT, '')) && bare.split('|').every((verb) => LOOKS.test(verb.trim()));
+  return steps.map(({ text, bare, end }) => `${looks(bare) ? ' : ' : text}${end}`).join('');
+}
+
 const secretReason = (path, ctx) => protectedReason(path, ctx.env ?? process.env, false, ctx.root);
 const PROTECTED_WRITE = /run state|\.litmuse folder|Muse data|Muse configuration/u;
 function writeRule(path, ctx, writable) {
@@ -1892,7 +1921,7 @@ function zeroTouchOne(command, ctx, depth = 0) {
     const inProject = makeWritable({ ...ctx, noTemps: true });
     if ([...raw.deletes, ...decoded.deletes].some((path) => !inMadeFolder(path) && !inProject(path))) return RULE.outside;
   }
-  const writes = [...raw.writes, ...decoded.writes];
+  const writes = [command, view.text].flatMap((form) => pathWords(lookless(form), ctx.cwd, home).writes);
   for (const path of writes.filter((p) => !insidePlugin(p))) {
     const rule = writeRule(path, ctx, writable);
     if (rule) return rule;

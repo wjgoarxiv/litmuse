@@ -9,6 +9,8 @@
 - `lit recap` is gone, and so are its journey map and `litmuse rewind --recap`. Type `lit now` instead of `lit recap`. `lit recap <something>` is now an ordinary `lit` task, and so is any of the status words with a task after it, such as `lit adhd fix the login bug`.
 - The security mode of autoresearch no longer counts a risk as handled because the agent accepted it. Only you can accept a risk; until then it stays open in the number and on the list.
 - When the computer's clock is set back during a run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
+- The restore point a run takes at its start stays when older ones carry a later time, from a clock that ran ahead and was put right. Before, with five such older ones, the new one was deleted at once and the run still said it had one.
+- A run without questions no longer refuses a command only because one of its steps lists or reads something outside the project (`npm test; ls ..`). It still refuses when another step could use the names from that list, and secret files stay closed.
 - The hook code and the agent texts changed, so Muse asks you to approve LitMuse's hooks and agents again after the update.
 
 ## 1.1.17 — 2026-12-25

@@ -169,13 +169,17 @@ function dropStaleLock(index) {
 }
 
 // Keeps the newest `keep` run refs of both kinds (by the time in their message) and drops the rest.
-function pruneRuns(git, keep) {
+// A snapshot with a time after the new one (`now`) was taken while the clock ran ahead. Such ones do not count toward the
+// limit of the others: the new one would go at once.
+function pruneRuns(git, keep, now) {
   const listed = git(['for-each-ref', '--format=%(refname) %(contents:subject)', 'refs/runs/', 'refs/partial/']).split('\n').filter(Boolean);
   const runs = listed.map((line) => {
     const [ref, ...subject] = line.split(' ');
     return { ref, at: Number(/at (\d+)/u.exec(subject.join(' '))?.[1] ?? 0) };
   }).sort((a, b) => b.at - a.at);
-  for (const { ref } of runs.slice(keep)) git(['update-ref', '-d', ref]);
+  const ahead = runs.filter(({ at }) => at > now);
+  const old = [...ahead.slice(keep), ...runs.slice(ahead.length + keep)];
+  for (const { ref } of old) git(['update-ref', '-d', ref]);
 }
 
 // The commit message: a line with the run and the time, then what was left out as JSON. In ASCII, because git may give a
@@ -220,7 +224,7 @@ export function takeSnapshot(root, runId, limits = SNAPSHOT_LIMITS) {
     const [ref, other] = leftOut.length ? refs.reverse() : refs;
     git(['update-ref', ref, commit]);
     git(['update-ref', '-d', other]);
-    pruneRuns(git, limits.keep);
+    pruneRuns(git, limits.keep, at);
     const kept = listed.files.filter(({ rel }) => !outside(rel));
     const bytes = sumOf(kept);
     const largeIn = bytes + sumOf(large) > limits.totalBytes ? [...new Set(large.map(({ rel }) => parentOf(rel)))].sort().slice(0, MAX_NAMES) : [];

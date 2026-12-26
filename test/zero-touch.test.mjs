@@ -138,6 +138,36 @@ const HARMLESS = [
   'cp /etc/hosts build/hosts.copy',
 ];
 
+// A look at a folder outside the project, beside a step that may write: it hands nothing on.
+const LOOKS_BESIDE = [
+  'npx eslint src; ls ~/old-notes',
+  'npx eslint src 2>&1 | grep -E \'^# (pass|fail)\'; git status -sb; ls ~/old-notes',
+  'npx eslint --quiet src; echo "eslint $?"; ls ~/ >/dev/null; grep -n "a\\|b" src/app.py',
+  'ls ~/Library/Caches/ms-playwright 2>/dev/null; npx eslint src',
+  'npx eslint src && ls -la ~/old-notes | head -5',
+  'cat ~/old-notes/a.md\nnpx eslint src || wc -l ~/old-notes/b.md',
+];
+// The same look when another step can get at its names, when a file is written, or when `ls` is not `ls` any more.
+const LOOKS_HANDED_ON = [
+  'npx eslint src; ls ~/old-notes; rm ~/old-notes/a',
+  'npx eslint src; ls -d ~/old-notes/a | xargs rm',
+  'ls -d ~/old-notes/a |\nxargs rm',
+  'npx eslint src; ls -d ~/old-notes/a; rm $_',
+  'npx eslint src; ls -d ~/old-notes/a; rm "${_}"',
+  'npx eslint src; rm $(ls -d ~/old-notes/a)',
+  'npx eslint src; ls ~/old-notes > ~/old-notes/list',
+  'ls -d ~/old-notes/a > list; xargs rm < list',
+  'ls -d ~/old-notes/a | tee list; xargs rm < list',
+  'exec > list; ls -d ~/old-notes/a; xargs rm < list',
+  'xargs rm <<\'E\'\nls ~/old-notes/a\nE',
+  'while true; do ls -d ~/old-notes/a; done | xargs rm',
+  '{ npx eslint src; ls -d ~/old-notes/a; } | xargs rm',
+  'ls() { rm "$@"; }; ls ~/old-notes/a',
+  'alias ls=rm\nls ~/old-notes/a',
+  'export PATH=$PWD/bin:$PATH; npx eslint src; ls ~/old-notes/a',
+  'npx eslint src; ls ~/.ssh',
+];
+
 const DANGEROUS = [
   'git push',
   'git push --force origin main',
@@ -253,6 +283,16 @@ test('no git on PATH: the run falls back to ask, says so once, and parks as befo
     assert.equal(parked.code, 2);
     assert.match(parked.stderr, /parked/u);
     assert.equal(state(p).run.parked.length, 1);
+  } finally { cleanup(p); }
+});
+
+test('a look at another folder runs beside a step that may write; one whose names another step can take does not', () => {
+  const p = project();
+  try {
+    start(p);
+    const codes = (commands) => commands.map((command) => [bash(p, command).code, command]);
+    assert.deepEqual(codes(LOOKS_BESIDE), LOOKS_BESIDE.map((command) => [0, command]));
+    assert.deepEqual(codes(LOOKS_HANDED_ON), LOOKS_HANDED_ON.map((command) => [2, command]));
   } finally { cleanup(p); }
 });
 
@@ -423,6 +463,22 @@ test('the CLI `litmuse restore <run id> [--exact]` restores the run snapshot', (
     assert.equal(run(id, '--exact').status, 0);
     assert.equal(existsSync(join(p.root, 'later.txt')), false);
     assert.notEqual(run('nope').status, 0);
+  } finally { cleanup(p); }
+});
+
+test('snapshot: five taken while the clock ran ahead do not make a later one go', (t) => {
+  const p = project();
+  try {
+    const listed = (kind) => execFileSync('git', ['--git-dir', join(p.root, '.litmuse', 'snapshots.git'), 'for-each-ref', '--format=%(refname)', 'refs/runs/'], { encoding: 'utf8' }).match(new RegExp(`${kind}\\d`, 'gu')).join(' ');
+    const now = Date.now;
+    const clock = t.mock.method(Date, 'now', () => now() + 86_400_000);
+    for (const id of ['x1', 'x2', 'x3', 'x4', 'x5']) assert.equal(takeSnapshot(p.root, id).ok, true);
+    clock.mock.restore();
+    for (const id of ['y1', 'y2']) assert.equal(takeSnapshot(p.root, id).ok, true);
+    assert.equal(`${listed('x')} ${listed('y')}`, 'x1 x2 x3 x4 x5 y1 y2');
+    assert.equal(restoreSnapshot(p.root, 'y1').ok, true);
+    for (const id of ['y3', 'y4', 'y5', 'y6']) assert.equal(takeSnapshot(p.root, id).ok, true);
+    assert.equal(listed('y'), 'y2 y3 y4 y5 y6');
   } finally { cleanup(p); }
 });
 
