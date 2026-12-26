@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { branchHeads, gitRoot, globHits, locate, protectedReason, within } from './shell-verdict.mjs';
 import { baseName, carriedText, commandOf, decodeAnsiC, findExecs, isShell, lexShell } from './shell-parse.mjs';
-import { inMadeFolder, plainForms, withoutFalseMarkers } from './plain-forms.mjs';
+import { inMadeFolder, plainForms, spelledOut, withoutFalseMarkers } from './plain-forms.mjs';
 import { startedCommands } from './started-commands.mjs';
 
 // Zero-touch start-work (setting `autonomy`: `zero-touch` or `ask`). A run that took a snapshot at its start runs every
@@ -1885,6 +1885,11 @@ const resetsFolderName = (command) => [...command.matchAll(SETS_FOLDER)].some(([
 
 /** The one rule a shell command breaks, or null. `ctx`: `{ cwd, root, roots, charter, env }`. */
 export function zeroTouchShell(command, ctx, depth = 0) {
+  if (depth === 0 && !ctx.spelledOut) {
+    const once = { ...ctx, spelledOut: true };
+    const files = spelledOut(command, ctx.cwd, ctx.root);
+    return zeroTouchShell(command, once) ?? (files === null ? null : zeroTouchShell(files, once));
+  }
   if (depth === 0) {
     // Every plain form must pass; one the rules cannot read whole ends it before any other parse.
     const forms = plainForms(command);

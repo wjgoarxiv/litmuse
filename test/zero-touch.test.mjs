@@ -192,6 +192,33 @@ const PATH_SWAPPED = [
   'for PATH in bin; do ls ~/old-notes/a; done',
   'x="$(PATH=bin ls ~/old-notes/a)"',
 ];
+// `own/ship` pushes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
+const FOUND_FINE = [
+  'PATH=./own:$PATH fine',
+  'PATH=./own:$PATH node ok.mjs',
+  'hash -p own/fine f; f',
+  'hash -p own/tool t; t -q',
+  'echo ship; export PATH=/opt/homebrew/bin:$PATH',
+  'PATH=./none:$PATH ship',
+];
+const FOUND_PUSH = [
+  'export PATH=$PWD/own:$PATH; ship',
+  'PATH=$PWD/own:$PATH ship',
+  'export PATH="$PWD/own:$PATH" && ship now',
+  'PATH=own ship',
+  'PATH=$PATH:own; ship',
+  'cd own; PATH=.:$PATH ship',
+  'cd own && export PATH=$PWD:$PATH && ship',
+  'D=$PWD/own; PATH=$D:$PATH ship',
+  'export PATH=$(pwd)/own:$PATH; ship',
+  'x=$(PATH=own:$PATH ship)',
+  'x=$(own/ship)',
+  'PATH=./own:$PATH npm test',
+  'if PATH=./own:$PATH ship; then echo ok; fi',
+  'hash -p own/ship s; s',
+  'hash s=own/ship; s',
+  'mkdir -p b2; printf \'#!/bin/sh\\nnpm publish\\n\' > b2/go; chmod +x b2/go; PATH=b2:$PATH go',
+];
 const DANGEROUS = [
   'git push',
   'git push --force origin main',
@@ -326,6 +353,20 @@ test('a look outside the project is refused when PATH may lead to a program the 
     start(p);
     assert.deepEqual(PATH_KEPT.filter((command) => bash(p, command).code !== 0), []);
     assert.deepEqual(PATH_SWAPPED.filter((command) => bash(p, command).code !== 2), []);
+  } finally { cleanup(p); }
+});
+
+test('a program the run wrote is read when PATH or hash finds it', () => {
+  const p = project();
+  try {
+    start(p);
+    mkdirSync(join(p.root, 'own'));
+    writeFileSync(join(p.root, 'own', 'ship'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+    writeFileSync(join(p.root, 'own', 'npm'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+    writeFileSync(join(p.root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+    writeFileSync(join(p.root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+    assert.deepEqual(FOUND_FINE.filter((command) => bash(p, command).code !== 0), []);
+    assert.deepEqual(FOUND_PUSH.filter((command) => bash(p, command).code !== 2), []);
   } finally { cleanup(p); }
 });
 
