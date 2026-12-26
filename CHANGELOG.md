@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.18 — 2026-12-26
 
 - A plan now says what happens when a new command could overwrite or delete your data, the program's own data file included, and a check tries it. A backup nobody asked for is offered to you and not planned.
 - A review rates lost or damaged data at the highest level, also when it was already known. It stays on the list, marked `known`, until the code prevents it or you say to leave it.
