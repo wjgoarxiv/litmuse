@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { branchHeads, gitRoot, globHits, locate, protectedReason, within } from './shell-verdict.mjs';
 import { baseName, carriedText, commandOf, decodeAnsiC, findExecs, isShell, lexShell } from './shell-parse.mjs';
-import { inMadeFolder, plainForms, spelledOut, withoutFalseMarkers } from './plain-forms.mjs';
+import { folderSpelled, inMadeFolder, plainForms, spelledOut, withoutFalseMarkers } from './plain-forms.mjs';
 import { startedCommands } from './started-commands.mjs';
 
 // Zero-touch start-work (setting `autonomy`: `zero-touch` or `ask`). A run that took a snapshot at its start runs every
@@ -1566,6 +1566,25 @@ function readersInDoubt(command) {
   }
   return false;
 }
+// A script handed to an interpreter (a here-doc, `python3 -c "…"`) may keep a path in a variable: `p='/x/a.md'`. The word
+// readers drop a leading `NAME=value` as the shell's own, so inside such a script the name is set apart from its value.
+const SCRIPT_ARGUMENT =
+  /((?:^|[\s;&|(])(?:\S*\/)?(?:python[\d.]*|node|nodejs|deno|bun|ruby|perl|php|osascript|lua)(?:\s+[^\s;&|'"]+){0,8}?\s+(?:-[A-Za-z]*[cepr]|--eval|--print|eval)[\s=]*\$?)('[^']*'|"(?:[^"\\]|\\[\s\S])*")/gu;
+const VARIABLE = /(^|[\n;(|&`'"{])([ \t]*[A-Za-z_]\w*\+?)=(?!=)/gu;
+function variablesRead(command) {
+  const apart = (script) => script.replace(VARIABLE, '$1$2 = ');
+  let text = command.replace(SCRIPT_ARGUMENT, (_, start, script) => start + apart(script));
+  for (const { feeder, body } of splitHeredocs(text).bodies) if (feeder === 'code' && body.includes('=')) text = text.split(body).join(apart(body));
+  return text;
+}
+
+// `export PATH="/opt/homebrew/bin:$PATH"` writes to no folder: such a step names no target when every folder is a program
+// folder. A command that names PATH again, or zsh's `$path`, may hand those folders on, so it is read whole.
+const PATH_EXPORT = /(^|[\n;&|(){}])[ \t]*(?:export[ \t]+)?PATH=((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'`])+)(?=[ \t]*(?:$|[\n;&|]))/gu;
+function pathLineOut(command) {
+  const rest = command.replace(PATH_EXPORT, (step, lead, value) => (value.replace(/["']/gu, '').split(':').every((folder) => OUT_OF_REACH.test(folder)) ? `${lead} : ` : step));
+  return /\bPATH\b|\$(?:\{[^}]*|\S*)path\b/u.test(rest) ? command : rest;
+}
 function canWrite(command) {
   if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, '')) || readersInDoubt(command)) return true;
   return segmentsOf(command).some((words) => {
@@ -1887,8 +1906,9 @@ const resetsFolderName = (command) => [...command.matchAll(SETS_FOLDER)].some(([
 export function zeroTouchShell(command, ctx, depth = 0) {
   if (depth === 0 && !ctx.spelledOut) {
     const once = { ...ctx, spelledOut: true };
-    const files = spelledOut(command, ctx.cwd, ctx.root);
-    return zeroTouchShell(command, once) ?? (files === null ? null : zeroTouchShell(files, once));
+    const here = folderSpelled(command, ctx.cwd);
+    const files = spelledOut(here, ctx.cwd, ctx.root);
+    return zeroTouchShell(here, once) ?? (files === null ? null : zeroTouchShell(files, once));
   }
   if (depth === 0) {
     // Every plain form must pass; one the rules cannot read whole ends it before any other parse.
@@ -1934,19 +1954,19 @@ function zeroTouchOne(command, ctx, depth = 0) {
       }
     }
   }
-  const view = decodedView(command, ctx);
+  const view = decodedView(pathLineOut(command), ctx);
   const raw = pathWords(command, ctx.cwd, home);
   const decoded = pathWords(view.text, ctx.cwd, home);
   const all = [...raw.all, ...decoded.all];
   if (all.some((path) => secretReason(path, ctx))) return RULE.secret;
   if (!canWrite(command) && !canWrite(view.text)) return null;
-  if (view.unknown || view.linksOut || resetsFolderName(command)) return RULE.unchecked;
+  if (view.unknown || view.linksOut || resetsFolderName(pathLineOut(command))) return RULE.unchecked;
   const writable = makeWritable(ctx);
   if (ctx.filled) {
     const inProject = makeWritable({ ...ctx, noTemps: true });
     if ([...raw.deletes, ...decoded.deletes].some((path) => !inMadeFolder(path) && !inProject(path))) return RULE.outside;
   }
-  const writes = [command, view.text].flatMap((form) => pathWords(lookless(form), ctx.cwd, home).writes);
+  const writes = [command, view.text].flatMap((form) => pathWords(lookless(pathLineOut(variablesRead(form))), ctx.cwd, home).writes);
   for (const path of writes.filter((p) => !insidePlugin(p))) {
     const rule = writeRule(path, ctx, writable);
     if (rule) return rule;
