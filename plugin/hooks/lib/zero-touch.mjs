@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { branchHeads, gitRoot, globHits, locate, protectedReason, within } from './shell-verdict.mjs';
 import { baseName, carriedText, commandOf, decodeAnsiC, findExecs, isShell, lexShell } from './shell-parse.mjs';
-import { folderSpelled, inMadeFolder, plainForms, spelledOut, withoutFalseMarkers } from './plain-forms.mjs';
+import { WINDOWS, drivesSpelled, folderMarks, folderSpelled, inMadeFolder, pathFrom, plainForms, spelledOut, withoutFalseMarkers } from './plain-forms.mjs';
 import { startedCommands } from './started-commands.mjs';
 
 // Zero-touch start-work (setting `autonomy`: `zero-touch` or `ask`). A run that took a snapshot at its start runs every
@@ -1701,7 +1701,10 @@ class Whereabouts {
 // their last word, so a source outside the project is a read; every other program writes anywhere it names.
 const TREE_VERBS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'find', 'truncate', 'rsync']);
 const STEP_ENDS = /(\n|;|&&|\|\||\|&|\||&|\$\(|`|\(|\))/u;
-function pathWords(command, cwd, home) {
+// The `:` of `C:/x` ends no word, or `cd C:/x` would move to a folder `C`.
+const WORD_ENDS = WINDOWS ? /(?:[\s'"=,<>{}[\]]|:(?!\/)|(?<!(?:^|[\s'"=,:<>{}[\]])[A-Z]):)+/u : /[\s'"=,:<>{}[\]]+/u;
+const FROM_TOP = WINDOWS ? /^(?:[A-Z]:)?\/[^/]*/u : /^\/[^/]*/u;
+function pathWords(command, cwd, home, marks) {
   const all = [];
   const writes = [];
   const moves = [];
@@ -1716,7 +1719,7 @@ function pathWords(command, cwd, home) {
     }
     const segment = segmentsOf(parts[at])[0] ?? [];
     shell.lead(parts[at]);
-    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]]+/u)).filter(Boolean);
+    const tokens = segment.flatMap((word) => word.split(WORD_ENDS)).filter(Boolean).map(marks.path);
     const program = basename(tokens[0] ?? '');
     if (!program) continue;
     // An operator after nothing (`&&`, a line break) still joins the steps around it.
@@ -1738,7 +1741,7 @@ function pathWords(command, cwd, home) {
       if (/^\/+$/u.test(expanded) || DEVICES.test(expanded) || expanded.startsWith('-')) return;
       // An absolute word whose top folder does not exist (a regex literal such as `/a/g`) names nothing writable. The
       // home roots count on every system: `/Users` is a path on Linux too, where it simply is not there.
-      if (expanded.startsWith('/') && !expanded.startsWith('/proc/') && !HOME_ROOTS.test(expanded) && !existsSync(`/${expanded.split('/')[1]}`)) return;
+      if (FROM_TOP.test(expanded) && !expanded.startsWith('/proc/') && !HOME_ROOTS.test(expanded) && !existsSync(FROM_TOP.exec(expanded)[0])) return;
       // A program that takes paths (`rm -rf x`) names a path with every operand, a bare name included.
       const pathy = TARGET_VERBS.has(program) || expanded.startsWith('/') || expanded.startsWith('.') || expanded.includes('/') || /^id_|\.pem$|\.key$|^\.env/u.test(expanded);
       if (!pathy) return;
@@ -1860,16 +1863,17 @@ function expandBraces(word, budget = { left: 256 }) {
 const WRITE_OPS = /^(?:>>?|>\||&>>?|<>)$/u;
 const TARGET_VERBS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'mv', 'cp', 'ln', 'install', 'tee', 'touch', 'mkdir', 'chmod', 'chown', 'chgrp', 'truncate', 'rsync', 'ditto']);
 const LAST_ONLY = new Set(['cp', 'ln', 'install', 'rsync', 'ditto']);
-function decodedView(command, ctx) {
+function decodedView(command, ctx, marks = folderMarks([])) {
   const parts = [];
   let unknown = false;
   let linksOut = false;
   const writable = makeWritable(ctx);
-  const home = (ctx.env ?? process.env).HOME || homedir();
+  const home = pathFrom('/', (ctx.env ?? process.env).HOME || homedir());
   for (const seg of lexShell(splitHeredocs(command).text).segments) {
     const cmd = commandOf(seg.words);
     const forms = (word) => (word.brace ? expandBraces(word.v) : [word.v])
-      .map((v) => v.replace(/^\$\{?(HOME|PWD|TMPDIR|XDG_CONFIG_HOME|XDG_DATA_HOME|XDG_STATE_HOME|XDG_CACHE_HOME)\}?(?=\/|$)/u, (whole, name) => (name === 'HOME' ? home : name === 'PWD' ? ctx.cwd : (ctx.env ?? process.env)[name] || whole)).replace(PUNCT, ' '));
+      .map((v) => v.replace(/^\$\{?(HOME|PWD|TMPDIR|XDG_CONFIG_HOME|XDG_DATA_HOME|XDG_STATE_HOME|XDG_CACHE_HOME)\}?(?=\/|$)/u, (whole, name) => (name === 'HOME' ? home : name === 'PWD' ? pathFrom(ctx.cwd, '.') : (ctx.env ?? process.env)[name] || whole)))
+      .map((v) => marks.markWord(v).replace(PUNCT, ' '));
     const words = seg.words.flatMap((word) => {
       const out = /^(?:curl|wget)$/u.test(cmd.program ?? '') ? /^-([oOP])(.+)$/u.exec(word.v) : null;
       return out ? [`-${out[1]}`, ...forms({ ...word, v: out[2] })] : forms(word);
@@ -1903,7 +1907,8 @@ const SETS_FOLDER = new RegExp(`(?:^|[\\s;&|(])(${FOLDER_NAMES})\\+?=[^\\s;&|]*[
 const resetsFolderName = (command) => [...command.matchAll(SETS_FOLDER)].some(([, a, b]) => new RegExp(`\\$\\{?${a ?? b}\\b`, 'u').test(command) || /~/u.test(command) && (a ?? b) === 'HOME');
 
 /** The one rule a shell command breaks, or null. `ctx`: `{ cwd, root, roots, charter, env }`. */
-export function zeroTouchShell(command, ctx, depth = 0) {
+export function zeroTouchShell(given, ctx, depth = 0) {
+  const command = drivesSpelled(given);
   if (depth === 0 && !ctx.spelledOut) {
     const once = { ...ctx, spelledOut: true };
     const here = folderSpelled(command, ctx.cwd);
@@ -1940,7 +1945,7 @@ function zeroTouchOne(command, ctx, depth = 0) {
   if (Buffer.byteLength(command) > MAX_GUARD_BYTES) return RULE.tooLong;
   const text = deniedByText(command, ctx);
   if (text) return text;
-  const home = (ctx.env ?? process.env).HOME || homedir();
+  const home = pathFrom('/', (ctx.env ?? process.env).HOME || homedir());
   const commit = commitRule(command, ctx, home);
   if (commit) return commit;
   // A shell body (`bash -c`, `eval`, a here-doc fed to a shell) meets the path rules too.
@@ -1954,9 +1959,11 @@ function zeroTouchOne(command, ctx, depth = 0) {
       }
     }
   }
-  const view = decodedView(pathLineOut(command), ctx);
-  const raw = pathWords(command, ctx.cwd, home);
-  const decoded = pathWords(view.text, ctx.cwd, home);
+  const marks = folderMarks([ctx.root, ctx.cwd]);
+  const marked = marks.mark(command);
+  const view = decodedView(pathLineOut(command), ctx, marks);
+  const raw = pathWords(marked, ctx.cwd, home, marks);
+  const decoded = pathWords(view.text, ctx.cwd, home, marks);
   const all = [...raw.all, ...decoded.all];
   if (all.some((path) => secretReason(path, ctx))) return RULE.secret;
   if (!canWrite(command) && !canWrite(view.text)) return null;
@@ -1966,7 +1973,7 @@ function zeroTouchOne(command, ctx, depth = 0) {
     const inProject = makeWritable({ ...ctx, noTemps: true });
     if ([...raw.deletes, ...decoded.deletes].some((path) => !inMadeFolder(path) && !inProject(path))) return RULE.outside;
   }
-  const writes = [command, view.text].flatMap((form) => pathWords(lookless(pathLineOut(variablesRead(form))), ctx.cwd, home).writes);
+  const writes = [marked, view.text].flatMap((form) => pathWords(lookless(pathLineOut(variablesRead(form))), ctx.cwd, home, marks).writes);
   for (const path of writes.filter((p) => !insidePlugin(p))) {
     const rule = writeRule(path, ctx, writable);
     if (rule) return rule;

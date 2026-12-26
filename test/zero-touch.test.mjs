@@ -24,9 +24,9 @@ const SID = 'zt';
 const OPEN = '- [ ] 1. First\n- [ ] 2. Second\n';
 
 // The project sits one level inside its own temp folder, beside the home, data and state folders the hooks use.
-function project({ rows = OPEN, extra = '', autonomy = 'zero-touch', plan = true } = {}) {
+function project({ rows = OPEN, extra = '', autonomy = 'zero-touch', plan = true, name = 'project' } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'lmu-zt-')));
-  const root = join(base, 'project');
+  const root = join(base, name);
   for (const dir of ['plans', 'src', 'docs', 'build', 'scripts', 'tests']) mkdirSync(join(root, dir), { recursive: true });
   writeFileSync(join(root, 'ok.mjs'), 'process.exit(0);\n');
   writeFileSync(join(root, 'app.py'), 'print(1)\n');
@@ -468,21 +468,76 @@ test('the folders of an exported PATH are no write targets', () => {
   } finally { cleanup(p); }
 });
 
+function ownPrograms(root) {
+  mkdirSync(join(root, 'own'));
+  writeFileSync(join(root, 'own', 'ship'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'npm'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'pip'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  writeFileSync(join(root, 'own', 'make'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+  mkdirSync(join(root, 'sub'));
+  writeFileSync(join(root, 'fine.mjs'), "console.log('hi');\n");
+  writeFileSync(join(root, 'ship.mjs'), "import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n");
+}
 test('a program the run wrote is read when PATH or hash finds it', () => {
   const p = project();
   try {
     start(p);
-    mkdirSync(join(p.root, 'own'));
-    writeFileSync(join(p.root, 'own', 'ship'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
-    writeFileSync(join(p.root, 'own', 'npm'), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
-    writeFileSync(join(p.root, 'own', 'tool'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
-    writeFileSync(join(p.root, 'own', 'pip'), '#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n', { mode: 0o755 });
-    writeFileSync(join(p.root, 'own', 'fine'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
-    writeFileSync(join(p.root, 'own', 'make'), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+    ownPrograms(p.root);
     assert.deepEqual(FOUND_FINE.filter((command) => bash(p, command).code !== 0), []);
     assert.deepEqual(FOUND_PUSH.filter((command) => bash(p, command).code !== 2), []);
   } finally { cleanup(p); }
 });
+
+// Every spelling of the project's folder the shell may be given: on Windows also `c:/x` and Git Bash's `/c/x`.
+const spellings = (root) => {
+  const whole = root.replaceAll('\\', '/');
+  return [...new Set([whole, whole.replace(/^[A-Z]:/u, (drive) => drive.toLowerCase()), whole.replace(/^([A-Za-z]):/u, (_, drive) => `/${drive.toLowerCase()}`)])];
+};
+const WRITES_PUBLISH = "mkdir -p b2; printf '#!/bin/sh\\nyarn publish\\n' >";
+const WHOLE_FINE = (at) => [`${at}/own/make all`, `sh ${at}/own/fine`, `export PATH=${at}/own:$PATH; fine`, `cd ${at}/own && ./fine`, `node ${at}/fine.mjs`, `touch ${at}/build/x`];
+const WHOLE_HELD = (at) => [
+  `${at}/own/npm test`,
+  `sh ${at}/own/ship`,
+  `node ${at}/ship.mjs`,
+  `export PATH=${at}/own:$PATH; ship`,
+  `PATH=$PATH:${at}/own ship`,
+  `hash -p ${at}/own/ship s; s`,
+  `cd ${at}/own && PATH=.:$PATH ship`,
+  `${WRITES_PUBLISH} b2/x.sh; sh ${at}/b2/x.sh`,
+  `${WRITES_PUBLISH} ${at}/b2/x.sh; sh b2/x.sh`,
+  `${WRITES_PUBLISH} b2/node; chmod +x b2/node; ${at}/b2/node x`,
+  `cd ${at}/.. && rm -rf x`,
+  `rm -rf ${at}/.git`,
+];
+test('a program is read the same under every spelling of its whole path', () => {
+  const p = project();
+  try {
+    start(p);
+    ownPrograms(p.root);
+    assert.deepEqual(spellings(p.root).flatMap(WHOLE_FINE).filter((command) => bash(p, command).code !== 0), []);
+    assert.deepEqual(spellings(p.root).flatMap(WHOLE_HELD).filter((command) => bash(p, command).code !== 2), []);
+  } finally { cleanup(p); }
+});
+
+const BY_NAME = ['own/make all', 'PATH=./own:$PATH fine', 'hash -p own/fine f; f', 'cd own && PATH=.:$PATH fine', 'env -C sub node $PWD/fine.mjs', "sh -c 'own/make all'"];
+const pushed = (command) => command.replace('own/make all', 'own/npm test').replaceAll('fine', 'ship');
+for (const name of ['a b', '한글', 'x~1']) {
+  test(`a project folder named \`${name}\` is no reason to refuse a program of the run`, () => {
+    const p = project({ name });
+    try {
+      start(p);
+      ownPrograms(p.root);
+      const at = p.root.replaceAll('\\', '/');
+      const spelled = at.replaceAll(' ', '\\ ');
+      const fine = [...BY_NAME, `sh ${spelled}/own/fine`, `sh "${at}/own/fine"`, `export PATH=${spelled}/own:$PATH; fine`, `touch ${spelled}/build/x`];
+      assert.deepEqual(fine.filter((command) => bash(p, command).code !== 0), []);
+      const held = [...fine.slice(0, -1).map(pushed), `touch ${spelled}/../x`, `touch ${spelled}2/x`, `touch ${spelled}/build/x ${spelled}/../y`];
+      assert.deepEqual(held.filter((command) => bash(p, command).code !== 2), []);
+    } finally { cleanup(p); }
+  });
+}
 
 test(`allows ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, () => {
   const p = project();

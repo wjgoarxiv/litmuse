@@ -629,12 +629,58 @@ const HASH_ENTRY = /\bhash[ \t]+(?:-[a-z]+[ \t]+)*?-p[ \t]+(\S+)[ \t]+([^\s;&|()
 const NAME_ALONE = /(?<![\w./$~{=:@%+\\-])\w[\w.+@-]*(?![\w./=({-])/gu;
 const FAMILIAR = /^(?:(?:ba|z|da|k|fi|tc|c|a)?sh|pwsh|env|node|nodejs|bun|bunx|deno|tsx|ts-node|npm|npx|pnpm|pnpx|yarn|corepack|python[\d.]*|pypy[\d.]*|pytest|pip[\d.]*|pipx|uv|uvx|poetry|ruby|gem|bundle|rake|perl|php|composer|lua|R|Rscript|osascript|swift|java|go|cargo|make|gmake|cmake|ninja|just|[gmn]?awk|g?sed|jq|yq|git|gh|glab|docker|kubectl|find|fd|rg|grep|xargs|tee|cat|ls|cp|mv|rm|ln|dd|tar|zip|unzip|install|open|curl|wget|ssh|scp|rsync|vim?|nvim|tmux|screen|watch|parallel|time|timeout|nice|nohup|sudo|echo|printf|test|true|false|sort|head|tail|diff|patch|chmod|mkdir|touch)$/u;
 const COMMAND_SPOT = /(^|[;&|(){}!`"'\n]|[ \t]-exec(?:dir)?(?=[ \t]))((?:[ \t]*(?:if|then|elif|else|while|until|do|time|exec|command|builtin|env|nohup|nice|timeout|xargs|-[\w-]+|\d\w*|[A-Za-z_]\w*=(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])*)(?=[ \t]))*[ \t]*)((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])+)/gu;
+
+// On Windows one file has several names: `resolve` writes `C:\x`, Git Bash (its `pwd` too) `/c/x`, people also `c:/x`.
+// Each is `C:/x` before it is compared. Other names of Git Bash (`/tmp/x`, `/proc/self/environ`) stay as they are.
+export const WINDOWS = process.platform === 'win32';
+export const pathFrom = (folder, path) => {
+  const full = resolve(folder, path);
+  return WINDOWS ? full.replaceAll('\\', '/').replace(/^[a-z]:/u, (drive) => drive.toUpperCase()) : full;
+};
+const DRIVE = /(?<=^|[\s;&|()<>"'`=:,{@])(?:\/([A-Za-z])(?=\/)|([a-z]):(?=[\\/]))/gu;
+export const drivesSpelled = (command) => (WINDOWS ? command.replace(DRIVE, (_, bash, letter) => `${(bash ?? letter).toUpperCase()}:`) : command);
+// The drive letter of `C:/x` ends no folder of a PATH.
+const BETWEEN_FOLDERS = WINDOWS ? /(?<!(?:^|:)[A-Za-z]):|:(?!\/)/u : ':';
+
+// Letters of any script and `~` need no backslash. The path rules would read one as the end of a folder's name.
+const TO_ESCAPE = /[^\p{L}\p{M}\p{N}_./@+:~-]/gu;
+const literal = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&');
+const OPENS = String.raw`(?:^|[\s;&|(=:,<>])`;
+/**
+ * A project folder such as `/x/a b` is cut in two where a rule splits a command into words. `mark` puts one character in
+ * place of each spelling of it, `markWord` does so in a word already read, `typed` and `path` give the name back.
+ */
+export function folderMarks(folders) {
+  const names = [];
+  for (const folder of new Set(folders.map((one) => pathFrom(one, '.')))) {
+    if (folder.search(TO_ESCAPE) < 0) continue;
+    const spelled = [[folder.replace(TO_ESCAPE, '\\$&'), OPENS, String.raw`[/\s;&|):,<>]|$`], [folder.replace(/["$`\\]/gu, '\\$&'), `${OPENS}"`, '["/:]']];
+    if (!folder.includes("'")) spelled.push([folder, `${OPENS}'`, "['/:]"]);
+    for (const [text, before, after] of spelled) {
+      names.push({ folder, text, sign: String.fromCodePoint(0xe000 + names.length), found: new RegExp(`(?<=${before})${literal(text)}(?=${after})`, 'gu') });
+    }
+  }
+  const same = (text) => text;
+  if (!names.length) return { mark: same, markWord: same, typed: same, path: same };
+  const sign = new RegExp(`[${names.map((one) => one.sign).join('')}]`, 'gu');
+  const back = (key) => (text) => text.replace(sign, (found) => names.find((one) => one.sign === found)[key]);
+  return {
+    mark: (command) => names.reduce((text, one) => text.replace(one.found, one.sign), command.replace(sign, '?')),
+    // A word may be a shell's own text (`sh -c '…'`), where the name still has its backslashes.
+    markWord: (word) => names.reduce((text, one) => text.replace(one.found, one.sign).replace(new RegExp(`(?<=^|[=:,'"(])${literal(one.folder)}(?=[/:,'")]|$)`, 'gu'), one.sign), word.replace(sign, '?')),
+    typed: back('text'),
+    path: back('folder'),
+  };
+}
+
 /**
  * A bare name can run a file of this run: `PATH=$PWD/bin:$PATH ship`, `hash -p bin/ship s; s`. This is the command with
  * the file in place of each such name, or null when no name leads there.
  */
-export const spelledOut = (command, cwd, root = cwd) => {
-  if (command.length > MAX_READ) return null;
+export const spelledOut = (given, cwd, root = cwd) => {
+  if (given.length > MAX_READ) return null;
+  const marks = folderMarks([root, cwd]);
+  const command = marks.mark(given);
   const renamed = /PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[/u.test(command);
   if (!renamed && !command.split(/[\s;&|()<>"'`]+/u).some((word) => word.includes('/') && FAMILIAR.test(word.slice(word.lastIndexOf('/') + 1)))) return null;
   const bare = (text) => text.replace(/\$\{PWD\}|\$\(pwd(?: -[LP])?\)|`pwd`/gu, () => '$PWD').replace(/["'\\]/gu, '');
@@ -645,16 +691,16 @@ export const spelledOut = (command, cwd, root = cwd) => {
   const folders = [cwd];
   const places = (text) => {
     const path = filled(text).replaceAll('\0', ' ').replace(/^\$PWD(?=\/|$)/u, '.').replace(/^(?:~|\$\{?HOME\}?)(?=\/|$)/u, () => homedir());
-    return path.includes('$') ? [] : folders.map((folder) => resolve(folder, path));
+    return path.includes('$') ? [] : folders.map((folder) => pathFrom(folder, marks.path(path)));
   };
   for (const [, to] of typed.matchAll(/\b(?:cd|pushd)[ \t]+([^\s;&|()]+)/gu)) if (folders.length < 16) folders.push(...places(to));
-  const own = [cwd, root, tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders'];
+  const own = [cwd, root, tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders'].map((top) => pathFrom(cwd, top));
   const fills = (path) => own.some((top) => path === top || path.startsWith(`${top}/`));
   const searched = new Map();
   // Quotes keep a folder with a space whole; without them the line inside `sh -c "…"` is read too.
   for (const text of [bare(command.replace(/'[^']*'|"[^"]*"/gu, (piece) => piece.replace(/\s/gu, '\0'))), typed]) {
     for (const [, list, value, looped] of text.matchAll(PATH_FOLDERS)) {
-      for (const entry of value?.split(':') ?? (list ?? looped ?? '.').trim().split(/\s+/u)) for (const folder of places(entry)) {
+      for (const entry of value?.split(BETWEEN_FOLDERS) ?? (list ?? looped ?? '.').trim().split(/\s+/u)) for (const folder of places(entry)) {
         if (searched.size >= 32 || searched.has(folder) || folder.endsWith('/node_modules/.bin') || !fills(folder)) continue;
         let names = [];
         try { names = readdirSync(folder, { withFileTypes: true }).filter((item) => !item.isDirectory()).map((item) => item.name); } catch { /* made by this command, or not there */ }
@@ -672,12 +718,12 @@ export const spelledOut = (command, cwd, root = cwd) => {
   const made = new Set(typed.split(/[\s;&|()<>]+/u).filter((word) => word.includes('/')).flatMap(places));
   const found = (word) => {
     if (tied.has(word)) return tied.get(word);
-    const folder = [...searched].find(([at, names]) => names.has(word) || made.has(resolve(at, word)))?.[0];
-    return folder === undefined ? undefined : resolve(folder, word);
+    const folder = [...searched].find(([at, names]) => names.has(word) || made.has(pathFrom(at, word)))?.[0];
+    return folder === undefined ? undefined : pathFrom(folder, word);
   };
   // With its interpreter in front, a file named `npm` is read as a script too. A compiled program stays as it is.
   const run = (path) => {
-    const file = path.replace(/[^\w./@+:-]/gu, '\\$&');
+    const file = path.replace(TO_ESCAPE, '\\$&');
     let head = '';
     try {
       const info = statSync(path);
@@ -703,7 +749,7 @@ export const spelledOut = (command, cwd, root = cwd) => {
     const path = at.find((one) => existsSync(one)) ?? at.find((one) => written.has(one));
     return path === undefined ? all : `${start}${before}${run(path)}`;
   });
-  return called === command ? null : called;
+  return called === command ? null : marks.typed(called);
 };
 
 /** The commands to judge in place of `command`: at least one, `command` itself when nothing can be said more plainly. */
@@ -720,13 +766,13 @@ export function folderSpelled(command, cwd) {
   if (!/\$\{?PWD\b/u.test(command) || /(?<![$\w]|\$\{)PWD\b/u.test(command)) return command;
   const elsewhere = /(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\bchdir\b/u.test(command);
   if (elsewhere && /\b(?:cd|pushd|popd)\b/u.test(command)) return command;
-  const folder = elsewhere ? cwd : '.';
+  const folder = elsewhere ? pathFrom(cwd, '.') : '.';
   const spelled = (text, unsafe) => text.replace(/(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=\/)/gu, (_, lead) => lead + folder.replace(unsafe, '\\$&'));
   // A single-quoted `$PWD` is text; `"$PWD"/x` closes its quote before the slash.
   return command.replace(/"\$(?:PWD|\{PWD\})"(?=\/)|'[^']*'|"((?:[^"\\]|\\[\s\S])*)"|(?:[^'"\\]|\\[\s\S])+/gu, (piece, inner, at) => {
     const opens = at === 0 || /[\s;&|(]/u.test(command[at - 1] ?? '');
     if (piece.startsWith('\'')) return piece;
-    if (!piece.startsWith('"')) return opens ? spelled(piece, /[^\w./@+:-]/gu) : piece.slice(0, 1) + spelled(piece.slice(1), /[^\w./@+:-]/gu);
+    if (!piece.startsWith('"')) return opens ? spelled(piece, TO_ESCAPE) : piece.slice(0, 1) + spelled(piece.slice(1), TO_ESCAPE);
     if (!opens) return piece;
     return `"${spelled(inner ?? '$PWD/', /["$`\\]/gu).replace(/^(.*)\/$/su, (all, start) => (inner === undefined ? start : all))}"`;
   });

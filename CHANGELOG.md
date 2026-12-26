@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, a run without questions now reads a script the run wrote also when `PATH` or `hash` leads to it by name, when it carries a known program's name (`bin/node`), and when it is called by its whole path, `C:/…` or Git Bash's `/c/…`. Before, a push or publish inside such a script could pass there.
+- A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project's folder name holds a space, `~` or letters outside A-Z, such as `my app` or `한글`.
+- The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.18 — 2026-12-26
 
 - A plan now says what happens when a new command could overwrite or delete your data, the program's own data file included, and a check tries it. A backup nobody asked for is offered to you and not planned.
