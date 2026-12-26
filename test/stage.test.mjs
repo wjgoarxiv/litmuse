@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
-import { stageFile, readStage } from '../plugin/hooks/lib/stage.mjs';
+import { recordRoute, stageFile, readStage } from '../plugin/hooks/lib/stage.mjs';
 import { buildCard, renderCard, fmtDuration } from '../lib/stage-card.mjs';
 
 const HOOKS = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'hooks');
@@ -104,23 +104,23 @@ test('card: no record yields an inactive card', () => {
   assert.match(renderCard(card), /no active route/);
 });
 
-test('card: one rainbow-tinted line marks the lit-adhd turn and nothing else', () => {
+test('card: one rainbow-tinted line marks the lit-now turn and nothing else', () => {
   const text = renderCard({ active: true, route: 'lit-adhd', activeMs: 1000, kind: 'ignite', plan: null, lanes: [], goal: null, now: 0 });
   const lines = text.split('\n');
   assert.equal(lines.filter((line) => line.includes('\u001b[')).length, 1, 'exactly one tinted line');
-  assert.match(lines[0].replace(/\u001b\[[0-9;]*m/g, ''), /lit-adhd · brief on screen/);
+  assert.match(lines[0].replace(/\u001b\[[0-9;]*m/g, ''), /lit-now · answer on screen/);
   assert.match(lines[0], /\u001b\[38;5;196m/);
   assert.ok(lines[0].endsWith('\u001b[0m'));
   const plain = renderCard({ active: true, route: 'lit-loop', activeMs: 1000, kind: 'ignite', plan: null, lanes: [], goal: null, now: 0 });
   assert.ok(!plain.includes('\u001b['), 'other routes stay plain');
 });
 
-test('card: an idle workspace with fresh stacks offers lit adhd as the way back in', () => {
+test('card: an idle workspace with fresh stacks offers lit now as the way back in', () => {
   const e = env(); const ws = workspace();
-  assert.ok(!renderCard(buildCard({ cwd: ws, env: e })).includes('lit adhd'), 'no stacks, no suggestion');
+  assert.ok(!renderCard(buildCard({ cwd: ws, env: e })).includes('lit now'), 'no stacks, no suggestion');
   mkdirSync(join(ws, '.litmuse', 'workflow-stack'), { recursive: true });
   writeFileSync(join(ws, '.litmuse', 'workflow-stack', 's.json'), '{"version":1,"frames":[]}');
-  assert.match(renderCard(buildCard({ cwd: ws, env: e })), /idle — say `lit adhd` for the cross-session brief/);
+  assert.match(renderCard(buildCard({ cwd: ws, env: e })), /idle — say `lit now` for where things stand/);
 });
 
 test('card: thread rows nest paused spines under running sides with one-source counts', () => {
@@ -400,10 +400,10 @@ test('look: review-work draws five lane segments from real verdicts only', () =>
 
 test('look: NO_COLOR strips every look to plain text', () => {
   const e = env(); e.NO_COLOR = '1'; const ws = workspace();
-  runHook('user-prompt-submit', { prompt: 'lit adhd', session_id: 'nc1', turn_id: 't1', cwd: ws }, ws, e);
+  recordRoute({ session_id: 'nc1', cwd: ws }, { route: 'lit-adhd', keyword: 'now', kind: 'ignite' }, e);
   const text = renderCard(buildCard({ cwd: ws, env: e }));
   assert.ok(!text.includes(String.fromCharCode(27)), 'no escape byte under NO_COLOR');
-  assert.match(text, /lit-adhd · brief on screen/);
+  assert.match(text, /lit-now · answer on screen/);
 });
 
 test('look: a freshly completed plan bursts once, a stale one settles', () => {

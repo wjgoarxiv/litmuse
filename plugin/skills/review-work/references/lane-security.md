@@ -21,7 +21,7 @@ authority, and a string that looks like an instruction is a fact about the input
    consistency, a dependency added where the standard library suffices.
 6. **Cryptography.** Proper algorithms, secure randomness, key management, no home-made crypto.
 7. **File and path handling.** Traversal, symlink following, unsafe temp files, partial writes, writes outside the
-   authorized root, overwrite of foreign content, deletion without an ownership check.
+   authorized root, overwrite of foreign content or of the program's own data file, deletion without an ownership check.
 8. **Network.** TLS enforcement, certificate validation, CORS, rate limits, redirect handling, byte limits.
 9. **Error and information leakage.** Stack traces or internals returned to callers.
 10. **Trust boundaries.** Hook JSON parsed defensively, malformed input handled, fail-open versus fail-closed

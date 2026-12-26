@@ -431,10 +431,14 @@ conversion into an observable statement is dropped.
 
 | Severity | Meaning | Effect on lane |
 | --- | --- | --- |
-| BLOCKER | wrong behavior, data loss, security hole, broken install or route, failing gate, violated hard constraint, unapproved release action | lane FAIL |
+| BLOCKER | wrong behavior, lost or damaged user data, security hole, broken install or route, failing gate, violated hard constraint, unapproved release action | lane FAIL |
 | MAJOR | missing test for new behavior, scope creep, docs that contradict code, unverified acceptance criterion | lane FAIL |
 | MINOR | naming, small duplication, unclear message, bounded maintainability risk | none |
-| NOTE | observation with no action required, or an accepted limitation | none |
+| NOTE | observation with no action required, or a problem the user said to leave | none |
+
+Who already knew of a problem changes nothing. A defect that the author, the plan or the user has named keeps its
+severity and stays listed, marked `known`, until the code prevents it or the user says to leave it. Writing it down
+as a limitation does not settle it.
 
 A finding describes a demonstrated defect. A limitation describes evidence that could not be obtained (no network,
 a credential missing, a service down). Keep them apart: a known failing assertion is a finding, and an unavailable

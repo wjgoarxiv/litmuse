@@ -127,5 +127,4 @@ test('the CLI prints the card by default, keeps the board under --detail, and mo
   const cursor = JSON.parse(readFileSync(adhdCursorPath(env, ws), 'utf8'));
   assert.equal(cursor.rules, VERDICT_RULES_VERSION);
   assert.match(out(['--en']).text, /^Since \d\d:\d\d: nothing changed/);
-  assert.equal(out(['--recap']).code, 0);
 });

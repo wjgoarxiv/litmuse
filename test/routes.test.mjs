@@ -61,10 +61,9 @@ test('slash command forms route like bare lit', () => {
   assert.equal(detectRoute('/lit-status'), null, 'other LitMuse commands are not routes');
 });
 
-// Every prompt form that runs the brief switches to the rewind look: the hook records
-// route lit-adhd and the LIT card paints its rainbow headline. A direct skill slash
-// (`/lit-adhd`, `/litmuse:lit-rewind`) counts the same as the bare forms.
-test('every brief entry route switches to lit-adhd', () => {
+// Every status word is the same route. A direct skill slash (`/lit-adhd`, `/litmuse:lit-rewind`) counts the same as the
+// bare forms.
+test('every status word routes to lit-adhd', () => {
   for (const prompt of ['lit adhd', 'lit adhd now', '/lit adhd', 'lit rewind', '/lit rewind', 'lit-adhd', 'lit-adhd now', '/lit-adhd', '/lit-adhd now', '/litmuse:lit-adhd', 'lit-rewind', '/lit-rewind', '/litmuse:lit-rewind', 'LitMuse route request: adhd now']) {
     assert.equal(detectRoute(prompt)?.route, 'lit-adhd', prompt);
   }

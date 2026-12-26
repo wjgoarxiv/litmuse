@@ -93,6 +93,10 @@ release work get the full matrix. Padding a small plan with ceremony is itself a
   edits to protected files, local state committed.
 - Commit, push, tag, version bump, publish and registry actions appear behind explicit approval, and the plan
   says who approves.
+- A row that gives the product a new way to write, replace or delete says which user data it can destroy (the
+  program's own data file as the target included, also by another path or a link) and what happens then, and its
+  acceptance tries it. Check this in a light pass too. A missing answer is a finding; its repair is that answer, and
+  a backup or option nobody asked for is offered to the user, not added to the plan.
 - Destructive probes run against scratch copies, with a before/after hash or status check that proves the live
   tree stayed intact.
 - Untrusted text the work will read (issues, fetched pages, fixtures) is declared data in Must not have.

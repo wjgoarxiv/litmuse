@@ -1,6 +1,8 @@
 // Route table shared by the hooks (activation and session steering) and by the installer's
 // enrollment checks. Every shipped skill appears in SKILL_ROUTES exactly once.
 
+import { statusRoute } from './status-question.mjs';
+
 export const SKILL_ROUTES = [
   { id: 'lit-loop', when: 'bare `lit`, or any multi-step task that needs criteria, tests and proof' },
   { id: 'litgoal', when: 'create, check or close a goal that must outlive this session' },
@@ -26,7 +28,7 @@ export const SKILL_ROUTES = [
   { id: 'lit-humanizer', when: 'polish Korean or English prose into the writer\'s voice' },
   { id: 'lit-handoff', when: 'before stopping or switching sessions' },
   { id: 'lit-hijack', when: 'port published know-how into your own skill, clean-room' },
-  { id: 'lit-adhd', when: 'what do I do now: one verdict across sessions; `detail` board, `recap` per session (read-only)' },
+  { id: 'lit-adhd', when: '`lit now`: where this session stands and what you do next; `detail` shows every session (read-only)' },
   { id: 'lit-init', when: 'orient in an unfamiliar repository; leaves AGENTS.md' },
   { id: 'frontend-ui-ux', when: 'build or restyle a user interface' },
   { id: 'readme-studio', when: 'write or refresh a README from repo facts' },
@@ -56,8 +58,6 @@ export const KEYWORD_ROUTES = {
   research: 'litresearch',
   review: 'review-work',
   start: 'start-work',
-  recap: 'lit-adhd',
-  status: 'lit-adhd',
   handoff: 'lit-handoff',
   init: 'lit-init',
   'init-deep': 'lit-init',
@@ -81,8 +81,6 @@ export const KEYWORD_ROUTES = {
   hijacking: 'lit-hijack',
   '하이재킹': 'lit-hijack',
   '하이잭': 'lit-hijack',
-  adhd: 'lit-adhd',
-  rewind: 'lit-adhd',
   approve: 'start-work',
   deny: 'start-work',
   conference: 'autoconference',
@@ -166,7 +164,7 @@ function uiBuildIntent(task) {
 const RESTART_WORDS = new Set(['new', 'restart']);
 const CONTINUE_WORDS = new Set(['continue', 'resume']);
 const SEPARATORS = /^[\s:,.!?]+/;
-// A route word is a word of its own: a `.` that goes on into an ASCII letter, digit, `_` or `-` (`review.md`, `recap.md`)
+// A route word is a word of its own: a `.` that goes on into an ASCII letter, digit, `_` or `-` (`review.md`, `plan.md`)
 // joins a file name, and a `_` or `/` joins a name or a path, so none of them picks a route. Any other `.` is a full stop
 // (`review.`, `lit...`, `lit review.고쳐줘`), as it was.
 const firstWord = (s) => (/^((?:[^\s:,.!?]|\.(?=[A-Za-z0-9_-]))+)/.exec(s)?.[1] ?? '').toLowerCase();
@@ -180,6 +178,8 @@ const PRODUCT_TALK = /^(?:바른|발린|켠|켜진|깐|깔린|입힌|붙인|적�
 // The result also says how the prompt re-enters: `bare` (no task text), `resume` (continue word) and `restart`.
 export function detectRoute(prompt) {
   if (typeof prompt !== 'string') return null;
+  // One matcher for every status word, before the word table: a task that only begins with one stays a task.
+  if (statusRoute(prompt)) return { route: 'lit-adhd', keyword: 'now', bare: false, resume: false, restart: false, trailing: false };
   return detectLeading(prompt) ?? detectTrailing(prompt);
 }
 
@@ -214,16 +214,6 @@ function detectLeading(prompt) {
   const marker = slash ? null : /^LitMuse route request:/.exec(text);
   if (slash) text = `lit ${text.slice(slash[0].length).trimStart()}`;
   else if (marker) text = `lit ${text.slice(marker[0].length).split('\n')[0].trim()}`;
-  // A direct skill slash for the brief (`/lit-adhd`, `/litmuse:lit-rewind`) names the
-  // route the same way a bare `lit-adhd` prompt does; without this the hook records no
-  // route and the LIT card keeps its normal headline while the brief runs.
-  if (/^\/(?:litmuse:)?lit-(?:adhd|rewind)(?=$|\s)/.test(text)) {
-    return { route: 'lit-adhd', keyword: null, bare: false, resume: false, restart: false, trailing: false };
-  }
-  // lit-recap moved into lit-adhd: its old names open the recap view with a one-line moved note.
-  if (new RegExp(String.raw`^\/?(?:litmuse:)?lit-?recap${WORD_END}`).test(text)) {
-    return { route: 'lit-adhd', keyword: 'recap', bare: false, resume: false, restart: false, trailing: false, recap: true, movedFrom: 'lit-recap' };
-  }
   const m = new RegExp(String.raw`^([A-Za-z][A-Za-z-]*)${WORD_END}`).exec(text);
   if (!m) return null;
   const token = m[1];
@@ -246,17 +236,13 @@ function detectLeading(prompt) {
     }
     const route = KEYWORD_ROUTES[word];
     const task = route ? rest.slice(word.length).replace(SEPARATORS, '') : rest;
-    // `lit recap` / `lit status` open the recap view of lit-adhd; `lit adhd recap [session]` is the same view.
-    const recap = (route === 'lit-adhd' && (word === 'recap' || word === 'status')) || (route === 'lit-adhd' && firstWord(task) === 'recap');
     // A deck, film, interface or schematic task with no workflow word runs lit-loop; the skill plan adds the
     // deliverable skills as companions (ROUTE_INTENTS below), so they join the loop instead of replacing it.
-    const moved = route === 'lit-adhd' && (word === 'recap' || word === 'status') ? { movedFrom: 'lit-recap' } : {};
     if (route === 'review-work' && firstWord(task) === 'plan') {
       return { route, keyword: word, bare, resume, restart, task: task.slice(4).replace(SEPARATORS, ''), mode: 'plan' };
     }
-    return { route: route ?? 'lit-loop', keyword: route ? word : null, bare, resume, restart, task, ...(recap ? { recap: true } : {}), ...moved };
+    return { route: route ?? 'lit-loop', keyword: route ? word : null, bare, resume, restart, task };
   }
-  if (lower === 'lit-rewind') return { route: 'lit-adhd', keyword: null, bare: false, resume: false, restart: false, trailing: false };
   if (lower === 'ultra-brainstorm') return { route: 'ultra-brainstorm', keyword: null, bare: false, resume: false, restart: false, task: text.slice(token.length).replace(SEPARATORS, '') };
   if (lower.startsWith('lit') && SKILL_IDS.has(lower)) return { route: lower, keyword: null, bare: false, resume: false, restart: false };
   return null;

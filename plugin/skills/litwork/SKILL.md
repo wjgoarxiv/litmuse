@@ -374,14 +374,15 @@ one line why the tier held.
    fallback keeps a reviewer role and does not become a generic worker. For a release-facing change or a diff the
    user wants a blocking verdict on, load `review-work` and run its work mode instead.
 2. Verify each concern yourself against the evidence. A concern blocks when it names a success criterion that the
-   evidence fails. A concern citing no criterion is recorded as a note with a one-line reason, then fixed or
-   declined at your judgment, recorded either way.
-3. Fix every criterion-cited blocker. Rerun only the scenario QA the fix affected, capture fresh evidence for the
-   delta, and update the notes.
+   evidence fails. Lost or damaged user data and a security hole block without a criterion, even when they were
+   already known, until the code prevents them or the user said to leave them. Any other concern citing no criterion
+   is recorded as a note with a one-line reason, then fixed or declined at your judgment, recorded either way.
+3. Fix every blocker. Rerun only the scenario QA the fix affected, capture fresh evidence for the delta, and update
+   the notes.
 4. Resubmit to the same reviewer at most twice, passing only the delta diff, the blockers it cited and the
    already-approved criteria marked out of scope. An approval whose only remaining items are notes counts as approval.
-5. On approval, declare done. If criterion-cited blockers remain after two re-reviews, stop and surface them to the
-   user instead of looping.
+5. On approval, declare done. If blockers remain after two re-reviews, stop and surface them to the user
+   instead of looping.
 
 HEAVY work additionally falsifies, through the reviewer or an explicit fresh pass: user-intent coverage, regression
 and malformed-input behavior, prompt-injection boundaries when untrusted text is handled, cancel/resume and repeated

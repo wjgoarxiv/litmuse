@@ -86,14 +86,27 @@ export function isStatusQuestion(prompt) {
   return found;
 }
 
-// `/lit-now` is typed text in the hook, also when the TUI expands the command for the model; `LitMuse route request:` is
-// the expanded form's first line.
-const ROUTE = /^\s*(?:\/(?:litmuse:)?lit-now(?![\w-])|(?:\/(?:litmuse:)?lit\s+|lit\s+|LitMuse route request:\s*)(?:now|지금|현황)(?:은|는)?(?![\w-]))([^\n]*)\s*$/iu;
+// The status words after `lit`. `/lit-now` and `/lit-adhd` are typed text in the hook, also when the TUI expands them for
+// the model; `LitMuse route request:` is the first line of the expanded `/lit`.
+const ROUTE = /^\s*(?:\/(?:litmuse:)?lit[\s:,.!?]+|lit[\s:,.!?]+|LitMuse route request:\s*)(?:now|adhd|rewind|status|지금|현황|어디까지(?: ?(?:진행 ?)?(?:했|됐|되었|왔|갔)(?:어요?|나요?|니|지|더라|습니까)?)?)(?:은|는)?(?![\w-])([^\n]*)\s*$/iu;
+// The skill or command by its own name: whatever follows, it is this answer.
+const NAMED = /^\s*[/$]?(?:litmuse:)?(?:lit-(?:now|adhd|rewind)|LIT-(?:NOW|ADHD|REWIND))(?=$|[\s:,!?]|\.(?![A-Za-z0-9_-]))([^\n]*)/u;
+const DETAIL = /--detail(?![\w-])|자세(?:히|하게)|상세(?:히|하게)?|세션별(?:로)?|(?<![\w-])(?:(?:in|with) )?details?(?![\w-])|(?<![\w-])per[ -]session(?![\w-])/giu;
+const OPTION = /(?<!\S)--(?:here|en|since \d{1,4}[dhm]|max \d{1,2}|lang (?:ko|en))(?!\S)/gu;
 
-/** True for `lit now`, `lit 지금`, `lit 현황` or `/lit-now` with nothing after it but such a question, a language or a form. */
-export function isNowRoute(prompt) {
+/**
+ * `lit now` and its other names (`lit adhd`, `lit 어디까지`, `/lit-now`, ...), alone or with nothing after them but a status
+ * question, a language, a form, a detail word or the card's own options. { detail, options } for one of them, else null.
+ */
+export function statusRoute(prompt) {
   const text = typeof prompt === 'string' && prompt.startsWith('LitMuse route request:') ? prompt.split('\n')[0] : prompt;
-  if (typeof text !== 'string' || text.length > LONGEST) return false;
-  const rest = ROUTE.exec(text)?.[1];
-  return rest !== undefined && sentencesOf(rest).every(({ words }) => piecesOf(words) !== null);
+  if (typeof text !== 'string') return null;
+  const named = NAMED.exec(text)?.[1];
+  const tail = named ?? (text.length > LONGEST ? undefined : ROUTE.exec(text)?.[1]);
+  if (tail === undefined) return null;
+  const options = tail.match(OPTION) ?? [];
+  const words = tail.replace(OPTION, ' ');
+  const rest = words.replace(DETAIL, ' ');
+  if (named === undefined && !sentencesOf(rest).every((s) => piecesOf(s.words) !== null)) return null;
+  return { detail: rest !== words, options };
 }

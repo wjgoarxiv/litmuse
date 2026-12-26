@@ -1,5 +1,5 @@
-// lit-adhd and its alias lit-rewind: every typed route reaches lit-adhd through the real hook,
-// near-miss words do not, a brief leaves the workflow stack alone, `go` reads this session's
+// lit-adhd, the skill behind `lit now` and its other names: every word reaches the same answer through the real hook,
+// near-miss words do not, a question leaves the workflow stack alone, `go` reads this session's
 // next-step record, and the skill is enrolled on every surface that lists skills.
 import './home.mjs';
 import assert from 'node:assert/strict';
@@ -37,63 +37,43 @@ const ignite = (where, prompt, sid = 'sess-adhd') => {
   return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
 };
 
-test('every typed route activates lit-adhd with the read-only brief contract', () => {
+// Each prompt in its own new session: Muse's log is there and holds nothing yet.
+const inNew = (where, prompt, n) => {
+  const sid = `01a2ab82-${n.toString(16).padStart(4, '0')}-7f81-966d-45aeab41b7dc`;
+  const day = new Date(Number.parseInt(sid.slice(0, 8) + sid.slice(9, 13), 16)).toISOString().slice(0, 10).split('-');
+  const store = join(where.stateHome, 'store');
+  mkdirSync(join(store, ...day, sid), { recursive: true });
+  writeFileSync(join(store, ...day, sid, 'session.jsonl'), '');
+  return { sid, ctx: ignite({ ...where, env: { ...where.env, LITMUSE_SESSION_STORE: store } }, prompt, sid) };
+};
+
+test('every status word gives a new session the same card, down to the byte', () => {
   const where = project();
   try {
-    let sid = 0;
-    for (const prompt of ['lit adhd', 'lit rewind', 'lit-adhd', 'lit adhd 요약해줘', 'lit rewind --here']) {
-      const ctx = ignite(where, prompt, `sess-fresh-${(sid += 1)}`);
-      assert.match(ctx, /LIT IGNITED · lit-adhd/u, prompt);
-      assert.match(ctx, /plugin:litmuse:lit-adhd/u, prompt);
-      assert.match(ctx, /node "[^"]*\/skills\/lit-adhd\/scripts\/rewind\.mjs" --lang (?:ko|en)\b/u, `the bundled collector, never a PATH bin: ${prompt}`);
-      assert.match(ctx, /verdict card it prints exactly as given/u, prompt);
-      assert.match(ctx, /Only when the user asks for detail[^\n]*add `--detail`/u, `detail on request only: ${prompt}`);
-      assert.match(ctx, /rewind\.mjs" --json/u, prompt);
-      assert.match(ctx, /READ-ONLY/u, prompt);
-    }
+    const texts = new Set(['lit now', 'lit adhd', 'lit rewind', 'lit status', '$lit-adhd', '/lit-now', '/litmuse:lit-adhd', '/litmuse:lit-rewind'].map((prompt, n) => {
+      const { sid, ctx } = inNew(where, prompt, n);
+      assert.match(ctx, /LIT IGNITED · lit-now/u, prompt);
+      assert.match(ctx, /node "[^"]*\/skills\/lit-adhd\/scripts\/rewind\.mjs" --lang /u, `the bundled collector, never a PATH bin: ${prompt}`);
+      assert.match(ctx, /the card it prints exactly as given/u, prompt);
+      assert.match(ctx, /Load no skill and start nothing/u, prompt);
+      return ctx.replaceAll(sid, 'ID');
+    }));
+    assert.equal(texts.size, 1);
   } finally {
     rmSync(where.ws, { recursive: true, force: true });
     rmSync(where.stateHome, { recursive: true, force: true });
   }
 });
 
-test('the hook picks the card language in code: Korean unless the prompt asks for English', () => {
+test('near-miss words do not activate it, and the recap words are gone', () => {
   const where = project();
   try {
-    let n = 0;
-    const cases = [
-      ['lit adhd', 'ko'], ['lit rewind', 'ko'], ['lit adhd detail', 'ko'], ['lit recap', 'ko'], ['lit adhd what should I do now', 'ko'],
-      ['lit adhd --en', 'en'], ['lit adhd in English', 'en'], ['lit adhd 영어로', 'en'], ['lit adhd --lang en', 'en'],
-    ];
-    for (const [prompt, lang] of cases) {
-      const ctx = ignite(where, prompt, `sess-lang-${(n += 1)}`);
-      assert.match(ctx, new RegExp(`rewind\\.mjs" [^\\n]*--lang ${lang}\\b`, 'u'), `${prompt} -> --lang ${lang}`);
-      assert.doesNotMatch(ctx, /--lang <ko\|en>/u, `${prompt}: the model does not choose`);
-    }
-  } finally {
-    rmSync(where.ws, { recursive: true, force: true });
-    rmSync(where.stateHome, { recursive: true, force: true });
-  }
-});
-
-test('near-miss words do not activate it and the old recap names open its recap view', () => {
-  const where = project();
-  try {
-    for (const prompt of ['adhdx', 'rewinding the tape', 'adhd', 'lit adhder', 'lit rewinding']) {
+    for (const prompt of ['adhdx', 'rewinding the tape', 'adhd', 'lit adhder', 'lit rewinding', 'litrecap', 'lit-recap', '/litmuse:lit-recap', 'lit recap', 'lit adhd recap']) {
       const ctx = ignite(where, prompt);
-      assert.doesNotMatch(ctx, /lit-adhd/u, prompt);
+      assert.doesNotMatch(ctx, /lit-adhd|lit-now|--recap/u, prompt);
     }
-    let n = 0;
-    for (const prompt of ['lit recap', 'litrecap', 'lit status']) {
-      const ctx = ignite(where, prompt, `sess-recap-${(n += 1)}`);
-      assert.match(ctx, /plugin:litmuse:lit-adhd/u, prompt);
-      assert.match(ctx, /rewind\.mjs" --recap/u, prompt);
-      assert.match(ctx, /rewind\.mjs" --recap --moved/u, `the collector prints the moved note first: ${prompt}`);
-      assert.doesNotMatch(ctx, /plugin:litmuse:lit-recap/u, prompt);
-    }
-    const own = ignite(where, 'lit adhd recap', 'sess-recap-own');
-    assert.match(own, /rewind\.mjs" --recap/u);
-    assert.doesNotMatch(own, /moved into/u, 'the new name needs no moved note');
+    assert.equal(detectRoute('lit recap')?.route, 'lit-loop', 'an ordinary task');
+    assert.equal(detectRoute('lit-recap'), null);
   } finally {
     rmSync(where.ws, { recursive: true, force: true });
     rmSync(where.stateHome, { recursive: true, force: true });
@@ -153,7 +133,7 @@ test('lit-adhd is enrolled on every surface that lists skills', () => {
   }
 });
 
-test('the skill body carries its contracts and owns the recap view lit-recap used to give', () => {
+test('the skill body carries its contracts and one list of words', () => {
   const text = readFileSync(join(SKILL, 'SKILL.md'), 'utf8');
   assert.ok(text.split(/\s+/u).length >= 1000, 'dense body');
   for (const heading of ['## When this applies', '## Inputs and state', '## Procedure', '## Muse tools and approvals', '## Evidence', '## Stop and report', '## Pitfalls']) {
@@ -165,9 +145,8 @@ test('the skill body carries its contracts and owns the recap view lit-recap use
   for (const heading of ['## 🎯 지금 할 일', '## 📊 한눈에 보기', '## 🏁 마일스톤', '## ✅ 최근 끝낸 일', '## ⬜ 남은 일', '## 🔔 잊지 말 것', '## 🎯 Do this now', "## 🔔 Don't forget"]) {
     assert.ok(text.includes(heading), `board section ${heading}`);
   }
-  assert.match(text, /### The verdict card \(default\)/u, 'the card is the default');
+  assert.match(text, /### The verdict card \(a new session\)/u, 'the card belongs to a new session');
   assert.match(text, /### Detail view \(`detail`\): the KPI board/u, 'the board is on request');
-  assert.match(text, /## Recap view \(lit-recap moved here\)/u, 'the recap view');
   assert.match(text, /Show its stdout as the reply, exactly as printed/u, 'shown as given');
   for (const ref of ['references/status-taxonomy.md', 'references/card-examples.md']) {
     assert.ok(text.includes(ref), ref);
@@ -175,8 +154,8 @@ test('the skill body carries its contracts and owns the recap view lit-recap use
   }
   const description = /^description: "(.*)"$/mu.exec(text)[1];
   assert.ok(Buffer.byteLength(description) <= 110, `catalog description ${Buffer.byteLength(description)} B fits the budget`);
-  assert.match(text, /lit adhd recap/u, 'names the recap view');
-  assert.equal(existsSync(join(ROOT, 'plugin', 'skills', 'lit-recap')), false, 'lit-recap is gone as a skill');
+  assert.doesNotMatch(text, /recap|journey/iu, 'the recap view is gone');
+  for (const word of ['lit now', 'lit 지금', 'lit 현황', 'lit 어디까지', 'lit status', 'lit adhd', 'lit rewind']) assert.ok(text.includes(`\`${word}\``), word);
 });
 
 test('the collector runs from the package bin and the skill fallback runs the same code', () => {
@@ -208,8 +187,10 @@ test('the collector runs from the package bin and the skill fallback runs the sa
     });
     assert.equal(board.status, 0, board.stderr);
     assert.match(board.stdout, /^## 🎯 지금 할 일\n\*\*A 시작하기\*\* — .+\n👉 입력: `go`\n/u, 'the fallback prints the board');
-    const bad = spawnSync(process.execPath, [join(ROOT, 'bin', 'litmuse.mjs'), 'rewind', '--bogus'], { cwd: where.ws, encoding: 'utf8' });
-    assert.equal(bad.status, 64);
+    for (const flag of ['--bogus', '--recap', '--moved', '--format']) {
+      const bad = spawnSync(process.execPath, [join(ROOT, 'bin', 'litmuse.mjs'), 'rewind', flag], { cwd: where.ws, encoding: 'utf8' });
+      assert.equal(bad.status, 64, flag);
+    }
   } finally {
     rmSync(where.ws, { recursive: true, force: true });
     rmSync(where.stateHome, { recursive: true, force: true });

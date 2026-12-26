@@ -109,7 +109,7 @@ Lost track while it works? Type `lit now`, or just ask "what should I do now?". 
 where this session stands, what is happening, and what you do next, which is often nothing. The work goes on.
 
 When you stop for the day, type `lit handoff`. Next time, `lit now` in a new session shows the one thing to pick up across
-your recent sessions, and `lit adhd recap --en` draws the whole road.
+your recent sessions. `lit adhd` is the same word.
 
 A request without `lit` runs as plain Muse Code. LitMuse adds something in two cases only: you ask
 where things stand, or it has a [hint about an extension you installed](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#suggestions-without-lit).
@@ -129,7 +129,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | Research a question | `lit research <question>` | An answer with its sources |
 | Stop for now | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
 | Know what to do now | `lit now` | Where this session stands and what you do next; in a new session, the one thing to pick up |
-| See all your sessions | `lit adhd --en`, `lit adhd recap --en` | The one thing to do now, or the whole map |
+| See all your sessions | `lit now detail` | A board with bars, what is left and what not to forget, then each session |
 
 [More ways to start](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#ways-to-start) · [all 33 skills](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-you-get) ·
 [every command and setting](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#commands-and-settings)
@@ -155,12 +155,12 @@ your files back. The hook writes it, and Muse repeats it to you word for word.
 
 <p align="center"><img src="./docs/assets/showcase/zero-touch-end.webp" width="820" alt="What the Stop hook hands Muse at the end of a run: the plan is complete, four skipped steps (npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags) are listed for you to run yourself, and a restore command puts the project back as it was when the run started." /></p>
 
-**When you come back,** `lit adhd recap --en` draws the road so far: the plans you finished, what is running, what waits for
-you, how far the goal still is, and one next step.
+**When you come back,** `lit now` in a new session reads your recent sessions, plans and Git and answers in about six lines: what
+changed, the one thing to do, and the text to type. `lit now detail` opens the board of all sessions.
 
-<p align="center"><img src="./docs/assets/showcase/recap-en.webp" width="860" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a route with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars on record, 4 of 7 roadmap rows) and the next step, start Get ready for 1.0 with start-work." /></p>
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: since the last look, 1 finished and 1 waiting on you; do now, in payments-api, answer that session's question; type nothing, answer in payments-api; why, that session waits for your answer, and if not, it keeps waiting; read 2/2 sessions." /></p>
 
-[More screens: the finished card, the inbox, the six-line answer, the handoff note](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#more-screens)
+[More screens: the finished card, the inbox, the board of all sessions, the handoff note](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#more-screens)
 
 ## Let it run while you are away
 

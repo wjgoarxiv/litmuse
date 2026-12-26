@@ -7,8 +7,8 @@ is no reason to stop: when work was running, go on with it after the answer, in 
 
 Take the facts from this conversation, the ticked rows of the plan that is running, helpers and background commands still
 at work, and steps that wait for approval. Look at what is cheap to look at instead of remembering it: at most two quick
-read-only checks. Speak about this session only. If it has done nothing yet, say so in one line, name `lit adhd` for the
-other sessions, and leave the parts below out.
+read-only checks. Speak about this session only. If it has done nothing yet, say so in one line, name `lit now detail`
+for the other sessions, and leave the parts below out.
 
 ## The answer: five parts, about 25 lines at most, in the user's language
 

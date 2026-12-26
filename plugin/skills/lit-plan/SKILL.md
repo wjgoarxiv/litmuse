@@ -301,6 +301,7 @@ Then run the decision-complete checklist:
 - [ ] Scope Out lists the tempting adjacent work that this plan skips.
 - [ ] Every referenced file or path exists, or is marked "to be created".
 - [ ] Every command has a working directory, and every count has a source.
+- [ ] Every new way to write, replace or delete names the user data it can destroy: the program's own data file given as the target (also by another path or a link), a file that is already there, a write that stops halfway. The row says what happens then, and its Acceptance tries it. A force option never covers the program's own data. When losing data is the purpose, the row and the reply say what is lost. A backup, question or option nobody asked for is offered in the reply and stays out of the rows.
 
 ### High-accuracy review gate (required when requested)
 
@@ -312,7 +313,7 @@ Before declaring the plan ready, run two read-only passes as children with their
 
 Pass A, gap analysis (`litmuse/lit-planner`): read the plan and return `CLEAR` or `GAPS-FOUND` on its own final line. Look for contradictions between sections; ambiguous or missing constraints that would block execution; execution risks missing from the risk rating; topology gaps (rows that cannot start because a dependency is missing or circular). For each gap, cite the section and propose a minimal fix with no new features. On GAPS-FOUND, fold the fixes in silently unless one changes the intended approach substantially, in which case show the delta to the user first.
 
-Pass B, plan review (`litmuse/quality-reviewer`): return `OKAY`, `ITERATE` or `REJECT`. Check that every referenced file exists and holds the claimed content (a child without shell says so instead of assuming), that every row is startable with a clear trigger, no hidden precondition and a command-verifiable acceptance, and that every QA scenario names a real tool, real steps and a binary expected outcome.
+Pass B, plan review (`litmuse/quality-reviewer`): return `OKAY`, `ITERATE` or `REJECT`. Check that every referenced file exists and holds the claimed content (a child without shell says so instead of assuming), that every row is startable with a clear trigger, no hidden precondition and a command-verifiable acceptance, and that every QA scenario names a real tool, real steps and a binary expected outcome. A row that adds a write, replace or delete without saying which user data it can destroy, and without a check that tries it, is an `ITERATE`.
 
 | Verdict | Action |
 | --- | --- |

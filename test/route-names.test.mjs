@@ -1,17 +1,9 @@
 // A route word counts only as a word of its own: inside a path, file name, URL or a joined name it never picks a route
-// (hotfix A, backlog 9.200 and 9.202). And a language word after `recap` picks the language, never a session (hotfix B).
+// (hotfix A, backlog 9.200 and 9.202).
 import './home.mjs';
-import test, { after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { detectRoute } from '../plugin/hooks/lib/routes.mjs';
-import { runRewindCli } from '../plugin/lib/rewind/collect.mjs';
-
-const HOOK = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'plugin', 'hooks', 'user-prompt-submit.mjs');
 
 test('A a path or file name after lit keeps its route word out of the route table', () => {
   const resume = detectRoute('lit continue /x/2026-12-19-recap-readme/RESUME.md');
@@ -33,68 +25,18 @@ test('A a skill id or lit joined to a file name does not activate', () => {
   }
 });
 
-test('A the documented recap forms and sentence punctuation keep working', () => {
-  for (const prompt of ['lit recap', 'lit-recap', 'litrecap', '/litmuse:lit-recap', 'lit recap.', 'lit-recap.', 'lit recap!', 'lit recap, please', 'lit-recap: now', 'lit adhd recap', 'lit recap 보여줘']) {
-    const hit = detectRoute(prompt);
-    assert.equal(hit?.route, 'lit-adhd', prompt);
-    assert.equal(hit?.recap, true, prompt);
+test('A the status words and sentence punctuation keep working', () => {
+  for (const prompt of ['lit adhd', 'lit-adhd', '/litmuse:lit-adhd', 'lit adhd.', 'lit-adhd.', 'lit now!', 'lit now, please', 'lit-adhd: now', 'lit 현황 보여줘', 'lit-adhd...', 'lit-now.고쳐줘']) {
+    assert.equal(detectRoute(prompt)?.route, 'lit-adhd', prompt);
   }
+  for (const prompt of ['lit now.md', 'lit adhd-notes', 'lit now_notes', 'lit adhd.ts']) assert.equal(detectRoute(prompt)?.route, 'lit-loop', prompt);
+  for (const prompt of ['lit-now.md', 'lit-adhd-notes', 'lit-recap', 'litrecap', '/litmuse:lit-recap']) assert.equal(detectRoute(prompt), null, prompt);
   assert.equal(detectRoute('lit review. then more')?.route, 'review-work');
   assert.equal(detectRoute('lit plan: a cache')?.route, 'lit-plan');
   assert.equal(detectRoute('lit-plan, a cache')?.route, 'lit-plan');
   assert.equal(detectRoute('lit. fix it')?.route, 'lit-loop');
   assert.equal(detectRoute('recap'), null, 'a bare recap with no lit never routes here');
   assert.equal(detectRoute('recap.'), null);
-});
-
-const CWD = mkdtempSync(join(tmpdir(), 'litmuse-recap-lang-'));
-after(() => rmSync(CWD, { recursive: true, force: true }));
-const rewind = (args) => {
-  let out = '';
-  let err = '';
-  const status = runRewindCli(args, CWD, { env: { ...process.env, NO_COLOR: '1' }, stdout: { isTTY: false, columns: 100, write: (c) => { out += c; } }, stderr: { write: (c) => { err += c; } } });
-  // The header prints the current minute, and two runs can fall on either side of one.
-  return { status, out: out.replace(/\b\d\d-\d\d \d\d:\d\d\b/gu, 'MM-DD HH:MM'), err };
-};
-
-test('B a language word after --recap picks the language, never a session id', () => {
-  const english = rewind(['--recap', '--lang', 'en', '--format', 'md']);
-  const korean = rewind(['--recap', '--lang', 'ko', '--format', 'md']);
-  assert.equal(english.status, 0);
-  assert.notEqual(english.out, korean.out, 'the two languages differ');
-  for (const word of ['en', 'english', 'English', '--en']) assert.deepEqual(rewind(['--recap', word, '--format', 'md']), english, word);
-  for (const word of ['ko', 'korean', 'Korean', '한국어로']) assert.deepEqual(rewind(['--recap', word, '--format', 'md']), korean, word);
-  assert.deepEqual(rewind(['--recap', '영어로', '--format', 'md']), english);
-});
-
-test('B a session id and a language word work together, in either order, and a real id still opens its session', () => {
-  const both = rewind(['--recap', 'abc12345', 'en']);
-  assert.equal(both.status, 0, both.err);
-  assert.deepEqual(rewind(['--recap', 'abc12345', '--lang', 'en']), both);
-  assert.deepEqual(rewind(['--recap', 'en', 'abc12345']), both);
-  const idOnly = rewind(['--recap', 'abc12345']);
-  assert.equal(idOnly.status, 0);
-  assert.notDeepEqual(idOnly, rewind(['--recap', '--lang', 'en', '--format', 'md']), 'an id opens that session, not the journey map');
-});
-
-test('B the hook picks the recap language from a word after recap, and passes no session for it', () => {
-  const stateHome = mkdtempSync(join(tmpdir(), 'litmuse-recap-hook-'));
-  const ws = mkdtempSync(join(tmpdir(), 'litmuse-recap-ws-'));
-  const ignite = (prompt, sid) => {
-    const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt, cwd: ws, session_id: sid, turn_id: 't1' }), cwd: ws, encoding: 'utf8', env: { ...process.env, XDG_STATE_HOME: stateHome } });
-    return JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
-  };
-  try {
-    let n = 0;
-    for (const [prompt, lang] of [['lit adhd recap en', 'en'], ['lit adhd recap english', 'en'], ['lit adhd recap abc12345 en', 'en'], ['lit adhd recap ko', 'ko'], ['lit adhd recap 한국어로', 'ko'], ['lit adhd recap 영어로', 'en'], ['lit adhd recap', 'ko']]) {
-      const ctx = ignite(prompt, `recap-lang-${(n += 1)}`);
-      assert.match(ctx, new RegExp(`rewind\\.mjs" --recap [^\\n]*--lang ${lang}\\b`, 'u'), prompt);
-      assert.match(ctx, /a language word such as en or 한국어로 is not one/u, prompt);
-    }
-  } finally {
-    rmSync(stateHome, { recursive: true, force: true });
-    rmSync(ws, { recursive: true, force: true });
-  }
 });
 
 // Compound words and slash alternatives keep the route they had before the change (baseline: the routes at release 1.1.8,
@@ -118,10 +60,8 @@ test('A a run of dots, or a dot before Korean text, is punctuation and keeps its
   const baseline = {
     'lit... fix this': 'lit-loop', 'lit... 고쳐줘': 'lit-loop', 'lit.. fix': 'lit-loop', 'lit.고쳐줘': 'lit-loop', 'lit-loop... fix this': 'lit-loop',
     'lit review... fix': 'review-work', 'lit review.고쳐줘': 'review-work', 'lit plan.그리고 고쳐줘': 'lit-plan', 'lit plan... a cache': 'lit-plan',
-    'lit-recap...': 'lit-adhd', 'lit-recap.고쳐줘': 'lit-adhd',
   };
   for (const [prompt, route] of Object.entries(baseline)) assert.equal(detectRoute(prompt)?.route, route, prompt);
-  assert.equal(detectRoute('lit-recap...')?.recap, true);
   // ...while a dot into an ASCII word is still a file name.
   for (const prompt of ['lit review.md', '/lit review.md', 'lit: review.md', 'lit, plan.md', 'lit recap.ts']) assert.equal(detectRoute(prompt)?.route, 'lit-loop', prompt);
   assert.equal(detectRoute('lit.md fix'), null);
@@ -138,27 +78,4 @@ test('A hyphen compounds, route words before ( or :, and Hangul names keep their
   };
   for (const [prompt, route] of Object.entries(baseline)) assert.equal(detectRoute(prompt)?.route, route, prompt);
   assert.equal(detectRoute('$lit review-and-fix'), null, 'the dollar form never activated here');
-});
-
-// Review 2 (small V2), the brief's "B, narrowed": a language word counts only when nothing but language words and at most
-// one id follows `recap`; a passing mention in a longer sentence stays Korean.
-test('B a passing en or english after recap stays Korean unless only language words and one id follow it', () => {
-  const stateHome = mkdtempSync(join(tmpdir(), 'litmuse-recap-narrow-'));
-  const ws = mkdtempSync(join(tmpdir(), 'litmuse-recap-narrow-ws-'));
-  const langOf = (prompt, sid) => {
-    const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt, cwd: ws, session_id: sid, turn_id: 't1' }), cwd: ws, encoding: 'utf8', env: { ...process.env, XDG_STATE_HOME: stateHome } });
-    return /rewind\.mjs" --recap [^\n]*--lang (en|ko)\b/u.exec(JSON.parse(r.stdout).hookSpecificOutput.additionalContext)?.[1];
-  };
-  try {
-    let n = 0;
-    for (const prompt of ['lit recap english homework session', 'lit adhd recap the en dash work', 'lit recap abc12345 en dash work', 'lit recap abc12345 english homework', 'lit adhd recap the english draft']) {
-      assert.equal(langOf(prompt, `narrow-${(n += 1)}`), 'ko', prompt);
-    }
-    for (const prompt of ['lit adhd recap en', 'lit recap english', 'lit recap abc12345 en', 'lit recap en abc12345', 'lit recap english.', 'lit adhd recap abc12345 english']) {
-      assert.equal(langOf(prompt, `narrow-${(n += 1)}`), 'en', prompt);
-    }
-  } finally {
-    rmSync(stateHome, { recursive: true, force: true });
-    rmSync(ws, { recursive: true, force: true });
-  }
 });

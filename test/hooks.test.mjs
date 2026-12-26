@@ -92,24 +92,24 @@ test('session-start: steering context lists every skill and fits the stdout cap'
   assert.ok(Buffer.byteLength(r.stdout) < 12 * 1024, `session context is ${Buffer.byteLength(r.stdout)} B`);
 });
 
-test('user-prompt-submit: fresh stacks suggest lit adhd once per day on a plain prompt, never with a live route', () => {
+test('user-prompt-submit: fresh stacks suggest the board once per day on a plain prompt, never with a live route', () => {
   const ws = workspace();
   const once = (prompt = 'hello') => {
     const r = runHook('user-prompt-submit', { hook_event_name: 'UserPromptSubmit', prompt, session_id: 's-adhd', cwd: ws }, ws);
     assert.equal(r.code, 0);
     return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.additionalContext : '';
   };
-  assert.ok(!once().includes('lit adhd'), 'no stacks, no suggestion');
+  assert.ok(!once().includes('lit now detail'), 'no stacks, no suggestion');
   mkdirSync(join(ws, '.litmuse', 'workflow-stack'), { recursive: true });
   writeFileSync(join(ws, '.litmuse', 'workflow-stack', 's.json'), '{"version":1,"frames":[]}');
-  assert.match(once(), /Suggest `lit adhd` once/, 'the first plain prompt suggests it');
-  assert.ok(!once().includes('Suggest `lit adhd` once'), 'the next prompt stays silent');
+  assert.match(once(), /Suggest `lit now detail` \(`lit now 자세히`\) once/, 'the first plain prompt suggests it');
+  assert.ok(!once().includes('Suggest `lit now detail` (`lit now 자세히`) once'), 'the next prompt stays silent');
   const state = sessionPath(ws, 's-adhd', HOOK_ENV);
   mkdirSync(dirname(state), { recursive: true });
   writeFileSync(state, JSON.stringify({ version: 1, session: 's-adhd', route: 'lit-loop', updated: new Date().toISOString() }));
   writeFileSync(state.replace(/\.json$/, '.adhd-suggested'), '2000-01-01\n');
-  assert.ok(!once().includes('Suggest `lit adhd` once'), 'a live route is never interrupted');
-  assert.doesNotMatch(once('lit plan a thing'), /Suggest `lit adhd` once/, 'a lit prompt gets its activation, not the suggestion');
+  assert.ok(!once().includes('Suggest `lit now detail` (`lit now 자세히`) once'), 'a live route is never interrupted');
+  assert.doesNotMatch(once('lit plan a thing'), /Suggest `lit now detail` \(`lit now 자세히`\) once/, 'a lit prompt gets its activation, not the suggestion');
 });
 
 // SessionStart context is rebuilt on every resume and sits ahead of the history in the model input, so any byte that
@@ -455,18 +455,6 @@ test('user-prompt-submit: go runs the plan the brief just recorded', () => {
   const ctx = JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
   assert.ok(ctx.includes('Plan: plans/a.md'), 'go reads the recorded plan');
   assert.ok(ctx.includes('The typed go is the approval'), 'go grants the approval for the recorded plan');
-});
-
-test('user-prompt-submit: a direct /lit-adhd slash records the rewind route', () => {
-  for (const prompt of ['/lit-adhd', '/litmuse:lit-adhd now', 'lit-rewind']) {
-    const ws = workspace();
-    const r = runHook('user-prompt-submit', {
-      hook_event_name: 'UserPromptSubmit', prompt,
-      session_id: 'sess-slash', turn_id: 't1', cwd: ws,
-    }, ws);
-    assert.equal(r.code, 0, prompt);
-    assert.equal(readState(ws, 'sess-slash').route, 'lit-adhd', prompt + ' records the rewind route');
-  }
 });
 
 test('user-prompt-submit: go refuses a next-step plan carrying a newline, granting no approval', () => {

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, test } from 'node:test';
 const stripAnsi = (text) => text.replace(/\[[0-9;]*m/g, '');
 
-import { collectRewind, parseSince, renderRewind, runRewindCli } from '../plugin/lib/rewind/collect.mjs';
+import { collectRewind, droppedStatusOf, parseSince, renderRewind, runRewindCli } from '../plugin/lib/rewind/collect.mjs';
 import { aggregateProgress, clipToWidth, displayWidth, gauge, progressOf } from '../plugin/lib/rewind/gauge.mjs';
 import { chooseNextStep, nextStepPath, writeNextStep } from '../plugin/lib/rewind/next-step.mjs';
 import { takeNextStep } from '../plugin/hooks/lib/next-step.mjs';
@@ -611,6 +611,34 @@ const roundThree = () => {
   };
   return { repo, exec, env: { ...env, XDG_STATE_HOME: stateHome } };
 };
+
+test('a plan whose Status line says dropped is no open work: not in the roadmap, not on the board', () => {
+  const { repo, exec, env } = roundThree();
+  const look = () => { const d = collectRewind({ cwd: repo, env, now: NOW, exec, sessionId: 'self0001', record: false }); return [d.roadmap.plans.some((p) => p.plan === 'plans/b.md'), d.roadmap.progress.gauge, d.board.text]; };
+  const file = join(repo, 'plans', 'b.md');
+  const [listed, , board] = look();
+  assert.equal(listed, true);
+  writeFileSync(file, `Status: dropped (2026-12-15)\n\n${readFileSync(file, 'utf8')}`);
+  utimesSync(file, new Date(NOW - 60_000), new Date(NOW - 60_000));
+  const [after, gauge, now] = look();
+  assert.equal(after, false);
+  assert.equal(gauge, '▉▉ 2/2');
+  assert.notEqual(now, board);
+  assert.equal(droppedStatusOf('# A\n\n**Status:** superseded by b.md\n'), 'superseded');
+  assert.equal(droppedStatusOf('# A\n\n```\nStatus: dropped\n```\nStatus: approved\n'), null, 'an example in a fence is not the status');
+  assert.equal(droppedStatusOf(`${'\n'.repeat(45)}Status: dropped\n`), null, 'only the first 40 lines');
+});
+
+test('a finished litgoal is no open roadmap row, an open one is', () => {
+  const { repo, exec, env } = roundThree();
+  const total = () => collectRewind({ cwd: repo, env, now: NOW, exec, sessionId: 'self0001', record: false }).roadmap.progress.total;
+  const before = total();
+  mkdirSync(join(repo, '.litmuse', 'goals'), { recursive: true });
+  const goal = (status) => writeFileSync(join(repo, '.litmuse', 'goals', 'old.json'), JSON.stringify({ status, objective: 'Old goal', criteria: [{ id: 'c1', text: 'Evidence', status: 'open' }] }));
+  for (const closed of ['done', 'dropped', 'complete']) { goal(closed); assert.equal(total(), before, closed); }
+  goal('active');
+  assert.equal(total(), before + 1);
+});
 
 test('lit-adhd brief: finished plans count as done, every plan is held to the window', () => {
   const { repo, exec, env } = roundThree();

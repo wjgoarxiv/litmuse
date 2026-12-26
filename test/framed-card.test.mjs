@@ -81,7 +81,7 @@ test('the full card: stage map, task, tool, lanes, skills, and the context on th
   assert.match(words(compose(STATES.loop).rows).join('\n'), /PIN ✓ ━━ .RED. ━━ GREEN · .*\n.*└ criterion 1\/3 .* next ▸ C2 keeps the date line/u);
   assert.match(words(compose(STATES.review).rows).join('\n'), /scope ✓ {2}package ✗ {2}security ● {2}tests\+evidence · {2}surface ·/u);
   assert.match(words(compose(STATES.ready).rows).join('\n'), /no active route in this workspace · type lit and what you want/u);
-  assert.match(words(compose(STATES.idle).rows).join('\n'), /back\? type lit adhd to catch up/u);
+  assert.match(words(compose(STATES.idle).rows).join('\n'), /back\? type lit now to catch up/u);
 });
 
 test('the card\'s LIT pill runs the Tokyo Night stops, each letter tone-on-tone at 4.5:1 or better', () => {

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isNowRoute, isStatusQuestion } from '../plugin/hooks/lib/status-question.mjs';
+import { isStatusQuestion, statusRoute } from '../plugin/hooks/lib/status-question.mjs';
 import { proposeGoal } from '../plugin/skills/lit-plan/scripts/goal-propose.mjs';
 import { buildLoopConsent, readGoalRecord, writeGoalRecord } from '../plugin/hooks/lib/goal.mjs';
 
@@ -138,17 +138,51 @@ test('lit now carries the banner once and the answer text; more words after it a
     assert.doesNotMatch(context, /LIT IGNITED · lit-now/, prompt);
     if (prompt.startsWith('lit ')) assert.match(context, /LIT IGNITED · lit-loop/, prompt);
   }
-  for (const prompt of ['lit status', 'lit nowhere', 'lit 지금 고쳐줘', 'lit now `x`', '/lit-now-x', '/lit-status', undefined]) assert.equal(isNowRoute(prompt), false, String(prompt));
+  for (const prompt of ['lit nowhere', 'lit 지금 고쳐줘', 'lit now `x`', '/lit-now-x', '/lit-status', undefined]) assert.equal(statusRoute(prompt), null, String(prompt));
 });
 
-test('a session that did nothing yet gets the card lit adhd prints', () => {
+test('a detail word opens the board and an option the card, from a fresh and from a working session', () => {
+  const ws = project();
+  for (const start of [fresh, worked]) {
+    for (const prompt of PHRASES.route_detail) {
+      const sid = start();
+      const context = ask(ws, prompt, sid);
+      assert.match(context, /LIT IGNITED · lit-now/, prompt);
+      assert.match(context, /rewind\.mjs" --detail --lang /, prompt);
+      assert.ok(context.includes(`--session ${sid}`), prompt);
+      assert.doesNotMatch(context, HERE, prompt);
+    }
+    for (const [prompt, flags] of [['lit now --here', '--here'], ['lit adhd --since 3d --max 5', '--since 3d --max 5'], ['/lit-now --here --en', '--here']]) {
+      const context = ask(ws, prompt, start());
+      assert.match(context, CARD, prompt);
+      assert.doesNotMatch(context, /--detail/, prompt);
+      assert.ok(context.includes(`${flags}\``), prompt);
+    }
+  }
+  assert.doesNotMatch(ask(ws, '현재 상황 자세히 알려줘', worked()), CARD, 'a plain question stays about this session');
+});
+
+test('a new session shows the word on its card, and a working one keeps its record', () => {
+  const ws = project();
+  const sid = fresh();
+  ask(ws, 'lit adhd', sid);
+  const rec = walk(STATE).filter((f) => f.endsWith(`${sid}.json`) && f.includes('stage')).map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  assert.deepEqual(rec.map((r) => [r.route, r.keyword]), [['lit-adhd', 'now']]);
+  const busy = worked();
+  ask(ws, 'lit fix the typo in README.md', busy);
+  const before = snapshot(ws);
+  for (const prompt of ['lit adhd', 'lit now detail', 'lit now --here']) ask(ws, prompt, busy);
+  assert.deepEqual(snapshot(ws), before);
+});
+
+test('a session that did nothing yet gets the card of all sessions', () => {
   const ws = project();
   const FRESH = {
     'only opened': [OPENED],
     'the question is already in the log': [OPENED, typed('lit now')],
     'after built-in commands': [OPENED, builtin('/model'), builtin('/clear')],
     'asked twice': [OPENED, slash('/lit-now in English'), typed('What’s next?')],
-    'after the card and the recap': [OPENED, typed('lit adhd'), typed('lit recap'), slash('/litmuse:lit-adhd'), slash('/lit-status')],
+    'after the card and the board': [OPENED, typed('lit adhd'), typed('lit adhd 자세히'), slash('/litmuse:lit-adhd'), slash('/lit-status')],
     'a turn the host continued': [OPENED, typed('lit now'), [{ payload_type: 'runtime.session', payload: { kind: 'run', event: { kind: 'started', prompt: '' } } }]],
   };
   for (const [name, records] of Object.entries(FRESH)) {
@@ -198,7 +232,7 @@ test('the card comes in the language the user is answered in', () => {
   for (const prompt of ['lit 지금', '내가 뭐하면 돼?', 'Current status? ko-KR', 'lit now in Korean']) assert.match(ask(ws, prompt, fresh()), /--lang ko /, prompt);
 });
 
-const QUESTIONS = ['내가 뭐하면 돼?', '기다려?', "What's next?", 'lit now', '/lit-now'];
+const QUESTIONS = ['내가 뭐하면 돼?', '기다려?', "What's next?", 'lit now', '/lit-now', 'lit adhd'];
 
 test('a running start-work, its parked steps and a waiting answer stay as they were, and Stop still drives the run', () => {
   for (const question of QUESTIONS) {
@@ -288,7 +322,6 @@ test('a workflow question survives it', () => {
 
 test('neighbouring words keep their routes', () => {
   const ws = project();
-  for (const prompt of ['lit adhd', 'lit recap', 'lit status', '/lit-adhd']) assert.match(ask(ws, prompt, fresh()), /LIT IGNITED · lit-adhd/, prompt);
   assert.match(ask(ws, 'lit handoff', worked()), /LIT IGNITED · lit-handoff/);
   assert.equal(ask(project(), '계속', worked()), '');
   const sid = worked();
@@ -299,7 +332,7 @@ test('neighbouring words keep their routes', () => {
 
 test('why explains both ways of asking', () => {
   const why = (prompt) => spawnSync(process.execPath, [join(ROOT, 'bin', 'litmuse.mjs'), 'why', prompt], { encoding: 'utf8' }).stdout;
-  assert.match(why('lit now'), /^route: lit-adhd \(the `lit now` view\)$/m);
+  assert.match(why('lit now'), /^route: lit-adhd \(the `lit now` answer\)$/m);
   assert.match(why('현재 상황은?'), /^route: none/m);
   assert.match(why('현재 상황은?'), /^rule: .*status question/m);
 });
@@ -308,7 +341,7 @@ test('the answer text is short, stands alone and keeps its parts', () => {
   const text = readFileSync(ANSWER, 'utf8');
   assert.ok(Buffer.byteLength(text) < 5000, `${Buffer.byteLength(text)} bytes`);
   assert.doesNotMatch(text, /rewind|collector|SKILL\.md/);
-  for (const part of [/ten cells/, /<<</, /What you do now/, /지금 할 일/, /nothing, you can wait/, /measured/, /[Rr]ead-only/, /commit ids/, /go on with/, /`lit adhd`/]) assert.match(text, part);
+  for (const part of [/ten cells/, /<<</, /What you do now/, /지금 할 일/, /nothing, you can wait/, /measured/, /[Rr]ead-only/, /commit ids/, /go on with/, /`lit now detail`/]) assert.match(text, part);
   for (const bar of text.match(/[█░]+/g)) assert.equal([...bar].length, 10, bar);
 });
 

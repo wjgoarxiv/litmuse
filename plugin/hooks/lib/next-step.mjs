@@ -1,4 +1,4 @@
-// The `go` half of the lit-adhd brief and of a saved lit-plan: the collector (or the Stop hook,
+// The `go` half of the `lit now` card or board and of a saved lit-plan: the collector (or the Stop hook,
 // for a plan) writes this session's next-step record under `.litmuse/adhd/`, and a later
 // whole-prompt `go` claims it by rename, reads it and deletes it. The session
 // binding is the file name, so another session's record is never opened. A step older than 2

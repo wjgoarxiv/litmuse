@@ -1284,16 +1284,6 @@
     },
     {
       "file": "plugin/hooks/user-prompt-submit.mjs",
-      "baseline": "), so nothing was started. Say \\`lit adhd\\` for a fresh brief; start no other work.",
-      "now": [
-        "so the hook started nothing",
-        "and start no work",
-        "Say \\`lit adhd\\` for a fresh brief."
-      ],
-      "reason": "row 27: the go hint became one line for the user; the `lit adhd` pointer was dropped there and is restored (row 16)"
-    },
-    {
-      "file": "plugin/hooks/user-prompt-submit.mjs",
       "baseline": "the brief offered no next step",
       "now": [
         "LitMuse go: no plan is waiting for approval in this session"
@@ -1977,11 +1967,97 @@
     },
     {
       "file": "plugin/hooks/user-prompt-submit.mjs",
-      "baseline": "\\` once, the session id only when the user named one, and show what it prints as given",
+      "baseline": "This is the recap view: run \\`",
+      "nowFile": "plugin/hooks/lib/now-view.mjs",
       "now": [
-        "\\` once, the session id only when the user named one (a language word such as en or 한국어로 is not one), and show what it prints as given"
+        "LitMuse: ${why}. Run \\`${command}\\` once and show"
       ],
-      "reason": "row 9.202 of the 2026-12-20 family hotfix: a language word after recap picks the language and is never read as a session id"
+      "reason": "row 2 of the one-status-word plan (2026-12-26): the recap view is removed on purpose; every status word now gives the card or the board, and this clause carries the one collector call"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "[<session id or its first characters>] --lang",
+      "nowFile": "plugin/hooks/lib/now-view.mjs",
+      "now": [
+        "`--lang ${cardLanguage(own)}`",
+        "`--session ${payload.session_id}`"
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): the recap view is removed on purpose; every status word now gives the card or the board, and this clause carries the language and the session"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "\\` once, the session id only when the user named one, and show what it prints as given",
+      "nowFile": "plugin/hooks/lib/now-view.mjs",
+      "now": [
+        "${asked?.detail ? 'what' : 'the card'} it prints exactly as given"
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): the recap view is removed on purpose; every status word now gives the card or the board, and this clause carries showing the output as given"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": ". Write nothing and start nothing.",
+      "nowFile": "plugin/hooks/lib/now-view.mjs",
+      "now": [
+        "Load no skill and start nothing."
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): the recap view is removed on purpose; every status word now gives the card or the board, and this clause carries the read-only rule"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "` once, with exactly that language flag, with `--session` set to this session id, and show the verdict card it prints exactly as given: about six lines (since your last look, the one thing to do now, the exact text to type, why and what happens if not, what waits next, what was read). Never add a second action, reorder the lines or soften a `네 확인 필요` / `Your call` line into an action.",
+      "nowFile": "plugin/skills/lit-adhd/SKILL.md",
+      "now": [
+        "Show its stdout as the reply, exactly as printed.",
+        "The card's one action is the rule table's; never add a second action, swap in another one, or turn a `네 확인 필요` / `Your call` question into an action.",
+        "In a new session the reply is the card the collector prints (`verdict.text` in the JSON): about six lines"
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): `lit adhd` and `lit now` are one word with one answer, written by now-view.mjs; the card rules stand in the skill"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "Only when the user asks for detail (`lit adhd 자세히`, `lit adhd detail`) add `--detail`: it prints the KPI board (bars, milestones, done, left, reminders) with the per-session list under it. The collector draws every bar and count; never redraw, round or add to them. `",
+      "nowFile": "plugin/skills/lit-adhd/SKILL.md",
+      "now": [
+        "`lit now 자세히`, `lit now detail`, or a detail word after any other status word, in any session",
+        "Pass `--detail`: the KPI board and the per-session list under it.",
+        "Bars, counts and reminders in the board are the collector's."
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): `lit adhd` and `lit now` are one word with one answer, written by now-view.mjs; the hook adds --detail in code"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "--json` holds the same records, the board and the verdict.",
+      "nowFile": "plugin/skills/lit-adhd/SKILL.md",
+      "now": [
+        "`--json` prints the records with `board` and `verdict`."
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): `lit adhd` and `lit now` are one word with one answer, written by now-view.mjs; the flag is described in the skill"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "Recent sessions left paused work in this workspace and no route is live. Suggest `lit adhd` once for the cross-session brief; if the user declines, drop it for this session.",
+      "now": [
+        "Recent sessions left paused work in this workspace and no route is live. Suggest `lit now detail` (`lit now 자세히`) once for the board of all sessions; if the user declines, drop it for this session."
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): `lit adhd` and `lit now` are one word with one answer, written by now-view.mjs; the suggestion names the board"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "), so nothing was started. Tell the user in one sentence and suggest \\`lit adhd\\` for a fresh brief; start no other work.",
+      "now": [
+        "), so nothing was started. Tell the user in one sentence and suggest \\`lit now detail\\` for a fresh brief; start no other work."
+      ],
+      "reason": "row 2 of the one-status-word plan (2026-12-26): `lit adhd` and `lit now` are one word with one answer, written by now-view.mjs; the suggestion names the board"
+    },
+    {
+      "file": "plugin/hooks/user-prompt-submit.mjs",
+      "baseline": "), so nothing was started. Say \\`lit adhd\\` for a fresh brief; start no other work.",
+      "now": [
+        "so the hook started nothing",
+        "and start no work",
+        "Say \\`lit now detail\\` for a fresh brief."
+      ],
+      "reason": "rows 16 and 27, and row 2 of the one-status-word plan (2026-12-26): the go hint is one line for the user and names the board"
     }
   ]
 }

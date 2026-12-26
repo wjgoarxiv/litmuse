@@ -133,17 +133,6 @@ function activation(hit, payload, planned = false, crucible = null) {
   if (READ_ONLY_DISCIPLINES.includes(hit.route)) {
     lines.push('This is a READ-ONLY route: report from what the skill reads; it starts, pauses, resumes and finishes nothing.');
   }
-  // The collector shipped beside these hooks: a `litmuse` bin on PATH can be an older package that prints another view.
-  const rewind = `node "${join(PLUGIN_ROOT, 'skills', 'lit-adhd', 'scripts', 'rewind.mjs')}"`;
-  // The language is chosen here, never by the model: Korean unless the prompt asks for English in so many words.
-  const lang = /(?:^|\s)--en\b|--lang\s+en\b|\bin english\b|\brecap(?:\s+[\w.:-]{1,160})?\s+(?:en|english)\s*[.!?]?\s*$|\brecap\s+(?:en|english)(?:\s+[\w.:-]{1,160})?\s*[.!?]?\s*$|영어로/iu.test(String(payload.prompt ?? '')) ? 'en' : 'ko';
-  if (hit.route === 'lit-adhd' && hit.recap) {
-    const flag = hit.movedFrom ? ' --moved' : '';
-    lines.push(`This is the recap view: run \`${rewind} --recap${flag} [<session id or its first characters>] --lang ${lang}\` once, the session id only when the user named one (a language word such as en or 한국어로 is not one), and show what it prints as given${flag ? ', starting with its first line, the note that lit-recap moved here' : ''}. Write nothing and start nothing.`);
-  } else if (hit.route === 'lit-adhd') {
-    lines.push('Run `' + rewind + ' --lang ' + lang + '` once, with exactly that language flag, with `--session` set to this session id, and show the verdict card it prints exactly as given: about six lines (since your last look, the one thing to do now, the exact text to type, why and what happens if not, what waits next, what was read). Never add a second action, reorder the lines or soften a `네 확인 필요` / `Your call` line into an action.');
-    lines.push('Only when the user asks for detail (`lit adhd 자세히`, `lit adhd detail`) add `--detail`: it prints the KPI board (bars, milestones, done, left, reminders) with the per-session list under it. The collector draws every bar and count; never redraw, round or add to them. `' + rewind + ' --json` holds the same records, the board and the verdict.');
-  }
   if (hit.workflow) lines.push(workflowLine());
   if (hit.trailing) {
     lines.push(`Soft-confirm: \`${hit.keyword ?? 'lit'}\` came last in the prompt. If the request reads like ordinary prose, say in one line that you are starting a ${hit.route} and carry on; a stray English \`lit\` is recoverable.`);
@@ -155,11 +144,11 @@ function activation(hit, payload, planned = false, crucible = null) {
 }
 
 // The skill plan of a full activation: the cascade's route stays the primary, the other skills the task matched become
-// companions (or the `lit +…` list replaces them). A bare, resuming or recap prompt has no task to plan. Best effort:
+// companions (or the `lit +…` list replaces them). A bare or resuming prompt has no task to plan. Best effort:
 // any failure leaves the single route alone.
 function skillPlanFor(hit, hatch) {
   try {
-    if (hit.bare || hit.resume || hit.recap || (!hatch && typeof hit.task !== 'string')) return null;
+    if (hit.bare || hit.resume || (!hatch && typeof hit.task !== 'string')) return null;
     const companions = hatch ? [] : matchedSkills(hit.task, ROUTE_INTENTS);
     return buildSkillPlan({ primary: hit.route, companions, forced: hatch, task: hit.task ?? '' });
   } catch {
@@ -212,7 +201,7 @@ function staleReason(payload, step) {
 }
 
 // After a break, the idle card's way back in: on a plain prompt while no route is live and fresh workflow stacks
-// exist, suggest `lit adhd` once per day. It rides on this prompt rather than SessionStart because SessionStart
+// exist, suggest the board of all sessions once per day. It rides on this prompt rather than SessionStart because SessionStart
 // context is rebuilt on every resume and sits ahead of the history, so a line that comes and goes there would discard
 // the cached history; prompt context is appended to the history instead. A marker next to the route state remembers
 // the day; anything unreadable means no suggestion, never a repeated one.
@@ -230,7 +219,7 @@ function suggestAdhdOnce(payload) {
     } catch { /* no marker yet */ }
     mkdirSync(dirname(marker), { recursive: true });
     writeFileSync(marker, `${today}\n`);
-    return 'Recent sessions left paused work in this workspace and no route is live. Suggest `lit adhd` once for the cross-session brief; if the user declines, drop it for this session.';
+    return 'Recent sessions left paused work in this workspace and no route is live. Suggest `lit now detail` (`lit now 자세히`) once for the board of all sessions; if the user declines, drop it for this session.';
   } catch {
     return null;
   }
@@ -243,7 +232,7 @@ function goHint(payload) {
   const line = plan
     ? `LitMuse go: no plan is waiting for approval in this session; type \`lit start ${plan}\` to start it.`
     : 'LitMuse go: no plan is waiting for approval in this session; write one with `lit plan <task>`, then answer its question with `go` or `yes`.';
-  return `The user typed \`go\`, but nothing was waiting for it, so the hook started nothing. Show the user this one line exactly as written and start no work: ${line} Say \`lit adhd\` for a fresh brief.`;
+  return `The user typed \`go\`, but nothing was waiting for it, so the hook started nothing. Show the user this one line exactly as written and start no work: ${line} Say \`lit now detail\` for a fresh brief.`;
 }
 
 // Why `yes` cannot start start-work on this plan now, or null. The same preconditions the typed start path relies on:
@@ -505,9 +494,11 @@ function main(input) {
   const own = stripRelayed(raw);
   if (raw.trim() && !own.trim()) return;
   const payload = own === raw ? input : { ...input, prompt: own };
-  // `lit now` and a plain status question are answered before any record is touched: they change nothing.
+  // A status word (`lit now`, `lit adhd`, ...) and a plain status question are answered before any record is touched: they
+  // change nothing. Only a session with no work yet shows them on its status card, until the next prompt.
   const now = (() => { try { return nowView(payload, raw, own); } catch { return null; } })();
   if (now) {
+    if (now.route && now.card && !liveRoute(readSession(payload))) recordRoute(payload, { route: 'lit-adhd', keyword: 'now', kind: 'ignite', activatedAt: Date.now() });
     emitContext('UserPromptSubmit', now.route ? [...banner('LIT IGNITED', 'lit-now'), now.text].join('\n') : now.text);
     return;
   }
@@ -586,7 +577,7 @@ function main(input) {
   }
   const pauseRequested = PAUSE.test(String(payload.prompt ?? ''));
   const pauseTyped = String(payload.prompt ?? '').length <= 80 && PAUSE_TYPED.test(payload.prompt);
-  // `go` after a lit-adhd brief continues the briefed step in this session within 2 hours.
+  // `go` after a `lit now` card or board continues the briefed step in this session within 2 hours.
   // Without a record it is ordinary text that changes nothing.
   if (isGoPrompt(payload.prompt)) {
     const step = takeNextStep(payload);
@@ -607,7 +598,7 @@ function main(input) {
     if (stale) {
       emitContext('UserPromptSubmit', [
         ...banner('LIT CONTINUES', 'lit-loop'),
-        `The briefed step no longer holds (${stale}), so nothing was started. Tell the user in one sentence and suggest \`lit adhd\` for a fresh brief; start no other work.`,
+        `The briefed step no longer holds (${stale}), so nothing was started. Tell the user in one sentence and suggest \`lit now detail\` for a fresh brief; start no other work.`,
       ].join('\n'));
       return;
     }

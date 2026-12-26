@@ -35,7 +35,10 @@ keep planning around the most conservative choice.
 4. Split the work into ordered, atomic tasks. Each task changes one coherent unit and ends in a checkable
    state. Put the failing test or probe first inside the same task as the change it proves.
 5. For each task, name exact files, the test to add or extend, the command that proves it, and the expected
-   result. Use the project's real commands, copied from its scripts or docs.
+   result. Use the project's real commands, copied from its scripts or docs. A task that adds a way to write,
+   replace or delete says which user data it can destroy (the program's own data file as the target included, also
+   by another path or a link) and what happens then, and its test tries it. A backup, question or option nobody
+   asked for goes in the lines for the parent as an offer, not in a task.
 6. Add a final task for full gates and a real-surface check (the command, page or hook a user actually
    touches), with an evidence path under `.litmuse/evidence/<slug>/`.
 7. Re-read the plan once as the executor would. Remove any step that says "handle", "improve" or "as

@@ -104,8 +104,8 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 일이 도는 중에 어디까지 왔는지 모르겠으면 `lit now`라고 치거나, 그냥 "내가 뭐하면 돼?"라고 물어보세요. 지금 어디쯤인지,
 무슨 일이 돌고 있는지, 내가 할 일이 있는지 짧게 답합니다. 할 일이 없을 때도 많고, 하던 일은 멈추지 않습니다.
 
-하루를 마칠 때는 `lit handoff`라고 치세요. 다음 날 새 세션에서 `lit now`를 치면 최근 세션을 통틀어 이어서 할 일 하나를,
-`lit adhd recap`을 치면 지나온 길 전체를 보여 줍니다.
+하루를 마칠 때는 `lit handoff`라고 치세요. 다음 날 새 세션에서 `lit now`를 치면 최근 세션을 통틀어 이어서 할 일 하나를
+보여 줍니다. `lit adhd`라고 쳐도 똑같습니다.
 
 `lit`을 붙이지 않은 요청은 평소의 Muse Code 그대로 처리됩니다. LitMuse가 덧붙이는 것은 둘입니다.
 지금 상황을 물었을 때의 답과 [설치해 둔 확장을 알려 주는 힌트](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#lit-없이-받는-제안)입니다.
@@ -125,7 +125,7 @@ lit src/dates.js의 날짜 파싱 버그를 테스트와 함께 고쳐줘
 | 궁금한 것 조사하기 | `lit research <질문>` | 출처가 달린 답 |
 | 오늘은 여기까지 | `lit handoff` | 만든 것, 확인한 방법, 남은 일을 적은 파일 |
 | 지금 뭘 하면 되는지 알기 | `lit now` | 이 세션이 어디쯤인지와 내가 할 일. 새 세션에서는 이어서 할 일 하나 |
-| 모든 세션 한눈에 보기 | `lit adhd`, `lit adhd recap` | 지금 할 일 하나, 또는 전체 지도 |
+| 모든 세션 한눈에 보기 | `lit now 자세히` | 막대와 남은 일, 잊지 말 것을 모은 보드와 세션별 요약 |
 
 [더 많은 시작 방법](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#시작하는-방법) · [스킬 33개 모두 보기](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#들어-있는-것) ·
 [모든 명령과 설정](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#명령과-설정)
@@ -150,12 +150,12 @@ npx @litfamily/litmuse@latest status --card --watch
 
 <p align="center"><img src="./docs/assets/showcase/zero-touch-end.webp" width="820" alt="실행이 끝날 때 Stop 훅이 Muse에게 건네는 글. 계획이 완료되었고, 건너뛴 단계 넷(npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags)은 직접 실행할 수 있게 적혀 있으며, 실행을 시작할 때의 모습으로 되돌리는 복원 명령이 있습니다." /></p>
 
-**돌아왔을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝난 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리,
-그리고 다음 한 걸음입니다.
+**돌아왔을 때는** 새 세션에서 `lit now`라고 치세요. 최근 세션과 계획, Git을 읽고 무엇이 바뀌었는지, 지금 할 일 하나, 그대로 입력할 말을
+여섯 줄쯤으로 답합니다. `lit now 자세히`는 모든 세션을 모은 보드를 엽니다.
 
-<p align="center"><img src="./docs/assets/showcase/recap-ko.webp" width="860" alt="지어낸 csv-tools 프로젝트의 lit adhd recap. 한 줄 요약, 끝난 계획 셋과 다음 계획을 지나 북극성으로 가는 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 게이지 두 개(기준 3개 중 2개 통과 기록, 로드맵 7줄 중 4줄), 그리고 다음 한 걸음인 start-work로 1.0 준비 시작이 보입니다." /></p>
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-ko.webp" width="820" alt="litmuse rewind: 마지막 확인 이후 1개 끝남, 1개가 너를 기다림. 지금 할 일: payments-api에서 그 세션의 질문에 답하기. 입력: 없음 — payments-api에서 직접 답하기. 이유: 그 세션이 네 답을 기다림, 안 하면 계속 기다림. 읽음 2/2 세션." /></p>
 
-[더 많은 화면: 끝난 카드, 답을 기다리는 목록, 여섯 줄 답, 핸드오프 기록](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#더-많은-화면)
+[더 많은 화면: 끝난 카드, 답을 기다리는 목록, 모든 세션 보드, 핸드오프 기록](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference_ko-KR.md#더-많은-화면)
 
 ## 자리를 비워도 이어집니다
 

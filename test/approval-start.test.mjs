@@ -106,7 +106,7 @@ test('a refused start arms no goal and says why in one fixed line', () => {
 test('a yes typed while a read-only skill holds the session starts nothing', () => {
   const ws = project();
   proposeGoal({ cwd: ws, planArg: 'plans/flag.md', sessionId: 'a7' });
-  prompt(ws, 'lit adhd', 'a7', 't1');
+  prompt(ws, 'lit explain src/app.js', 'a7', 't1');
   assert.doesNotMatch(prompt(ws, 'yes', 'a7', 't2'), /LIT IGNITED · start-work/);
   assert.equal(readGoalRecord(ws, 'intent'), null);
   assert.ok(consentIsLive(readGoalRecord(ws, 'consent')), 'the question waits for the planning session');

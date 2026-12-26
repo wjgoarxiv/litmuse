@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- A plan now says what happens when a new command could overwrite or delete your data, the program's own data file included, and a check tries it. A backup nobody asked for is offered to you and not planned.
+- A review rates lost or damaged data at the highest level, also when it was already known. It stays on the list, marked `known`, until the code prevents it or you say to leave it.
+- `lit now`, `lit adhd`, `lit 지금`, `lit 현황`, `lit 어디까지`, `lit rewind` and `lit status` are now one word with one answer. In a session that has done work you hear about that session; in a new session you get the card about all your recent sessions.
+- Add `detail` or `자세히` to any of them (`lit now detail`) to open the board of all sessions from anywhere. `--here`, `--since` and `--max` give the card from anywhere too.
+- `lit recap` is gone, and so are its journey map and `litmuse rewind --recap`. Type `lit now` instead of `lit recap`. `lit recap <something>` is now an ordinary `lit` task, and so is any of the status words with a task after it, such as `lit adhd fix the login bug`.
+- The security mode of autoresearch no longer counts a risk as handled because the agent accepted it. Only you can accept a risk; until then it stays open in the number and on the list.
+- The hook code and the agent texts changed, so Muse asks you to approve LitMuse's hooks and agents again after the update.
+
 ## 1.1.17 — 2026-12-25
 
 - `lit now` tells you where this session stands and what you do next, in a short answer in your language. `lit 지금`, `lit 현황` and `/lit-now` do the same. In a new session it shows the card of `lit adhd`, about all your recent sessions.

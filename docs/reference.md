@@ -65,11 +65,11 @@ and you can skip any step you do not need.
 | 5. Review | `lit review` | A review in five lanes, findings first |
 | 6. Hand off | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
 
-**Words that pick a route.** Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit now`, `lit adhd`, `lit humanize`.
+**Words that pick a route.** Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit now`, `lit humanize`.
 
 Add `+viz`, `+research` or another `+` word after `lit` (`lit +viz plot the results`) to put a companion skill beside the route; LitMuse also adds one on its own when the task clearly asks for it, up to eight beside the route.
 
-**From plan to work.** Approve a plan, then type `/start-work` to build it row by row with tests. When the plan names its test command, the approval question offers a Muse goal too: `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work; `yes goal` also sets a goal that closes once every row is ticked and the command exits 0. A plan with a `goal: native` line asks `Approve plan, start work and set goal: /goal …? (yes / edit / no)`, and a plan with no test command gets `Approve plan and start work? (yes / no)`. Before you approve, `review-plan plans/<slug>.md` runs a read-only review of the plan, including who runs each row. Before you stop, `lit handoff`; next time, `lit adhd` tells you what to do now.
+**From plan to work.** Approve a plan, then type `/start-work` to build it row by row with tests. When the plan names its test command, the approval question offers a Muse goal too: `Approve plan and start work? (yes / yes goal / no)`. `yes` starts the work; `yes goal` also sets a goal that closes once every row is ticked and the command exits 0. A plan with a `goal: native` line asks `Approve plan, start work and set goal: /goal …? (yes / edit / no)`, and a plan with no test command gets `Approve plan and start work? (yes / no)`. Before you approve, `review-plan plans/<slug>.md` runs a read-only review of the plan, including who runs each row. Before you stop, `lit handoff`; next time, `lit now` tells you what to do now.
 
 A run you start this way asks nothing and goes on to the end, after saving a restore point; [Long runs that finish themselves](#long-runs-that-finish-themselves) says what it does and how to get the asking run back (`config autonomy ask`).
 
@@ -107,7 +107,7 @@ Muse still runs the session and picks the model; LitMuse adds the way of working
 | Research | litresearch, autoresearch, autoconference, wikify, lit-comprehend | Parallel searchers, traced claims |
 | Teams | lit-team | This session splits, distributes, merges and verifies |
 | Prose | lit-humanizer | Korean and English cleanup, facts kept |
-| Continuity | lit-adhd, lit-handoff, lit-init, rules | Handoffs, recaps, orientation |
+| Continuity | lit-adhd, lit-handoff, lit-init, rules | Handoffs, where things stand, orientation |
 | Tools | structural-search, browser-drive, lit-hijack | Syntax-shaped search, live pages, porting published know-how into a skill of yours |
 
 The skills call programs already on your machine: Python 3.10 to 3.14 for autoresearch (a newer `python3` is passed over for the newest `python3.X` in that range), Chrome or Chromium for browser-drive, ast-grep and the language checkers the `lsp` skill drives. `doctor` lists what is missing and the command that installs it; LitMuse installs nothing globally.
@@ -185,18 +185,18 @@ Every picture on this page that shows a card, a hook or a report is real output 
 
 <p align="center"><img src="./assets/showcase/done.webp" width="820" alt="The Stop hook once every row is ticked and node ok.mjs passed: plans/2026-11-30-quoted-commas.md is complete." /></p>
 
-**Where am I, and what do I do now?** Type `lit now` (`lit 지금`, `lit 현황` or `/lit-now`). In a session that has done some work, Muse answers from this session in at most about 25 lines: where it stands, the stages, what is happening, what you do now and, only if it was measured, how long is left. In a new session it shows the card `lit adhd` prints, about all your recent sessions. Add only a language or a form if you like (`lit now in English`); with a task after it (`lit now add a login page`) it is an ordinary `lit` request.
+**Where am I, and what do I do now?** Type `lit now` (`lit adhd`, `lit 지금`, `lit 현황`, `lit 어디까지` and `/lit-now` are the same). In a session that has done some work, Muse answers from this session in at most about 25 lines: where it stands, the stages, what is happening, what you do now and, only if it was measured, how long is left. In a new session it shows a card about all your recent sessions. `lit now detail` opens the board of all sessions from anywhere, and `--here`, `--since 3d` or `--max 5` gives the card for this folder, a shorter time or fewer sessions. A language or a form may follow too (`lit now in English`); with a task after it (`lit now add a login page`) it is an ordinary `lit` request.
 
 You can also just ask, without `lit`: `what should I do now?`, `ETA?`, `현재 상황은?`, `내가 뭐하면 돼?`. That works only when the whole message is such a question, and then no LIT line is shown. Either way the question only looks: a run goes on in the same turn, and an approval that waits for your `yes` keeps waiting. Muse shows no text from a hook, so the model writes this answer; the hook tells it what to read. The hook finds out whether a session is new from Muse's own session log. When it cannot read that log, the answer comes from this session.
 
-**The short answer after a break.** `lit adhd recap` draws the journey map you saw in the README. Plain `lit adhd` is shorter. A word after `recap` picks the language (`en`, `english`, `ko`, `korean`, `영어로`, `한국어로`) only when nothing but language words and at most one id follow `recap` (`lit recap english homework session` stays Korean); anything else that looks like an id names a session. A route word counts only as a word of its own, so a file name or path (`lit continue HANDOFF.md`, `lit review.md`) never picks a route. A dot joins a name only before an ASCII letter, digit, `_` or `-`; a full stop or an ellipsis (`lit review.`, `lit... fix this`, `lit review.고쳐줘`) is punctuation, and a hyphen compound (`code-review`) stays one word, as before. A start that names a plan that does not exist starts nothing and leaves the run you have as it is; a start of another plan in the same session replaces the run and says whether the earlier one was finished or replaced (a failed check, open rows or an unreadable plan mean replaced), without running its `Done when` check.
+A route word counts only as a word of its own, so a file name or path (`lit continue HANDOFF.md`, `lit review.md`) never picks a route. A dot joins a name only before an ASCII letter, digit, `_` or `-`; a full stop or an ellipsis (`lit review.`, `lit... fix this`, `lit review.고쳐줘`) is punctuation, and a hyphen compound (`code-review`) stays one word, as before. A start that names a plan that does not exist starts nothing and leaves the run you have as it is; a start of another plan in the same session replaces the run and says whether the earlier one was finished or replaced (a failed check, open rows or an unreadable plan mean replaced), without running its `Done when` check.
 
-`lit adhd` runs `litmuse rewind`, a collector that reads your Muse sessions, plans and Git and answers in about six lines: what changed
-since you last looked, the one thing to do now, and the text to type. It answers in Korean by default; type `lit adhd --en`, or
-run `litmuse rewind --lang en`, for English. `--detail` adds the per-session brief and `--recap` draws the journey map. Before Muse compacts a long session, the PreCompact hook leaves a short
+The card comes from `litmuse rewind`, a collector that reads your Muse sessions, plans and Git and answers in about six lines: what changed
+since you last looked, the one thing to do now, and the text to type. It comes in the language Muse answers you in; add `--en`
+for English. In a terminal `litmuse rewind` is Korean unless you add `--lang en`. Before Muse compacts a long session, the PreCompact hook leaves a short
 note, and the next SessionStart hands it back. A fixed rule table picks the one action from records it can prove (a ticked plan
 row, a finished run, a commit), so a session that only claims to be done does not count, and a push always comes back as a
-question for you. `lit adhd detail` (add `--en` for English) opens the KPI board with bars, milestones and reminders, plus the per-session brief.
+question for you. `lit now detail` opens the KPI board with bars, milestones and reminders, plus the per-session brief.
 
 <p align="center"><img src="./assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: since the last look, 1 finished and 1 waiting on you; do now, in payments-api, answer that session's question; type nothing, answer in payments-api; why, that session waits for your answer, and if not, it keeps waiting; read 2/2 sessions." /></p>
 
@@ -226,7 +226,7 @@ Ticking a row moves the count and the next-row pointer:
 
 <p align="center"><img src="./assets/card/after.webp" width="960" alt="The card of the start-work run that follows, with row 1 ticked: work lit on the stage map, task 1/4 with a quarter-filled gauge, next 2. Keep commas inside quoted fields." /></p>
 
-Run in a terminal, `litmuse status --card` also puts the mark above the card. In the framed card a half-sunk sun with stars above it and a sea running out from it fills cells that hold no text; a card with no room for it grows a row or two. The sun is dim while no route runs, amber while the card waits for you, and rainbow during `lit-adhd`. Pills and gauges have round ends when your terminal or an installed icon font can draw them, and are square everywhere otherwise; [Round ends](#round-ends) says how to choose. When `/lit-status` has the model run the card through its bash tool, or colour is off, the card keeps its plain `LIT ·` headline, and `--json` prints only the record.
+Run in a terminal, `litmuse status --card` also puts the mark above the card. In the framed card a half-sunk sun with stars above it and a sea running out from it fills cells that hold no text; a card with no room for it grows a row or two. The sun is dim while no route runs, amber while the card waits for you, and rainbow while a `lit now` card is on screen. Pills and gauges have round ends when your terminal or an installed icon font can draw them, and are square everywhere otherwise; [Round ends](#round-ends) says how to choose. When `/lit-status` has the model run the card through its bash tool, or colour is off, the card keeps its plain `LIT ·` headline, and `--json` prints only the record.
 
 To keep the card open beside your work, add `--watch`. It takes over the terminal and, while your Muse session is working, lets the sea flow, the stars twinkle and light run across the sun and the pills. When the session stops, or nothing has happened for 15 minutes, the picture holds still and only the words and times keep up. Press `q` or Ctrl+C and your terminal comes back as it was.
 
@@ -250,7 +250,7 @@ The card reads the hook-kept state under `~/.local/state/litmuse/`, outside the 
 
 ## Automatic handoff
 
-A long session fills the model's context, and when Muse compacts it, detail drops out of the summary. So the PreCompact hook writes a handoff file before the compaction, and SessionStart reads the fresh file back into the conversation after it. Type `lit handoff` before you stop and `lit adhd recap --en` when you return; the handoff names what was built, how it was checked, and what is left.
+A long session fills the model's context, and when Muse compacts it, detail drops out of the summary. So the PreCompact hook writes a handoff file before the compaction, and SessionStart reads the fresh file back into the conversation after it. Type `lit handoff` before you stop and `lit now` when you return; the handoff names what was built, how it was checked, and what is left.
 
 To get the note before Muse compacts on its own, type `lit-handoff auto on 60` (any percent from 1 to 99; `off` and `status` work too). LitMuse then reads Muse's own estimate of how full the context is from its session log and, the first time a session reaches that percent, saves the handoff and asks once for a note. No hook can start a compaction in Muse, so the note ends with a reminder to type `/compact`. A compaction while the session sits idle resumes at your next message, and `litmuse doctor` says so. `litmuse config autoHandoff 60` does the same from a shell.
 

@@ -1,8 +1,8 @@
 # lit-adhd brief examples
 
-## The board (default)
+## The board (`lit now detail`)
 
-`litmuse rewind --lang ko` and `--lang en` print these boards for one fixture repository, `todo-app`:
+`litmuse rewind --detail --lang ko` and `--lang en` print these boards for one fixture repository, `todo-app`:
 three plans (Login page fully ticked five hours ago, Search box half done ten minutes ago, CSV export
 untouched for ten days), one other session that asked the user a question four minutes ago, three
 changed files and two commits not yet pushed. The reply is the board exactly as printed. Nothing is
@@ -94,9 +94,9 @@ With a single open plan and nothing else waiting, the first section reads
 With other lanes still working it reads `**다른 레인 2개가 끝날 때까지 기다리기**` with
 `👉 입력: 기다리기: 레인 2개 끝날 때까지`, and the 🏃 reminder repeats that `go` must wait.
 
-## Detail view (`--detail`)
+## The per-session list under the board
 
-`lit adhd 자세히` / `lit adhd detail` adds the per-session brief below under the board.
+`lit now 자세히` / `lit now detail` prints this brief under the board.
 
 Both examples render the same collector JSON. Gauges, ids, titles and names are copied from it
 verbatim; only the connecting words change with the language. The JSON excerpt comes first. The

@@ -328,12 +328,12 @@
   "skills": {
     "autoconference": {
       "skillMd": {
-        "bytes": 19707,
-        "sha256": "60a992bb5886a78a19a4b3eccc0926d3f76ca559bf1fd0349f58ea5f1f7abf9d"
+        "bytes": 19700,
+        "sha256": "d3e0e24890a3e5a49e7fb0ea6f349b5799b06b2562337e3e7ed6cef69e4c678e"
       },
       "files": 29,
-      "bytes": 267957,
-      "sha256": "9d6bf79c169d8d9e6617a3f806fb03ea1248829676e447f5001e44421e99feb3"
+      "bytes": 267943,
+      "sha256": "e786e9fbcec814521b934c2679d4267efa6a9024d99dc8082c9c2bb92a45f252"
     },
     "autoresearch": {
       "skillMd": {
@@ -341,8 +341,8 @@
         "sha256": "e37e63ee3825ed027fe7a6b33e264c57edb15fd447d282e9289d29289480084b"
       },
       "files": 32,
-      "bytes": 221912,
-      "sha256": "75496de15c6e4d2c2a2050196c7f8fd1498dd0f907d39ff8d929b5b6bce185b2"
+      "bytes": 222274,
+      "sha256": "5883b2add2169570518bd6e2867320d21939c6ad1d4191355703bc41d18e6077"
     },
     "browser-drive": {
       "skillMd": {
@@ -391,12 +391,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 32326,
-        "sha256": "e633a9785125de85b0da196b0417ade8e59cd06ccc9bdf92eff3c385938dbc28"
+        "bytes": 30985,
+        "sha256": "29cf3d318c94bb30cc7429d142ee9b13961f8482952fcceeba9487294efeefd4"
       },
-      "files": 5,
-      "bytes": 51452,
-      "sha256": "c32d032049154e609787a21adc2a1511659ffe759dff1130b4dcf1d2e9c59e9c"
+      "files": 4,
+      "bytes": 46699,
+      "sha256": "2716780175975aa2816b9a4e5d3158a1d0d75fe14ad4fa37c350f4cac10f6bc1"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -445,12 +445,12 @@
     },
     "lit-comprehend": {
       "skillMd": {
-        "bytes": 20757,
-        "sha256": "c64261ed18abc69591366d58b2c6c3b0b1abc3e8d46d680a312b8a661b01d515"
+        "bytes": 20749,
+        "sha256": "39a6a292cd144d2c9c472a467d0ae30bf7cc4cbdc3cadda4464c61ef4d018f89"
       },
       "files": 5,
-      "bytes": 59911,
-      "sha256": "7086613e2f15b8c92560dbc4b1a759cb35304fa4c7b5fafbb3d137b3db0ba826"
+      "bytes": 59903,
+      "sha256": "b982da3fa0ce005c7d24b65885aa0d4310679085df86d742571b30ac0b78762f"
     },
     "lit-crucible": {
       "skillMd": {
@@ -481,12 +481,12 @@
     },
     "lit-handoff": {
       "skillMd": {
-        "bytes": 17860,
-        "sha256": "b4fb40e2b49655c0774bab45f02589c1e13c7159b142919af05e15776d7de7a5"
+        "bytes": 17852,
+        "sha256": "9d9c151240be9c66e7b88d4f76a506b9d3d92d3fb0344facd0e5d6b465ff38de"
       },
       "files": 8,
-      "bytes": 58658,
-      "sha256": "806ecb9fbe26f0630b09328669f08c38e6714241406e16ef80c4ddb16644c02d"
+      "bytes": 58650,
+      "sha256": "7b8dfd3e44bcc9942e1d3c649dbe3ef0b36a71c015cef4526d5cec72ed3adf2e"
     },
     "lit-hijack": {
       "skillMd": {
@@ -508,12 +508,12 @@
     },
     "lit-init": {
       "skillMd": {
-        "bytes": 18696,
-        "sha256": "ce1d25b60e3c53fb83d2a998c6020207d42f62a4cb5aacbdb7e625a7aa5e2d94"
+        "bytes": 18689,
+        "sha256": "9d216dce1c7c39a319779862bd0e3a32548fd9ff2d47758875a794b2b905246b"
       },
       "files": 2,
-      "bytes": 24189,
-      "sha256": "e6ec26ca80ae943eb4802e9d6cdbd01893eca6b15767935504bb194f1f721779"
+      "bytes": 24182,
+      "sha256": "ef2d3e33214f7b89e66af14abcecc4e4d0eeb6d093610a90579684a58a437651"
     },
     "lit-loop": {
       "skillMd": {
@@ -526,12 +526,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 51002,
-        "sha256": "784a47092c5d32314635548cc9826bbe4f4d117fb1908cb41502a898ce0c7fb7"
+        "bytes": 51651,
+        "sha256": "24e03a573563b5a29be5d1e69ae27406b5c8467b58dcc4af1f01f657062bf1b0"
       },
       "files": 9,
-      "bytes": 100274,
-      "sha256": "5ff4c5690e1e3d0c0e59a3f55baa6ffbd08e384f50d995dcbcc7d5cf1c04b758"
+      "bytes": 100817,
+      "sha256": "d92bb5c8b95185e48a6d511b63374b6f09dbabb7c09c42f196b1d50e0fdbcc00"
     },
     "lit-pptx": {
       "skillMd": {
@@ -607,12 +607,12 @@
     },
     "litwork": {
       "skillMd": {
-        "bytes": 37237,
-        "sha256": "44753edb0f36d5adc5e2c5570e6543f5a67dd803245498ff40f5f3f2450e3989"
+        "bytes": 37385,
+        "sha256": "004f81ce2b9b17104bb2a02571658c20867d3f0658e4785ac8e0f56592d67c11"
       },
       "files": 3,
-      "bytes": 41812,
-      "sha256": "5d724ef67bdb4d70beec51aae2d7c6b4ee27b3749c3e6ae6a93e04e2ed8c2670"
+      "bytes": 41960,
+      "sha256": "ec1c996953c71eae61590a05ecdcbde3dfaa06e7c6b3d53480707ac46c373ae9"
     },
     "lsp": {
       "skillMd": {
@@ -652,12 +652,12 @@
     },
     "review-work": {
       "skillMd": {
-        "bytes": 39898,
-        "sha256": "2ea31e9f7c5bbdd79e66868c667a6e6eb600156645165673b3406e388847c02f"
+        "bytes": 40191,
+        "sha256": "28382be0ac5d0a03c5dc4a442b12eb5a664b8b06ec9095dc4167744a569a7278"
       },
       "files": 9,
-      "bytes": 85776,
-      "sha256": "fda685960910a3df8e51ca20731273eeca202253fabe95484aaccc8ed79c3bec"
+      "bytes": 86536,
+      "sha256": "097fda39319daf24a7a80719f98eb244e90bfb934447a9c9e73b1053f2298503"
     },
     "rules": {
       "skillMd": {
@@ -706,12 +706,12 @@
     },
     "wikify": {
       "skillMd": {
-        "bytes": 40616,
-        "sha256": "de511dbc3968168fbdf6bb39ba554f40dff74d72c5ac0a68bd97c69c75014290"
+        "bytes": 40590,
+        "sha256": "c18d5c82f3bd59b311fbe49d71540f72b1a3adfdecdce7113337e4fcd618ba3f"
       },
       "files": 14,
-      "bytes": 92771,
-      "sha256": "eff0593427b611272d7363ce81605b8be728e23353f694d22c0b9f32e6558c77"
+      "bytes": 92738,
+      "sha256": "4c178c0675abbeccb80060ce22796c027b7172ac32e6c22bb7fd45adaa8ba4b0"
     }
   },
   "pack": [
@@ -864,7 +864,6 @@
     "plugin/lib/rewind/board.mjs",
     "plugin/lib/rewind/collect.mjs",
     "plugin/lib/rewind/gauge.mjs",
-    "plugin/lib/rewind/journey.mjs",
     "plugin/lib/rewind/next-step.mjs",
     "plugin/lib/rewind/rainbow.mjs",
     "plugin/lib/rewind/redact.mjs",
@@ -965,7 +964,6 @@
     "plugin/skills/frontend-ui-ux/SKILL.md",
     "plugin/skills/lit-adhd/SKILL.md",
     "plugin/skills/lit-adhd/references/card-examples.md",
-    "plugin/skills/lit-adhd/references/journey-map.md",
     "plugin/skills/lit-adhd/references/status-taxonomy.md",
     "plugin/skills/lit-adhd/scripts/rewind.mjs",
     "plugin/skills/lit-brainstorm/SKILL.md",

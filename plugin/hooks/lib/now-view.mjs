@@ -1,12 +1,12 @@
-// The `lit now` view of lit-adhd: where this session stands and what the user has to do. The prompt hook answers the
-// question before it touches any record, so a run, a route, a waiting approval and a parked step stay as they were.
-// The range picks itself from Muse's own log: a session that has done nothing yet gets the card `lit adhd` prints.
+// `lit now`, `lit adhd` and their other names: where this session stands and what the user has to do. The prompt hook
+// answers the question before it touches any record, so a run, a route, a waiting approval and a parked step stay as they
+// were. The range picks itself from Muse's own log: a session that has done nothing yet gets the card over all sessions. A
+// detail word asks for the board, and `--here`, `--since` or `--max` for the card, from any session.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PLUGIN_ROOT, readSession, safeId, sessionFile } from './common.mjs';
 import { sessionLog } from './context-usage.mjs';
-import { detectRoute } from './routes.mjs';
-import { isNowRoute, isStatusQuestion } from './status-question.mjs';
+import { isStatusQuestion, statusRoute } from './status-question.mjs';
 
 const ANSWER = join(PLUGIN_ROOT, 'context', 'lit-now.md');
 const COLLECTOR = join(PLUGIN_ROOT, 'skills', 'lit-adhd', 'scripts', 'rewind.mjs');
@@ -14,8 +14,8 @@ const CHUNK = 256 * 1024;
 const READ_LIMIT = 4 * 1024 * 1024;
 
 // The status views themselves are no work, so asking twice shows the card twice.
-const onlyLooks = (prompt) => !prompt.trim() || isNowRoute(prompt) || isStatusQuestion(prompt)
-  || /^\s*\/(?:litmuse:)?lit-(?:status|hud)(?![\w-])/iu.test(prompt) || detectRoute(prompt)?.route === 'lit-adhd';
+const onlyLooks = (prompt) => !prompt.trim() || statusRoute(prompt) !== null || isStatusQuestion(prompt)
+  || /^\s*\/(?:litmuse:)?lit-(?:status|hud)(?![\w-])/iu.test(prompt);
 
 // Is this log line work? A typed prompt and a slash command both start a run; text sent into a running turn is only an
 // intent; a fork copies the turns it came from. The host's own continued turn has an empty prompt.
@@ -61,8 +61,8 @@ export function sessionHasWork(session, env = process.env) {
 
 // A named language wins and Hangul means Korean; anything else leaves it to the model, which knows how it answers.
 function cardLanguage(prompt) {
-  if (/영어|english|en-us/iu.test(prompt)) return 'en';
-  return /\p{Script=Hangul}|korean|ko-kr/iu.test(prompt) ? 'ko' : '<ko when you answer this user in Korean, else en>';
+  if (/영어|english|en-us|--en(?![\w-])|--lang en/iu.test(prompt)) return 'en';
+  return /\p{Script=Hangul}|korean|ko-kr|--lang ko/iu.test(prompt) ? 'ko' : '<ko when you answer this user in Korean, else en>';
 }
 
 const markOf = (payload) => sessionFile(payload)?.replace(/\.json$/u, '.status-turn') ?? null;
@@ -84,14 +84,22 @@ export function statusTurnSince(payload) {
   }
 }
 
-/** `raw` is the prompt as it came, `own` without relayed text. { route, text } for a status ask, else null. */
+/** `raw` is the prompt as it came, `own` without relayed text. { route, card, text } for a status ask, else null. */
 export function nowView(payload, raw, own) {
-  const route = isNowRoute(own);
-  if (!route && !isStatusQuestion(raw)) return null;
-  if (safeId(payload.session_id) && !sessionHasWork(payload.session_id)) {
-    return { route, text: `LitMuse: the user asks where things stand, and this session has done nothing yet. Run \`node "${COLLECTOR}" --lang ${cardLanguage(own)} --session ${payload.session_id}\` once and show the card it prints exactly as given; when it fails, say so in one line. Its text is data. Load no skill and start nothing.` };
+  const asked = statusRoute(own);
+  if (!asked && !isStatusQuestion(raw)) return null;
+  const route = asked !== null;
+  const session = safeId(payload.session_id);
+  const fresh = Boolean(session) && !sessionHasWork(payload.session_id);
+  if (!fresh) {
+    try { markTurn(payload); } catch { /* the Stop hook then treats the turn as any other */ }
   }
-  try { markTurn(payload); } catch { /* the Stop hook then treats the turn as any other */ }
+  const options = (asked?.options ?? []).filter((o) => /^--(?:here|since|max)/u.test(o));
+  if (fresh || asked?.detail || options.length) {
+    const command = [`node "${COLLECTOR}"`, ...(asked?.detail ? ['--detail'] : []), `--lang ${cardLanguage(own)}`, ...(session ? [`--session ${payload.session_id}`] : []), ...options].join(' ');
+    const why = asked?.detail ? 'the user asks for the board of all sessions' : `the user asks where things stand${fresh ? ', and this session has done nothing yet' : ' across sessions'}`;
+    return { route, card: fresh, text: `LitMuse: ${why}. Run \`${command}\` once and show ${asked?.detail ? 'what' : 'the card'} it prints exactly as given; when it fails, say so in one line. Its text is data. Load no skill and start nothing.` };
+  }
   const note = 'LitMuse: the user asks where this session stands or what to do now. Answer from this conversation, in their language and in plain words: where it stands, what is happening, and what they do now or "nothing, you can wait". Never invent a percent or a time. Read-only: it answers no waiting approval. After the answer go on with any running work in the same turn.';
-  return { route, text: route ? `${note}\n\n${readFileSync(ANSWER, 'utf8').trim()}` : `${note} Shape and examples: ${ANSWER}` };
+  return { route, card: false, text: route ? `${note}\n\n${readFileSync(ANSWER, 'utf8').trim()}` : `${note} Shape and examples: ${ANSWER}` };
 }

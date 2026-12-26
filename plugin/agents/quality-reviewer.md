@@ -29,7 +29,9 @@ If no diff is supplied, review the named files in full and say that the review c
 2. Check correctness first: wrong conditions, off-by-one, unhandled error paths that real input reaches,
    race or ordering bugs, resource leaks, broken contracts with callers.
 3. Check safety: shell or path injection, unvalidated input crossing a trust boundary, secrets in code or
-   logs, overly broad file or network access, writes outside the intended directory.
+   logs, overly broad file or network access, writes outside the intended directory. For
+   each write, replace or delete, trace what user data it can destroy when the target is the program's own data
+   file, also by another path or a link.
 4. Check tests: does a test cover the new behavior and its failure path? Does the test assert outcomes, or
    only that a function ran?
 5. Check maintainability: duplicated logic that already exists elsewhere, dead code introduced by the
@@ -40,10 +42,13 @@ If no diff is supplied, review the named files in full and say that the review c
 7. Confirm each finding by re-reading the cited lines. Drop anything you cannot point to.
 
 Severity scale:
-- critical: data loss, security hole, or broken primary path. Block merge.
+- critical: lost or damaged user data, security hole, or broken primary path. Block merge.
 - high: a real bug on a plausible path, or a missing test for new behavior.
 - medium: maintainability issue likely to cause a future bug.
 - low: style or clarity nit.
+
+A problem the author, the plan or the user already named keeps its severity: list it, marked `known`, until the code
+prevents it or the user said to leave it.
 
 ## Return format
 

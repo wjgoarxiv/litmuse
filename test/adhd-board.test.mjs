@@ -219,10 +219,7 @@ test('the CLI prints the verdict card by default and the board with the detail l
   assert.equal(typeof json.board.text, 'string');
   assert.equal(typeof json.verdict.text, 'string', 'the JSON carries the card too');
   assert.equal(run(['--lang', 'fr']).code, 64, 'an unknown language is refused');
-  const moved = run(['--recap', '--moved']);
-  assert.equal(moved.code, 0);
-  assert.equal(moved.text.split('\n')[0], 'lit-recap moved into lit-adhd; this is its recap view (lit adhd recap).', 'the moved note is the first line of the recap view');
-  assert.equal(run(['--recap']).text.includes('moved into'), false, 'no note without --moved');
+  assert.equal(run(['--recap']).code, 64, 'the recap view is gone');
 });
 
 test('renderBoard is pure: the same fields give the same text', () => {

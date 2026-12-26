@@ -40,7 +40,7 @@ changed-file list from `git diff --name-only`, and the evidence paths the author
 
 ## Pass criteria
 
-- Every sub-requirement is ACHIEVED with evidence, or PARTIAL with a NOTE the user accepted.
+- Every sub-requirement is ACHIEVED with evidence, or PARTIAL where the user said to leave the rest.
 - Every constraint holds.
 - Every hunk traces to a requirement; extras are zero or justified.
 - Release and approval boundaries stayed where the request put them.

@@ -161,6 +161,9 @@ Implementation effort: Low (< 1 day) / Medium (1–5 days) / High (> 5 days)
 Status: proposed / in-progress / implemented / accepted-risk / wont-fix
 ```
 
+Only the user can accept a risk. Write `accepted-risk` or `wont-fix` only with the user's own words quoted beside it; without them the
+threat stays `proposed`, open in the coverage number and listed as a gap.
+
 **Prioritization:** P0/P1 threats must have mitigations. P2+ threats should have mitigations but may be deferred.
 
 **Mitigation types:**
@@ -168,7 +171,7 @@ Status: proposed / in-progress / implemented / accepted-risk / wont-fix
 - Configuration change (CORS policy, security headers, TLS enforcement)
 - Architecture change (add authentication layer, separate privilege domains)
 - Monitoring/detection (log anomalies, rate limiting, alerting)
-- Accepted risk (document why the threat is tolerated)
+- Accepted risk (only the user's: quote their words and the reason)
 
 Log to `security/mitigations.md`.
 
@@ -184,7 +187,7 @@ coverage = (threats_addressed / threats_identified) × 100
 Where:
   threats_identified = all STRIDE threats + all OWASP FAIL/PARTIAL findings
   threats_addressed  = findings with mitigation status NOT 'proposed'
-                       (i.e., implemented, accepted-risk, or wont-fix with justification)
+                       (i.e., implemented, or accepted-risk / wont-fix in the user's quoted words)
 ```
 
 **At the end of each iteration:**
@@ -239,7 +242,7 @@ Current Coverage: [X]%
 |-----------|----------|------------|--------|
 
 ## Accepted Risks
-[List of threats with accepted-risk status and justification]
+[Threats the user accepted, each with the user's words. A risk you would accept is a gap above, not an entry here]
 ```
 
 ---
@@ -262,7 +265,7 @@ Current Coverage: [X]%
 | STRIDE category has zero threats | Log "No threats identified for [category] — [brief reason]" |
 | Coverage target unreachable | After 3 re-audit passes, produce report with "maximum achievable coverage: X%" |
 | New critical threat found in re-audit | Add to threats.md, prioritize mitigation, recalculate coverage |
-| All threats are accepted-risk | Coverage = 100% (accepted risk counts as addressed). Flag this prominently. |
+| All threats are accepted-risk | Coverage = 100% only when the user accepted every one of them; flag this prominently. A threat the user did not accept stays open and lowers the number. |
 | --diff but no previous security/ folder | Run full audit instead, warn the user |
 
 ---
