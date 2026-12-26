@@ -1546,8 +1546,28 @@ const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'ls', 'wc', 'gre
 const GIT_READS = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'grep', 'blame', 'describe', 'shortlog', 'branch', 'remote', 'cat-file', 'ls-tree']);
 const WRITE_REDIRECT = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
 const XARGS_VALUE = /^-[IaEdLnPs]$|^--(?:arg-file|delimiter|eof|max-lines|max-args|max-procs|max-chars|replace)$/u;
+// The readers are readers only while PATH finds the system's own. `PATH=$PWD/bin:$PATH ls ~/notes` may run a program this
+// run wrote. Folders outside its reach (the system's, a tool installer's) and the old PATH are fine.
+const QUOTES = /'[^']*'|"(?:[^"\\]|\\[\s\S])*"/gu;
+const PATH_GIVEN = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:export|declare|local)\s(?:[^\n;&|]*\s)?|(?:\w+\+?=[^\s;&|]*[ \t]+)*)(?:PATH|path)(?:\[\w+\])?(\+?)=([^\s;&|()`]*)/gu;
+const PATH_GONE = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:\w+\+?=[^\s;&|]*[ \t]+)*(?:read|unset)\s[^\n;&|]*\bPATH\b|(?:export|declare|local|read|unset)\s(?:[^\n;&|()`]*\s)?[$`]|for\s+PATH\b|set\s+-A\s+(?:PATH|path)\b|printf\s+-v\s*PATH\b)|\$\{(?:PATH|path):?:?=/u;
+const OUT_OF_REACH = /^(?:\$\{?(?:PATH|path)\}?|(?:(?:\$PWD|\$\{PWD\}|\.)\/)?node_modules\/\.bin|(?:\/(?:usr|bin|sbin|nix|System|Library)|\/opt\/(?:homebrew|local)|(?:~|\$HOME|\$\{HOME\})\/\.(?:local|cargo|bun|deno|volta|pyenv|rbenv|nvm|npm-global))(?:\/(?!\.\.?(?:\/|$))[\w.@+-]+)*)$/u;
+function readersInDoubt(command) {
+  let text = command.replace(QUOTES, (part) => {
+    const words = part.slice(1, -1);
+    if (part.startsWith('"') && /\$\(|`/u.test(words)) return words; // this runs
+    return words.replace(/[\s;&|()`]/gu, '\0');
+  });
+  text = text.replaceAll('\\', '');
+  if (PATH_GONE.test(text)) return true;
+  for (const [, more, value] of text.matchAll(PATH_GIVEN)) {
+    const list = more ? value.replace(/^:/u, '') : value;
+    if (list.split(':').some((folder) => !OUT_OF_REACH.test(folder))) return true;
+  }
+  return false;
+}
 function canWrite(command) {
-  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, ''))) return true;
+  if (WRITE_REDIRECT.test(command.replace(/\d?>&\d/gu, '')) || readersInDoubt(command)) return true;
   return segmentsOf(command).some((words) => {
     let [program, ...args] = words;
     // xargs runs the program after its own flags; with none it runs echo.
