@@ -232,7 +232,9 @@ const INTERPRETER_CODE = new Map([
 const WORD_OF = (value) => ({ v: value, dyn: /\$|`/u.test(value), glob: false, quoted: false, tilde: false, unquotedText: '' });
 
 // Flags of each wrapper that take a value in the next word; a flag not listed or known to take none is unresolved.
+// `__proto__: null`: a program may be called `constructor` or `toString`, names every ordinary object already has.
 const WRAPPER_FLAGS = {
+  __proto__: null,
   nice: { value: new Set(['-n', '--adjustment']), plain: /^-\d+$/u },
   nohup: { value: new Set(), plain: null },
   setsid: { value: new Set(), plain: /^(?:-c|-f|-w|--ctty|--fork|--wait)$/u },

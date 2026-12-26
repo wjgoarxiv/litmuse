@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
 import { readStage, stageFile } from '../plugin/hooks/lib/stage.mjs';
 import { detectRoute } from '../plugin/hooks/lib/routes.mjs';
+import { shellReadOnly } from '../plugin/hooks/lib/policy.mjs';
 import { restoreSnapshot, takeSnapshot } from '../plugin/hooks/lib/snapshot.mjs';
 
 // Zero-touch start-work: a run that took a snapshot at its start runs every local call and refuses only the denylist
@@ -1064,4 +1065,24 @@ test('stored before the run: a pathspec-magic name and an assume-unchanged edit 
     gitIn(p.root, ['update-index', '--assume-unchanged', 'hidden.mjs']);
     assert.equal(bash(p, 'node hidden.mjs').code, 2, 'assume-unchanged edit');
   } finally { cleanup(p); }
+});
+
+test('a script with a name every JavaScript object has is read like any other script', () => {
+  const p = project();
+  try {
+    start(p);
+    mkdirSync(join(p.root, 'own'));
+    mkdirSync(join(p.root, 'calm'));
+    for (const name of ['constructor', '__proto__']) {
+      writeFileSync(join(p.root, 'own', name), '#!/bin/sh\ngit push origin main\n', { mode: 0o755 });
+      writeFileSync(join(p.root, 'calm', name), '#!/bin/sh\necho hi\n', { mode: 0o755 });
+      for (const command of [`own/${name}`, `own/${name} echo hi`, `own/${name} -x`, `env own/${name} echo hi`]) assert.equal(bash(p, command).code, 2, command);
+      for (const command of [`calm/${name}`, `calm/${name} -x`]) assert.equal(bash(p, command).code, 0, command);
+    }
+  } finally { cleanup(p); }
+});
+
+test('a planning turn does not take a program for a reader because every JavaScript object has its name', () => {
+  for (const command of ['constructor', 'toString a', 'hasOwnProperty -x a', '__proto__ a']) assert.equal(shellReadOnly(command), false, command);
+  assert.equal(shellReadOnly('ls -la'), true);
 });

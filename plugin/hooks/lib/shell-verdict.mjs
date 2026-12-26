@@ -260,7 +260,7 @@ const SAFE_VERBS = new Set(['cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep
   'test', '[', 'realpath', 'readlink', 'du', 'df', 'tree', 'date', 'which', 'type', 'uname', 'sleep', 'shasum', 'sha256sum',
   'md5', 'md5sum', 'od', 'hexdump', 'xxd', 'fold', 'expand', 'paste', 'rev', 'seq', 'yes', 'tac', 'strings']);
 const DELETERS = new Set(['rm', 'rmdir', 'unlink', 'shred']);
-const B_FLAGS = { touch: /^$/, mkdir: /^-p$/, cp: /^-[rRp]+$/, mv: /^$/ };
+const B_FLAGS = { __proto__: null, touch: /^$/, mkdir: /^-p$/, cp: /^-[rRp]+$/, mv: /^$/ };
 const GIT_LOCAL = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'grep', 'rev-parse', 'describe', 'shortlog']);
 const DECODERS = (w) => (w[0] === 'base64' && w.some((a) => /^(?:-d|-D|--decode)$/.test(a)))
   || (w[0] === 'xxd' && w.includes('-r'))
