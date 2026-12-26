@@ -6,7 +6,7 @@ import { LIT_PLAN_READ_ONLY_TOOLS, FILE_TOOLS, SHELL_TOOLS, READ_ONLY_AGENTS, sh
 import { LIT_TAG, objectiveOf, readGoalRecord } from './lib/goal.mjs';
 import { resolveProjectStateRoot } from './lib/workflow-stack.mjs';
 import { PLUGIN_ROOT } from './lib/common.mjs';
-import { GOAL_SELF_END, guardShell, guardWrite, onPurpose, park, runOwner, skipStep, zeroTouchOn } from './lib/autopilot.mjs';
+import { GOAL_SELF_END, guardShell, guardWrite, noteClock, onPurpose, park, runOwner, skipStep, zeroTouchOn } from './lib/autopilot.mjs';
 import { RULE } from './lib/zero-touch.mjs';
 import { classifyCommand, protectedBelow, protectedReason } from './lib/shell-verdict.mjs';
 import { liveRunElsewhere, readHostFacts, recordTaskStart } from './lib/stage.mjs';
@@ -161,6 +161,7 @@ function readPathReason(tool, input, cwd) {
 function startWorkGuard(payload, state, tool, input, cwd) {
   const owner = runOwner(payload, state);
   if (!owner) return;
+  noteClock(owner.payload, owner.state);
   const stop = (message) => block(onPurpose(message));
   // A zero-touch run parks nothing: what the guard cannot check is skipped and listed in the end report.
   const zero = zeroTouchOn(owner.state.run);

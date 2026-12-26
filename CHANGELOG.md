@@ -8,6 +8,7 @@
 - Add `detail` or `자세히` to any of them (`lit now detail`) to open the board of all sessions from anywhere. `--here`, `--since` and `--max` give the card from anywhere too.
 - `lit recap` is gone, and so are its journey map and `litmuse rewind --recap`. Type `lit now` instead of `lit recap`. `lit recap <something>` is now an ordinary `lit` task, and so is any of the status words with a task after it, such as `lit adhd fix the login bug`.
 - The security mode of autoresearch no longer counts a risk as handled because the agent accepted it. Only you can accept a risk; until then it stays open in the number and on the list.
+- When the computer's clock is set back during a run, the guard no longer takes a script the run has just written for an old one: from then on it reads every script the run starts. Before, a `git push` inside such a script could pass.
 - The hook code and the agent texts changed, so Muse asks you to approve LitMuse's hooks and agents again after the update.
 
 ## 1.1.17 — 2026-12-25

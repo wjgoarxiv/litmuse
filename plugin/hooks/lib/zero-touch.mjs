@@ -739,8 +739,9 @@ function storedBeforeRun(path, ctx) {
   const id = createHash(store.format).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
   return looseBefore(store, id, dev, ctx.since) || packedBefore(store, id, dev, ctx.since);
 }
-// Changed since the run started, unless git stored these exact bytes before it.
-const changedInRun = (path, at, ctx) => Boolean(ctx.since) && at >= ctx.since && !storedBeforeRun(path, ctx);
+// Changed since the run started, unless git stored these exact bytes before it. After the clock was set back no time
+// shows that, so every file counts as changed.
+const changedInRun = (path, at, ctx) => Boolean(ctx.clockBack) || Boolean(ctx.since) && at >= ctx.since && !storedBeforeRun(path, ctx);
 const writtenSince = (path, ctx) => {
   const stamp = stampOf(path);
   return Boolean(stamp && (stamp.odd || changedInRun(path, stamp.at, ctx)));
@@ -1148,7 +1149,7 @@ const DELETES_TREE = {
 };
 const PATTERN_PART = /[*?[{(]/u;
 function deletesUncovered(program, args, state) {
-  const { root, leftOut = [], largeIn = [], since = 0 } = state.ctx;
+  const { root, leftOut = [], largeIn = [], since, clockBack = false } = state.ctx;
   if (!root || (!leftOut.length && !largeIn.length) || !Object.hasOwn(DELETES_TREE, program)) return false;
   const texts = args.map(textOf);
   if (!DELETES_TREE[program](texts)) return false;
@@ -1176,8 +1177,9 @@ function deletesUncovered(program, args, state) {
     };
     if (named([...leftOut, ...largeIn]).some(reaches)) return true;
     if (!named(leftOut).some((dir) => within(dir, base))) return false;
-    // Inside a left-out folder: only what the run made itself may go, and a pattern may match older files.
-    try { return at >= 0 || Math.floor(statSync(base).birthtimeMs) <= since; } catch { return false; }
+    // Inside a left-out folder: only what the run made itself may go, and a pattern may match older files. After the
+    // clock was set back, or with a start that cannot be read, nothing counts as made by the run.
+    try { return at >= 0 || clockBack || !(Math.floor(statSync(base).birthtimeMs) > (since || Number.NaN)); } catch { return false; }
   });
 }
 

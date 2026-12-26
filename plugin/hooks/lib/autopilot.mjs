@@ -210,6 +210,23 @@ export function startNote(run, short = false) {
 
 const ZERO_TOUCH_NOTE = 'Zero-touch: this run took a snapshot of the project at its start and runs every local step without asking. It refuses only a forbidden action (push, tag, publish, version bump, release, a host setting), a command that destroys git history or a commit outside the run charter, a secret or settings file, a write into .git, LitMuse state or outside the project, a download piped into a shell, sudo, a working child agent and a tool the guard cannot check. A refused step is listed in the end report, never parked: do not retry it or reach the same effect another way; carry on with the next row, and write `BLOCKED: <reason>` under a row that cannot be done without it. When no more rows can be done the run ends by itself with one report; nothing waits for an answer.';
 
+/**
+ * A clock that stands before the run's start was set back, so no file's time shows any more that it is older than the run.
+ * Any tool call of the run looks, before the file it writes gets its time, and the run record keeps the answer for when
+ * the clock has passed the start again. A record that cannot be written leaves it to this call and the next.
+ */
+export function noteClock(payload, state) {
+  if (state.run.clockBack || !(Date.now() < state.run.startedAt)) return;
+  try {
+    withSessionLock(payload, () => {
+      refreshSession(payload, state);
+      state.run.clockBack = true;
+      writeSession(payload, state);
+    });
+  } catch { /* judged strictly below all the same */ }
+  state.run.clockBack = true;
+}
+
 /** The guard's view of the run: charter and Scope roots count only while the plan's lines still match the consent. */
 export function guardContext(payload, run) {
   const project = projectOf(payload);
@@ -229,6 +246,8 @@ export function guardContext(payload, run) {
     denied: run.denied,
     env: process.env,
     since: run.startedAt,
+    // A start that cannot be read tells no more than a clock that was set back.
+    clockBack: run.clockBack === true || !(run.startedAt > 0),
     leftOut: run.checkpoint?.left_out ?? [],
     largeIn: run.checkpoint?.large_in ?? [],
   };

@@ -296,7 +296,10 @@ export function withSessionLock(payload, fn, busy = () => undefined) {
 const itemNo = (x) => Number(String(x?.id ?? '').slice(1)) || 0;
 function foldNewer(payload, run) {
   const disk = readSession(payload)?.run;
-  if (!disk || disk.id !== run.id || !(disk.seq > run.seq)) return run;
+  if (!disk || disk.id !== run.id) return run;
+  // A clock another call saw set back stays noted.
+  if (disk.clockBack) run = { ...run, clockBack: true };
+  if (!(disk.seq > run.seq)) return run;
   const newer = (list, have) => (list ?? []).filter((x) => itemNo(x) > run.seq && !have.some((h) => h.id === x.id));
   const skipped = Array.isArray(run.skipped) || Array.isArray(disk.skipped) ? { skipped: [...(run.skipped ?? []), ...newer(disk.skipped ?? [], run.skipped ?? [])] } : {};
   const parked = newer(disk.parked, run.parked).filter((x) => !run.parked.some((h) => h.command === x.command && h.cwd === x.cwd));
