@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendDenied, appendLedger, ledgerPath, projectOf, readSession, refreshSession, rowNote, safeId, withSessionLock, workspaceOf, writeSession } from './common.mjs';
 import { readStage, recordRoute, recordWaiting, stageFile } from './stage.mjs';
@@ -60,6 +60,21 @@ function runGrouped(argv, { cwd, timeout, capture }) {
     encoding: 'utf8', timeout: timeout + 5000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
   });
   try { return JSON.parse(r.stdout); } catch { return { status: null, timedOut: Boolean(r.error || r.signal), out: '' }; }
+}
+
+/**
+ * Where an approved step runs: the guard read it as a POSIX command, so Windows takes the `sh.exe` found on PATH or
+ * beside Git's `git.exe`. Without one the answer is null, and cmd.exe never stands in for it.
+ */
+export function stepShell({ platform = process.platform, path = process.env.PATH ?? '', exists = existsSync } = {}) {
+  if (platform !== 'win32') return '/bin/sh';
+  for (const folder of path.split(';')) {
+    if (!win32.isAbsolute(folder)) continue;
+    const git = exists(win32.join(folder, 'git.exe')) ? ['../bin/sh.exe', '../usr/bin/sh.exe'] : [];
+    const shell = ['sh.exe', ...git].map((name) => win32.join(folder, name)).find((file) => exists(file));
+    if (shell) return shell;
+  }
+  return null;
 }
 const SKIP_NOTE = 'SKIPPED (lit skip-row):';
 export { GOAL_SELF_END };
@@ -953,7 +968,9 @@ function replay(payload, state, tier, rows) {
     if (hold) { step.held = hold; results.push(`not run, now held: ${codeSpan(visible(step.command))} (${hold})`); continue; }
     const left = deadline - Date.now();
     if (left <= 0) { results.push(`not run, the replay budget ran out: ${codeSpan(visible(step.command))}`); break; }
-    const r = runGrouped(['/bin/sh', '-c', step.command], { cwd: step.cwd, timeout: left, capture: true });
+    const shell = stepShell();
+    if (!shell) { results.push(`not run, Windows needs the \`sh\` of Git for Windows for it, so it stays parked: ${codeSpan(visible(step.command))}`); break; }
+    const r = runGrouped([shell, '-c', step.command], { cwd: step.cwd, timeout: left, capture: true });
     const tail = String(r.out ?? '').slice(-REPLAY_TAIL);
     if (r.timedOut || r.signal) {
       step.last_result = 'timed out';

@@ -7,6 +7,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stepShell } from '../plugin/hooks/lib/autopilot.mjs';
 import { sessionPath } from '../plugin/hooks/lib/common.mjs';
 import { stageFile } from '../plugin/hooks/lib/stage.mjs';
 import { resolveProjectStateRoot } from '../plugin/hooks/lib/workflow-stack.mjs';
@@ -1768,4 +1769,16 @@ test('on Windows the process runner starts npm through cmd.exe, and other progra
   assert.deepEqual([start('npm', 'run', 'unit').status, start('npm', 'run', 'unit').out.trim()], [7, 'cmd.exe /d /s /c npm run unit']);
   assert.equal(start('npm', 'test', '%PATH%').status, 9);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the Linux subsystem's bash", () => {
+  const has = (...files) => (file) => files.includes(file);
+  const path = 'C:\\Windows\\System32;C:\\Program Files\\Git\\cmd';
+  const windows = (exists, more = {}) => stepShell({ platform: 'win32', path, exists, ...more });
+  assert.equal(windows(has('C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\bin\\sh.exe', 'C:\\Windows\\System32\\bash.exe')), 'C:\\Program Files\\Git\\bin\\sh.exe');
+  assert.equal(windows(has('D:\\msys\\sh.exe'), { path: 'D:\\msys' }), 'D:\\msys\\sh.exe');
+  // With no such shell nothing runs, and a folder named from the project's own place is not searched.
+  assert.equal(windows(has('C:\\Windows\\System32\\bash.exe', 'C:\\Windows\\System32\\cmd.exe')), null);
+  assert.equal(windows(() => true, { path: '.;tools' }), null);
+  assert.equal(stepShell({ platform: 'linux' }), '/bin/sh');
 });

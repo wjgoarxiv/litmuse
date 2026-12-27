@@ -13,7 +13,7 @@ const windows = process.platform === 'win32';
 // npm and its like are `.cmd` files on Windows, which only cmd.exe starts. With a word cmd.exe would read as more than a
 // word the program is started directly, and that fails.
 const throughCmd = windows && /^(?:npm|npx|pnpm|yarn)$/.test(cmd) && args.every((word) => /^[\w./:=@,+-]+$/.test(word));
-const child = spawn(throughCmd ? 'cmd.exe' : cmd, throughCmd ? ['/d', '/s', '/c', [cmd, ...args].join(' ')] : args, { cwd, detached: true, stdio: ['ignore', capture === '1' ? 'pipe' : 'ignore', capture === '1' ? 'pipe' : 'ignore'] });
+const child = spawn(throughCmd ? 'cmd.exe' : cmd, throughCmd ? ['/d', '/s', '/c', [cmd, ...args].join(' ')] : args, { cwd, detached: !windows, windowsHide: true, stdio: ['ignore', capture === '1' ? 'pipe' : 'ignore', capture === '1' ? 'pipe' : 'ignore'] });
 const keep = (chunk) => { out = (out + chunk).slice(-LIMIT); };
 child.stdout?.setEncoding('utf8').on('data', keep);
 child.stderr?.setEncoding('utf8').on('data', keep);
