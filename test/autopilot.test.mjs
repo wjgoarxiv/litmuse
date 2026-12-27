@@ -1755,3 +1755,17 @@ test('S14 a Scope roots write grant works as approved, and stops after the line 
   start(fenced, 's14f');
   assert.equal(tool(fenced, 's14f', 'write_file', { path: join(shared, 'c.txt'), content: 'x' }).code, 2, 'a fenced line grants nothing');
 });
+
+test('on Windows the process runner starts npm through cmd.exe, and other programs directly', { skip: process.platform === 'win32' && 'the stand-in for cmd.exe is a shell script' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'litmuse-cmd-'));
+  for (const [name, code] of [['cmd.exe', 7], ['npm', 9]]) {
+    writeFileSync(join(dir, name), `#!/bin/sh\necho "${name} $*"\nexit ${code}\n`);
+    chmodSync(join(dir, name), 0o755);
+  }
+  const windows = `data:text/javascript,${encodeURIComponent("Object.defineProperty(process, 'platform', { value: 'win32' });")}`;
+  const runner = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'hooks', 'lib', 'run-group.mjs');
+  const start = (...argv) => JSON.parse(spawnSync(process.execPath, ['--import', windows, runner, '9000', dir, '1', ...argv], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } }).stdout);
+  assert.deepEqual([start('npm', 'run', 'unit').status, start('npm', 'run', 'unit').out.trim()], [7, 'cmd.exe /d /s /c npm run unit']);
+  assert.equal(start('npm', 'test', '%PATH%').status, 9);
+  rmSync(dir, { recursive: true, force: true });
+});

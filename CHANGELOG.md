@@ -6,6 +6,7 @@
 - A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project's folder name holds a space, `~` or letters outside A-Z, such as `my app` or `한글`.
 - A run without questions now also reads a script the run wrote when its name is one that every JavaScript object has, such as `constructor` or `toString`. Before, a push or publish inside `own/constructor` could pass. A `lit plan` turn no longer takes a program with such a name for one that only reads.
 - A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
+- On Windows, the check that ends a run now works when it is `npm test` or another npm, pnpm or yarn script. Before, it could not start there, so a finished run stayed open.
 - The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
 
 ## 1.1.18 — 2026-12-26
