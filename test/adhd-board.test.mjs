@@ -10,6 +10,7 @@ import { afterEach, test } from 'node:test';
 
 import { collectRewind, runRewindCli } from '../plugin/lib/rewind/collect.mjs';
 import { bar10, renderBoard } from '../plugin/lib/rewind/board.mjs';
+import { renderVerdict } from '../plugin/lib/rewind/verdict.mjs';
 
 const NOW = Date.parse('2026-11-10T12:00:00.000Z');
 const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -60,7 +61,7 @@ const fixture = ({ dirty = 3, unpushed = 2, plans = true, waiting = true } = {})
     if (args[0] === 'rev-list') return `${unpushed}\n`;
     return `${COMMIT}\t${iso(20)}\tfeat: debounce the search box\n`;
   };
-  return { home, repo, env: { HOME: home, LITMUSE_SESSION_STORE: storeDir }, exec, calls };
+  return { home, repo, storeDir, env: { HOME: home, LITMUSE_SESSION_STORE: storeDir }, exec, calls };
 };
 
 const board = (opts = {}, collectOpts = {}) => {
@@ -225,4 +226,56 @@ test('the CLI prints the verdict card by default and the board with the detail l
 test('renderBoard is pure: the same fields give the same text', () => {
   const { data } = board();
   assert.equal(renderBoard(data.board), data.board.text);
+});
+
+// A session left on a question, seen from a fresh session of the same folder. `frame` gives it a paused workflow.
+const askedAgo = (minutesAgo, { lang = 'en', paused = false, ended = false } = {}) => {
+  const fx = fixture({ plans: false, waiting: false, dirty: 0, unpushed: 0 });
+  writeLog(fx.storeDir, WAITER, [
+    routeLine(fx.repo, minutesAgo + 1), nameLine('Search page lane', minutesAgo + 1), intentLine('Done. Should I push this branch now?', minutesAgo),
+    ...(ended ? [line('session.end', { kind: 'session_end' }, minutesAgo)] : []),
+  ]);
+  if (paused) {
+    mkdirSync(join(fx.repo, '.litmuse', 'workflow-stack'), { recursive: true });
+    writeFileSync(join(fx.repo, '.litmuse', 'workflow-stack', `${WAITER}.json`), JSON.stringify({ sessionId: WAITER, frames: [{ skill: 'lit-loop', role: 'spine', status: 'paused', stage: 'build', at: iso(minutesAgo) }] }));
+  }
+  const data = collectRewind({ cwd: fx.repo, env: fx.env, now: NOW, exec: fx.exec, lang });
+  return { data, session: data.sessions[0], ...renderVerdict(data, { lang }) };
+};
+const HOUR = 60;
+
+test('control: a question younger than 24 hours is the thing to do now', () => {
+  const { data, session, text, verdict } = askedAgo(23 * HOUR);
+  assert.equal(session.status, 'waiting-on-user');
+  assert.equal(session.unansweredDays, undefined);
+  assert.equal(verdict.rule, 'answer-session');
+  assert.equal(data.lanes.waiting, 1);
+  assert.doesNotMatch(text, /unanswered/u);
+});
+
+test('a question left for 24 hours or more is listed with its age: no action, no waiting session, no lane', () => {
+  assert.equal(askedAgo(24 * HOUR).session.unansweredDays, 1);
+  const { data, session, text, verdict } = askedAgo(49 * HOUR);
+  assert.equal(session.status, 'ended');
+  assert.equal(session.waitingReason, undefined);
+  assert.equal(session.unansweredDays, 2);
+  assert.notEqual(verdict.rule, 'answer-session');
+  assert.equal(verdict.waiting, 0);
+  assert.equal(data.summary.waitingOnUser, 0);
+  assert.equal(data.lanes.count, 0);
+  assert.equal(data.board.glance.waiting, 0);
+  assert.match(text, /^Next waiting: a question left unanswered in repo 2 day\(s\) ago$/mu);
+  assert.match(data.board.text, /^- 🕰️ 'Search page lane' session has a question left 2 days ago → /mu);
+  const ko = askedAgo(49 * HOUR, { lang: 'ko' });
+  assert.match(ko.text, /^다음 대기: repo 세션에 2일 전 남은 질문$/mu);
+  assert.match(ko.data.board.text, /^- 🕰️ 'Search page lane' 세션에 2일 전 남은 질문 → /mu);
+});
+
+test('a paused workflow waits at any age and is listed once; an ended session leaves no question', () => {
+  const { data, session } = askedAgo(72 * HOUR, { paused: true });
+  assert.equal(session.status, 'waiting-on-user');
+  assert.equal(session.waitingReason, 'paused workflow');
+  assert.equal(data.lanes.waiting, 1);
+  assert.deepEqual(data.board.reminders.map((item) => item.kind), ['waiting']);
+  assert.equal(askedAgo(72 * HOUR, { ended: true }).session.unansweredDays, undefined);
 });

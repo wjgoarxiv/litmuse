@@ -73,6 +73,7 @@ const LABELS = {
     },
     push: (where, count) => `${where}의 커밋 ${count}개를 push 할까?`,
     waitingAt: (where) => `${where} 세션이 답을 기다림`,
+    unanswered: (where, days) => `${where} 세션에 ${days}일 전 남은 질문`,
     more: (n) => `(+${n})`,
   },
   en: {
@@ -127,6 +128,7 @@ const LABELS = {
     },
     push: (where, count) => `push ${count} commit(s) in ${where}?`,
     waitingAt: (where) => `the session in ${where} waits for an answer`,
+    unanswered: (where, days) => `a question left unanswered in ${where} ${days} day(s) ago`,
     more: (n) => `(+${n})`,
   },
 };
@@ -197,6 +199,9 @@ const queueOf = (data, chosen, labels) => {
     items.push(labels.waitingAt(placeOf(session.worktree) ?? session.id8));
   }
   for (const tree of data.worktreeState ?? []) if (tree.unpushed > 0) items.push(`${labels.confirm}: ${labels.push(placeOf(tree.worktree) ?? 'here', tree.unpushed)}`);
+  for (const session of data.sessions ?? []) {
+    if (!session.self && session.unansweredDays) items.push(labels.unanswered(placeOf(session.worktree) ?? session.id8, session.unansweredDays));
+  }
   return items;
 };
 

@@ -12,6 +12,7 @@ export const HEAD_BYTES = 64 * 1024;
 export const TAIL_BYTES = 256 * 1024;
 export const TOTAL_BUDGET_BYTES = 8 * 1024 * 1024;
 const ACTIVE_MS = 15 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A byte budget shared by every read of one collector run. */
 export const makeBudget = (limit = TOTAL_BUDGET_BYTES) => ({ limit, used: 0, exhausted: false });
@@ -207,7 +208,11 @@ export const sessionRecord = (sessionId, lines, { redact = (text) => text, now =
   }
   const changed = [];
   const asked = [...new Set([prompts[0], prompts.at(-1)].filter(Boolean))].slice(0, 2).map((text) => clip(redact(text), 160));
-  const waiting = lastEntry?.role === 'user' && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  const asking = lastEntry?.role === 'user' && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  // After a day without an answer the question keeps its age but no longer holds the session: it has
+  // often been settled elsewhere since.
+  const quietDays = last === null ? 0 : Math.floor((now - last) / DAY_MS);
+  const waiting = asking && quietDays < 1;
   const status = last === null ? 'unknown' : ended ? 'ended' : waiting ? 'waiting-on-user' : now - last <= ACTIVE_MS ? 'active' : 'ended';
   return {
     sessionId,
@@ -224,6 +229,6 @@ export const sessionRecord = (sessionId, lines, { redact = (text) => text, now =
     lastAction,
     result: 'unknown',
     status,
-    ...(waiting ? { waitingReason: 'asked the user' } : {}),
+    ...(waiting ? { waitingReason: 'asked the user' } : asking && !ended ? { unansweredDays: quietDays } : {}),
   };
 };

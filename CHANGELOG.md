@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` in a new session no longer names a question from days ago as the one thing to do. After a day without an answer it moves to the "next waiting" line with its age, and its session no longer counts as another one at work. A paused workflow still waits however old it is.
+
 ## 1.1.20 — 2026-12-27
 
 - On Windows, when a step you approved or the check that ends a run takes too long, everything it started now stops with it, also behind `npm test` or a `bash` script. Before, some of it could go on in the background. The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.

@@ -191,7 +191,7 @@ const nowOf = (input, lang, milestones) => {
 
 // Reminders: action-shaped (`thing → what to do`), most urgent first, at most five, and only from
 // facts the collector read: sessions waiting on the user, uncommitted and unpushed work, lanes still
-// working, plans untouched for a week or more, and the handoff's Next item.
+// working, questions left for a day or more, plans untouched for a week or more, and the handoff's Next item.
 const remindersOf = (input, lang, now) => {
   const ko = lang === 'ko';
   const out = [];
@@ -217,6 +217,12 @@ const remindersOf = (input, lang, now) => {
   }
   const working = (input.lanes?.count ?? 0) - (input.lanes?.waiting ?? 0);
   if (working > 0) out.push({ kind: 'lanes', icon: '🏃', text: ko ? `아직 일하는 레인 ${working}개 → 끝날 때까지 \`go\` 치지 않기` : `${working} lane${working === 1 ? '' : 's'} still working → do not type \`go\` until they finish` });
+  // A session that waits for another reason (a paused workflow) is already listed above.
+  for (const session of (input.sessions ?? []).filter((item) => !item.self && item.unansweredDays && item.status !== 'waiting-on-user')) {
+    const name = sessionName(session) ? `'${sessionName(session)}'` : (ko ? '이름 없는' : 'an unnamed');
+    const days = session.unansweredDays;
+    out.push({ kind: 'unanswered', icon: '🕰️', text: ko ? `${name} 세션에 ${days}일 전 남은 질문 → 아직 필요하면 그 세션 창에서 답하기` : `${name} session has a question left ${days} day${days === 1 ? '' : 's'} ago → answer it in that session if it still matters` });
+  }
   const stale = (input.allPlans ?? [])
     .filter((plan) => plan.current !== null && plan.changedMs !== null && now - plan.changedMs >= STALE_DAYS * DAY_MS)
     .sort((a, b) => a.changedMs - b.changedMs);
