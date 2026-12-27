@@ -3,6 +3,7 @@
 import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -96,3 +97,29 @@ test('a lock held far longer than any team update is reclaimed even when its pid
   assert.notEqual(owner.nonce, 'recycled');
   assert.ok(releaseOwnerLock(lockDir, owner));
 }));
+
+test('on Windows a lock is taken, read and given back when `lstat` names no device', () => {
+  // Node 22.15 there gives device 0 from `lstat` and the real number from `fstat`; a child process plays that.
+  const dir = mkdtempSync(join(tmpdir(), 'litmuse-device-'));
+  const play = (platform) => {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      Object.defineProperty(process, 'platform', { value: '${platform}' });
+      const real = fs.lstatSync;
+      fs.lstatSync = (...args) => { const stat = real(...args); if (stat) stat.dev = 0; return stat; };
+      syncBuiltinESMExports();
+      const lib = await import(${JSON.stringify(new URL('../plugin/skills/lit-team/scripts/owner-lock.mjs', import.meta.url).href)});
+      const lock = process.cwd() + '/' + process.platform + '.lock';
+      const owner = lib.acquireOwnerLock(lock, { timeoutMs: 300 });
+      console.log(lib.readOwnerLock(lock)?.nonce === owner.nonce, Boolean(lib.releaseOwnerLock(lock, owner)));
+    `], { cwd: dir, encoding: 'utf8' });
+    return result.stdout.trim();
+  };
+  try {
+    assert.equal(play('win32'), 'true true');
+    assert.notEqual(play('linux'), 'true true', 'elsewhere the device still counts');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

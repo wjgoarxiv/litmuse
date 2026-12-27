@@ -8,6 +8,7 @@
 - A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
 - On Windows, the check that ends a run now works when it is `npm test` or another npm, pnpm or yarn script. Before, it could not start there, so a finished run stayed open.
 - On Windows, a step you approved with `lit approve` or `lit approve x` now runs, in the `sh` that comes with Git for Windows. Before, it ended with "exit 127" and stayed on the list. Without Git for Windows it still stays there, and the answer says why.
+- On Windows with some Node versions (seen on 22.15), `lit team` can lock its state. Before, it could not read its own lock and gave up, because that Node describes one file in two ways.
 - The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
 
 ## 1.1.18 — 2026-12-26
