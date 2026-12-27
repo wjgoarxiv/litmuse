@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,12 +54,34 @@ export const onPurpose = (text) => (String(text).startsWith(ON_PURPOSE) ? String
 const clip = (text, n = 200) => (text.length <= n ? text : `${text.slice(0, n)}… (${text.length - n} more characters)`);
 const GROUP_RUNNER = join(dirname(fileURLToPath(import.meta.url)), 'run-group.mjs');
 
+// Prints the Windows pid of every process whose environment holds $1.
+const TAGGED = 'for e in $(/usr/bin/grep -lsF "$1" /proc/[0-9]*/environ); do cat "${e%/*}/winpid"; done';
+
+/**
+ * Windows only: ends what the runner's `taskkill /t` could not reach. bash and npm started by Git's sh have no living
+ * parent, so no walk from the command finds them; the tag in their environment does. A shell may start its next command
+ * while it is being ended, so this looks up to three times.
+ */
+export function killTagged(tag, { shell = stepShell(), spawn = spawnSync } = {}) {
+  for (let look = 1; shell && look <= 3; look += 1) {
+    const found = spawn(shell, ['-c', TAGGED, 'sh', tag], { encoding: 'utf8', timeout: 1000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const pids = (found.stdout ?? '').split(/\s+/).filter(Boolean);
+    if (!pids.length) return;
+    spawn('taskkill', [...pids.flatMap((pid) => ['/pid', pid]), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
+  }
+}
+
 // Runs one command in its own process group, so a timeout kills the whole tree, background children included.
 function runGrouped(argv, { cwd, timeout, capture }) {
+  const tag = process.platform === 'win32' ? randomUUID() : '';
   const r = spawnSync(process.execPath, [GROUP_RUNNER, String(timeout), cwd, capture ? '1' : '0', ...argv], {
     encoding: 'utf8', timeout: timeout + 5000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    ...(tag && { env: { ...process.env, LITMUSE_RUN_TAG: tag } }),
   });
-  try { return JSON.parse(r.stdout); } catch { return { status: null, timedOut: Boolean(r.error || r.signal), out: '' }; }
+  let result;
+  try { result = JSON.parse(r.stdout); } catch { result = { status: null, timedOut: Boolean(r.error || r.signal), out: '' }; }
+  if (tag && result.timedOut) killTagged(`LITMUSE_RUN_TAG=${tag}`);
+  return result;
 }
 
 /**

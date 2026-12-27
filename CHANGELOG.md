@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On Windows, when a step you approved or the check that ends a run takes too long, everything it started now stops with it, also behind `npm test` or a `bash` script. Before, some of it could go on in the background. The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.19 — 2026-12-27
 
 - On Windows, a run without questions now reads a script the run wrote also when `PATH` or `hash` leads to it by name, when it carries a known program's name (`bin/node`), and when it is called by its whole path, `C:/…` or Git Bash's `/c/…`. Before, a push or publish inside such a script could pass there.

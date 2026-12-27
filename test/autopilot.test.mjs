@@ -1782,3 +1782,53 @@ test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the
   assert.equal(windows(() => true, { path: '.;tools' }), null);
   assert.equal(stepShell({ platform: 'linux' }), '/bin/sh');
 });
+
+test('on Windows what taskkill cannot reach is found by its tag and ended, up to three times', async () => {
+  const { killTagged } = await import('../plugin/hooks/lib/autopilot.mjs');
+  const record = (shell, ...found) => {
+    const log = [];
+    killTagged('TAG=1', { shell, spawn: (cmd, args) => { log.push([cmd, ...(cmd === 'taskkill' ? args : args.slice(3))].join(' ')); return cmd === 'taskkill' ? {} : { stdout: found.shift() }; } });
+    return log;
+  };
+  assert.deepEqual(record('sh', '7\n8\n', '9\n', ''), ['sh TAG=1', 'taskkill /pid 7 /pid 8 /t /f', 'sh TAG=1', 'taskkill /pid 9 /t /f', 'sh TAG=1']);
+  assert.deepEqual(record('sh', undefined), ['sh TAG=1'], 'a look that failed ends nothing');
+  assert.equal(record('sh', '7', '7', '7', '7').length, 6);
+  assert.deepEqual(record(null), [], 'without Git for Windows');
+});
+
+// Only Git's sh on Windows starts bash and npm so that they lose their parent.
+const WINDOWS_ONLY = { skip: process.platform !== 'win32' && 'needs Windows and Git for Windows' };
+function lateWorkspace(options) {
+  const ws = workspace(options);
+  writeFileSync(join(ws, 'late.mjs'), "import { writeFileSync } from 'node:fs';\nwriteFileSync('began.txt', 'x');\nsetTimeout(() => writeFileSync('late.txt', 'x'), 5000);\n");
+  writeFileSync(join(ws, 'x.sh'), 'npm test\necho done\n');
+  writeFileSync(join(ws, 'package.json'), JSON.stringify({ scripts: { test: 'node late.mjs' } }));
+  return ws;
+}
+async function nothingWentOn(ws) {
+  assert.equal(existsSync(join(ws, 'began.txt')), true, 'the program was running');
+  await new Promise((resolve) => { setTimeout(resolve, 6000); });
+  assert.equal(existsSync(join(ws, 'late.txt')), false, 'a program went on after the limit');
+}
+
+for (const [i, command] of ['npm test', 'npm test; node late.mjs', 'bash x.sh', 'node late.mjs'].entries()) {
+  test(`on Windows an approved step that times out leaves nothing running: ${command}`, WINDOWS_ONLY, async () => {
+    const ws = lateWorkspace();
+    const first = join(outside(), 'first.mjs').replaceAll('\\', '/');
+    writeFileSync(first, '');
+    const sid = `win${i}`;
+    start(ws, sid);
+    bash(ws, sid, `node ${first} && ${command}`);
+    wrapUp(ws, sid);
+    assert.match(prompt(ws, sid, 'lit approve x', { ...ENV, LITMUSE_REPLAY_TIMEOUT_MS: '2500' }).ctx, /timed out and was stopped, so it stays parked/);
+    await nothingWentOn(ws);
+  });
+}
+
+test("on Windows a check that goes through Git's bash leaves nothing running when it times out", WINDOWS_ONLY, async () => {
+  const ws = lateWorkspace({ rows: TICKED });
+  writeFileSync(join(ws, 'check.mjs'), `import { spawnSync } from 'node:child_process';\nspawnSync(${JSON.stringify(stepShell())}, ['-c', "bash -c 'node late.mjs & wait' & wait"], { stdio: 'ignore' });\n`);
+  start(ws, 'wincheck');
+  assert.match(stop(ws, 'wincheck', {}, { ...ENV, LITMUSE_DONE_CHECK_TIMEOUT_MS: '2500' }).stderr, /timed out after 3 s, so the run is not proven done/);
+  await nothingWentOn(ws);
+});
