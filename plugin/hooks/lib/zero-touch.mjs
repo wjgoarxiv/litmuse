@@ -826,7 +826,7 @@ function startedRule(commands, ctx, depth) {
 }
 /** Judges one file a command runs: text written earlier in this command, or a file this run wrote or changed. */
 function fileRule(path, program, state) {
-  const abs = resolve(state.here, path);
+  const abs = cameFrom(resolve(state.here, path), state);
   const key = locate(abs).real;
   if (state.writes.has(key) || state.writes.has(abs)) {
     const text = state.writes.has(key) ? state.writes.get(key) : state.writes.get(abs);
@@ -976,6 +976,30 @@ const DECLARERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 
 const isPlainFolder = (path) => Boolean(lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) && !['__main__.py', 'index.js', 'index.cjs', 'index.mjs', 'package.json'].some((name) => existsSync(join(path, name)));
 // The target path a redirect or write verb names, resolved from the folder the command stands in.
 const resolved = (state, word) => resolve(state.here, expandHome(word.v, (state.ctx.env ?? process.env).HOME || homedir()));
+const isFolderNow = (path) => Boolean(statSync(path, { throwIfNoEntry: false })?.isDirectory());
+// `cp`, `mv` and `ln` give a file a new path, in the folder they name when it is there. A link and what lies in a copied
+// folder are judged by the file they came from; `state.renamed` keeps the new path with the old one.
+function noteNewNames(cmd, state) {
+  const words = cmd.args.filter((word) => !word.v.startsWith('-'));
+  const flag = cmd.args.findIndex((word) => /^(?:-[a-zA-Z]*t|--target-directory)$/u.test(word.v));
+  const into = flag >= 0 ? cmd.args[flag + 1] : cmd.program === 'ln' && words.length === 1 ? { v: '.' } : words.at(-1);
+  if (!into || into.dyn) return;
+  const linked = cmd.program === 'ln';
+  const symbolic = linked && cmd.args.some((word) => /^(?:-[a-zA-Z]*s[a-zA-Z]*|--symbolic)$/u.test(word.v));
+  for (const source of words.filter((word) => word !== into && !word.dyn)) {
+    const target = resolved(state, into);
+    const path = isFolderNow(target) ? join(target, basename(source.v)) : target;
+    // A symbolic link is read from the folder it lies in.
+    const from = symbolic ? resolved({ ...state, here: dirname(path) }, source) : resolved(state, source);
+    if (linked || isFolderNow(from)) state.renamed.push([path, from]);
+    else state.writes.set(path, readSmall(from));
+  }
+}
+function cameFrom(path, state) {
+  let from = path;
+  for (const [to, source] of [...state.renamed].reverse()) if (within(to, from)) from = join(source, from.slice(to.length));
+  return from;
+}
 // Records what a segment writes, so a later segment of the same command that runs the file is judged on that text.
 function noteWrites(seg, cmd, state, heredocBody) {
   let known = printedText(seg);
@@ -989,7 +1013,8 @@ function noteWrites(seg, cmd, state, heredocBody) {
   const target = (word) => state.writes.set(resolved(state, word), null);
   if (args.length) {
     if (cmd.program === 'tee') for (const word of args) state.writes.set(resolved(state, word), heredocBody ?? null);
-    else if (['cp', 'mv', 'ln', 'install', 'rsync'].includes(cmd.program) && args.length > 1) state.writes.set(resolved(state, args.at(-1)), readSmall(resolved(state, args[0])));
+    else if (['cp', 'mv', 'ln'].includes(cmd.program)) noteNewNames(cmd, state);
+    else if (['install', 'rsync'].includes(cmd.program) && args.length > 1) state.writes.set(resolved(state, args.at(-1)), readSmall(resolved(state, args[0])));
     else if (cmd.program === 'curl' || cmd.program === 'wget') {
       for (const [at, word] of cmd.args.entries()) if (/^(?:-o|-O|--output|--output-document)$/u.test(word.v) && cmd.args[at + 1]) target(cmd.args[at + 1]);
     } else if (['sed', 'perl', 'dd', 'touch', 'unzip', 'tar'].includes(cmd.program)) for (const word of args) target(word);
@@ -1419,7 +1444,7 @@ export function shapeRule(command, ctx = {}, depth = 0) {
   if (ZSH_RUNS_CODE.test(text.replace(/'[^']*'/gu, "''")) || INDIRECT_VALUE.test(text)) return RULE.unchecked;
   // With dot files matched by globs (`shopt -s dotglob`), `*env` reaches `.env`: a glob there is not read.
   if (DOTGLOB_ON.test(text) && lexed.segments.some((seg) => seg.words.some((word) => word.glob && !word.quoted))) return RULE.unchecked;
-  const state = { ctx, depth, here: ctx.cwd ?? process.cwd(), aliases: ctx.aliases ?? new Map(), writes: new Map(ctx.started?.writes) };
+  const state = { ctx, depth, here: ctx.cwd ?? process.cwd(), aliases: ctx.aliases ?? new Map(), writes: new Map(ctx.started?.writes), renamed: [] };
   state.dots = /(?:^|[\s;&|(])set\s+-\w*4|[*?\]][\w.-]*\([^)\s]*D[^)\s]*\)/u.test(text);
   let doc = 0;
   for (const seg of lexed.segments) {
@@ -1428,6 +1453,15 @@ export function shapeRule(command, ctx = {}, depth = 0) {
     doc += opens;
     const rule = segmentShape(seg, state, body);
     if (rule) return rule;
+  }
+  // The loop above takes every `cd` as lasting. One in a subshell, a pipe or a chain that failed does not
+  // (`(cd src); own/ship`), so a step is read again in each other folder it may run in. A step refused in both folders
+  // only lacks what the steps before it set, and those were read above.
+  for (const { step, taken, others } of depth < 5 ? stepsElsewhere(text, state.ctx.cwd ?? process.cwd(), (ctx.env ?? process.env).HOME || homedir()) : []) {
+    for (const folder of others) {
+      const rule = shapeRule(step, { ...ctx, cwd: folder }, depth + 1);
+      if (rule && !shapeRule(step, { ...ctx, cwd: taken }, depth + 1)) return rule;
+    }
   }
   return null;
 }
@@ -1687,7 +1721,7 @@ class Whereabouts {
       if (program === 'pushd') this.stack.push(this.last);
       this.here = this.sure ? to : new Set([...this.here, ...to]);
       for (const dir of to) this.seen.add(dir);
-    } else if (!READERS.has(program) && !LEAVES_FOLDERS.has(program)) this.moved = true;
+    } else if (program && !READERS.has(program) && !LEAVES_FOLDERS.has(program)) this.moved = true;
     else if (program === 'git' && !GIT_READS.has(args.find((word) => !word.startsWith('-')) ?? '')) this.moved = true;
   }
 
@@ -1695,6 +1729,32 @@ class Whereabouts {
     if (this.made.has(path)) return true;
     try { return statSync(path).isDirectory(); } catch { return false; }
   }
+}
+
+// Each step that may run in another folder than the one the `cd`s before it lead to (`taken`).
+function stepsElsewhere(command, cwd, home) {
+  if (!/\b(?:cd|pushd)\b/u.test(command)) return [];
+  const shell = new Whereabouts(cwd, home);
+  const steps = [];
+  let taken = cwd;
+  // Operators in quotes end no step: they are looked for in a copy without the quoted text.
+  const blank = command.replace(/\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"/gu, (text) => '_'.repeat(text.length));
+  const parts = blank.split(STEP_ENDS);
+  let from = 0;
+  for (const [at, part] of parts.entries()) {
+    const step = command.slice(from, from += part.length);
+    if (at % 2) { shell.operator(part); continue; }
+    if (!shell.lead(step).trim()) continue;
+    let joins = at - 1;
+    while (joins > 1 && parts[joins] === '\n' && !parts[joins - 1].trim()) joins -= 2;
+    const words = usedWords(segmentsOf(step)[0] ?? []);
+    const others = [...shell.here].filter((dir) => dir !== NOWHERE && dir !== taken);
+    shell.step(basename(words[0] ?? ''), words.slice(1), parts[joins] ?? '', parts[at + 1] ?? '');
+    if (words[0] === 'cd' || words[0] === 'pushd') taken = resolve(taken, expandHome(words[1] ?? '~', home));
+    // A step that only reads runs no file of the folder.
+    else if (others.length && !(READERS.has(basename(words[0] ?? '')) && !['find', 'git', 'awk', 'sed'].includes(words[0]))) steps.push({ step, taken, others });
+  }
+  return steps;
 }
 
 // Every path-like word, `all` for the secret check; `writes` for the .git, state and outside checks. `cp` and `ln` write only
