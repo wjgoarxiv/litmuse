@@ -18,8 +18,9 @@ workflow)` / `나를 기다림 (멈춘 워크플로)`.
 
 After 24 hours without an answer a question no longer makes its session `waiting-on-user`. The session takes its
 ordinary status and carries `unansweredDays`; the card lists it with its age under `Next waiting`, the board under
-"Don't forget". It is never the thing to do now and never a lane at work. Muse's log holds no assistant text, so
-neither shows the question itself. A paused workflow or a start-work boundary waits at any age.
+"Don't forget". It is never the thing to do now and never a lane at work. Both show the
+question itself, credentials masked. A paused workflow, a start-work boundary or a reply that asks for `lit approve`
+waits at any age.
 
 Order in the brief: waiting sessions first, then active, idle and done ones as full cards, newest first inside each group; ended sessions collapse into one short row each after the cards. A done card's next line names the plan its run finished (`start-work finished plans/a.md` / `plans/a.md start-work 완료`).
 

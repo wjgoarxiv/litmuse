@@ -225,6 +225,7 @@ test('a repeat in the same session names the plan again, and a later lit plan st
   const planning = prompt(ws, 'c8', 'lit plan a cache layer');
   assert.match(planning.ctx, /This is a planning turn: write only under plans\//);
   assert.equal(state(ws, 'c8').route, 'lit-plan');
+  assert.equal(stop(ws, 'c8', { last_assistant_message: 'One thing first.\n\n**Which cache store should it use?**' }).code, 0, 'a turn that ends on a question waits, bold or not');
   assert.equal(stop(ws, 'c8').code, 2, 'the lit-plan gate still holds a planning turn with no plan file');
 });
 

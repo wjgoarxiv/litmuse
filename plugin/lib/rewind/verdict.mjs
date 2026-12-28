@@ -43,7 +43,7 @@ const LABELS = {
     reasons: { budget: '읽기 예산 초과', limit: '최대 개수 초과', unreadable: '읽을 수 없음', transcripts: 'Muse 세션 기록 없음', git: 'git 상태' },
     actions: {
       approve: (plan) => `${plan}의 멈춘 단계 승인 또는 거절`,
-      answer: () => '그 세션의 질문에 답하기',
+      answer: (question) => `그 세션의 질문에 답하기${question ? `: ${question}` : ''}`,
       resume: (skill) => `멈춘 ${skill} 이어가기`,
       continue: (plan) => `${plan} 이어서 진행`,
       startPlan: (plan) => `${plan} 실행 시작`,
@@ -73,7 +73,7 @@ const LABELS = {
     },
     push: (where, count) => `${where}의 커밋 ${count}개를 push 할까?`,
     waitingAt: (where) => `${where} 세션이 답을 기다림`,
-    unanswered: (where, days) => `${where} 세션에 ${days}일 전 남은 질문`,
+    unanswered: (where, days, question) => `${where} 세션에 ${days}일 전 남은 질문: ${question}`,
     more: (n) => `(+${n})`,
   },
   en: {
@@ -98,7 +98,7 @@ const LABELS = {
     reasons: { budget: 'read budget spent', limit: 'over the session cap', unreadable: 'unreadable', transcripts: 'no Muse session log', git: 'git state' },
     actions: {
       approve: (plan) => `approve or deny the parked step of ${plan}`,
-      answer: () => 'answer that session\'s question',
+      answer: (question) => `answer that session's question${question ? `: ${question}` : ''}`,
       resume: (skill) => `resume the paused ${skill}`,
       continue: (plan) => `continue ${plan}`,
       startPlan: (plan) => `start ${plan}`,
@@ -128,7 +128,7 @@ const LABELS = {
     },
     push: (where, count) => `push ${count} commit(s) in ${where}?`,
     waitingAt: (where) => `the session in ${where} waits for an answer`,
-    unanswered: (where, days) => `a question left unanswered in ${where} ${days} day(s) ago`,
+    unanswered: (where, days, question) => `a question left unanswered in ${where} ${days} day(s) ago: ${question}`,
     more: (n) => `(+${n})`,
   },
 };
@@ -170,7 +170,7 @@ export const RULES = Object.freeze([
     ? { code: 'NEEDS_YOU', kind: 'approve', where: null, arg: planLabel(data.next.target?.plan), type: 'lit approve', fp: fingerprint(['approve', data.next.target]), pre: 'a parked start-work step is open' } : null)],
   ['answer-session', (data) => {
     const session = waitingSessions(data)[0];
-    return session ? { code: 'NEEDS_YOU', kind: 'answer', where: placeOf(session.worktree) ?? session.id8, arg: null, type: null, fp: fingerprint(['answer', session.id8, session.last]), pre: 'that session\'s last turn asked the user' } : null;
+    return session ? { code: 'NEEDS_YOU', kind: 'answer', where: placeOf(session.worktree) ?? session.id8, arg: session.question ? short(session.question) : null, type: null, fp: fingerprint(['answer', session.id8, session.last]), pre: 'that session\'s last turn asked the user' } : null;
   }],
   ['resume-own-frame', (data) => (data.next?.kind === 'resume-frame'
     ? { code: 'ONE_ACTION', kind: 'resume', where: null, arg: data.next.target?.skill ?? 'work', type: 'lit continue', fp: fingerprint(['resume', data.next.target]), pre: 'this session\'s spine frame is paused' } : null)],
@@ -200,7 +200,7 @@ const queueOf = (data, chosen, labels) => {
   }
   for (const tree of data.worktreeState ?? []) if (tree.unpushed > 0) items.push(`${labels.confirm}: ${labels.push(placeOf(tree.worktree) ?? 'here', tree.unpushed)}`);
   for (const session of data.sessions ?? []) {
-    if (!session.self && session.unansweredDays) items.push(labels.unanswered(placeOf(session.worktree) ?? session.id8, session.unansweredDays));
+    if (!session.self && session.unansweredDays) items.push(labels.unanswered(placeOf(session.worktree) ?? session.id8, session.unansweredDays, short(session.question)));
   }
   return items;
 };

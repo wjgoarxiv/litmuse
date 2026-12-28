@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit now` now finds the question the assistant closed with, also in bold or italics (`**Shall I push it?**`), shows it, and says that session waits for you. Before, it only looked at your own last message: your question counted as one you had to answer, and the assistant's was missed. The skill check and the planning check at the end of a turn let such a question pass too. The code of the Stop hook changed, so Muse asks you to approve it again.
+
 ## 1.1.21 — 2026-12-28
 
 - `lit now` in a new session no longer names a question from days ago as the one thing to do. After a day without an answer it moves to the "next waiting" line with its age, and its session no longer counts as another one at work. A paused workflow still waits however old it is.

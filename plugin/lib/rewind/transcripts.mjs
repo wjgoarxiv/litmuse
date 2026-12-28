@@ -155,13 +155,27 @@ const stampOf = (value) => {
   if (typeof value === 'number' && Number.isFinite(value)) return value >= 1e14 ? Math.floor(value / 1000) : value;
   return null;
 };
-const WAITING_TEXT = /[?？]\s*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
+
+const WAITING_TEXT = /[?？][\s*_]*$|`?lit approve`?|`?lit deny`?|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
+// A parked start-work step leaves this trace in a reply: the typed answer it asks for.
+const PARKED_TEXT = /lit (?:approve|deny)/iu;
+
+// The question a reply closes with: the last one in its last 400 characters, without Markdown emphasis.
+const closingQuestion = (text) => {
+  let after = 0;
+  for (const part of text.replace(/\*\*|__|`/gu, '').split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
+    if (/[?？][\s*_]*$/u.test(part)) return part.replace(/^[\s>#*_-]+|[\s*_]+$/gu, '');
+    after += part.length;
+    if (after > 400) return null;
+  }
+  return null;
+};
 
 /**
  * One session's record from its transcript lines: what it was asked, what it did, what it said
- * last, and where it stands. `redact` runs over every text field it returns. Assistant text and
- * changed files are not in this host's log records, so they read `unknown` and `[]`; the brief
- * shows the commits instead.
+ * last, and where it stands. `redact` runs over every text field it returns. Changed files are not in
+ * this host's log records, so they read `[]` and the brief shows the commits instead. An assistant's
+ * reply is read only for the question it closes with.
  */
 export const sessionRecord = (sessionId, lines, { redact = (text) => text, now = Date.now(), title = null } = {}) => {
   if (!sessionId || !Array.isArray(lines)) return null;
@@ -194,7 +208,7 @@ export const sessionRecord = (sessionId, lines, { redact = (text) => text, now =
       const text = textOf(blocks).trim();
       if (text && !/^(?:<command-|<local-command|<system-reminder|<task-notification)/u.test(text)) {
         prompts.push(text);
-        lastEntry = { role: 'user', text };
+        lastEntry = { role: 'user' };
       }
     }
     if (line.payload_type === 'tool_batch.effect.started') {
@@ -205,14 +219,20 @@ export const sessionRecord = (sessionId, lines, { redact = (text) => text, now =
         lastEntry = { role: 'tool' };
       }
     }
+    if (payload.event?.kind === 'assistant_message_committed' && typeof payload.event.text === 'string' && payload.event.text.trim()) {
+      lastEntry = { role: 'assistant', text: payload.event.text.trim() };
+    }
   }
   const changed = [];
   const asked = [...new Set([prompts[0], prompts.at(-1)].filter(Boolean))].slice(0, 2).map((text) => clip(redact(text), 160));
-  const asking = lastEntry?.role === 'user' && WAITING_TEXT.test(lastEntry.text.slice(-400));
+  const closing = !ended && lastEntry?.role === 'assistant' ? lastEntry.text.slice(-400) : '';
+  const asking = WAITING_TEXT.test(closing);
   // After a day without an answer the question keeps its age but no longer holds the session: it has
-  // often been settled elsewhere since.
-  const quietDays = last === null ? 0 : Math.floor((now - last) / DAY_MS);
+  // often been settled elsewhere since. A parked start-work step waits at any age.
+  const quietDays = last === null || PARKED_TEXT.test(closing) ? 0 : Math.floor((now - last) / DAY_MS);
   const waiting = asking && quietDays < 1;
+  // Redacted before it is cut: a long reply holds its question at the end. By line, since `redact` drops line breaks.
+  const said = asking ? lastEntry.text.split(/\r?\n/u).map(redact).join('\n') : '';
   const status = last === null ? 'unknown' : ended ? 'ended' : waiting ? 'waiting-on-user' : now - last <= ACTIVE_MS ? 'active' : 'ended';
   return {
     sessionId,
@@ -229,6 +249,7 @@ export const sessionRecord = (sessionId, lines, { redact = (text) => text, now =
     lastAction,
     result: 'unknown',
     status,
-    ...(waiting ? { waitingReason: 'asked the user' } : asking && !ended ? { unansweredDays: quietDays } : {}),
+    ...(asking ? { question: clip(closingQuestion(said) ?? said.slice(-160), 160) } : {}),
+    ...(waiting ? { waitingReason: 'asked the user' } : asking ? { unansweredDays: quietDays } : {}),
   };
 };

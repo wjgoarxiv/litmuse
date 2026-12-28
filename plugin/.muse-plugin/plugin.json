@@ -322,7 +322,7 @@
           "node",
           "hooks/stop.mjs",
           "--digest",
-          "9e631836d6d18a0a"
+          "8044eb5d1c154e54"
         ],
         "timeoutMs": 100000
       },

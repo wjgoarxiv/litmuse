@@ -23,6 +23,7 @@ const line = (payloadType, payload, minutesAgo) => ({ stream: 's', sequence: 1, 
 const intentLine = (text, minutesAgo) => line('runtime.user_intent.accepted', { kind: 'session', record: { kind: 'accepted', refill_blocks: [{ kind: 'text', text }] } }, minutesAgo);
 const nameLine = (title, minutesAgo) => line('session.name.changed', { session_id: 'x', previous_name: '', new_name: title, source: 'ai' }, minutesAgo);
 const routeLine = (cwd, minutesAgo) => line('runtime.session.route_facts', { kind: 'route_facts', record: { cwd } }, minutesAgo);
+const sayLine = (text, minutesAgo) => line('runtime.session', { kind: 'run', event: { kind: 'assistant_message_committed', text } }, minutesAgo);
 const writeLog = (storeDir, sessionId, lines) => {
   const dir = join(storeDir, '2026', '11', '10', sessionId);
   mkdirSync(dir, { recursive: true });
@@ -50,7 +51,7 @@ const fixture = ({ dirty = 3, unpushed = 2, plans = true, waiting = true } = {})
     touch(join(repo, 'plans', '2026-11-10-search.md'), 10);
     touch(join(repo, 'plans', '2026-10-20-export.md'), 10 * 24 * 60);
   }
-  if (waiting) writeLog(storeDir, WAITER, [routeLine(repo, 30), intentLine('fix the search page', 30), nameLine('Search page lane', 29), intentLine('Done. Should I push this branch now?', 4)]);
+  if (waiting) writeLog(storeDir, WAITER, [routeLine(repo, 30), intentLine('fix the search page', 30), nameLine('Search page lane', 29), sayLine('Done. Should I push this branch now?', 4)]);
   const calls = [];
   const exec = (file, args) => {
     calls.push(args.join(' '));
@@ -229,10 +230,10 @@ test('renderBoard is pure: the same fields give the same text', () => {
 });
 
 // A session left on a question, seen from a fresh session of the same folder. `frame` gives it a paused workflow.
-const askedAgo = (minutesAgo, { lang = 'en', paused = false, ended = false } = {}) => {
+const askedAgo = (minutesAgo, { lang = 'en', paused = false, ended = false, reply = 'Done. Should I push this branch now?' } = {}) => {
   const fx = fixture({ plans: false, waiting: false, dirty: 0, unpushed: 0 });
   writeLog(fx.storeDir, WAITER, [
-    routeLine(fx.repo, minutesAgo + 1), nameLine('Search page lane', minutesAgo + 1), intentLine('Done. Should I push this branch now?', minutesAgo),
+    routeLine(fx.repo, minutesAgo + 1), intentLine('fix the search page', minutesAgo + 1), nameLine('Search page lane', minutesAgo + 1), sayLine(reply, minutesAgo),
     ...(ended ? [line('session.end', { kind: 'session_end' }, minutesAgo)] : []),
   ]);
   if (paused) {
@@ -249,6 +250,7 @@ test('control: a question younger than 24 hours is the thing to do now', () => {
   assert.equal(session.status, 'waiting-on-user');
   assert.equal(session.unansweredDays, undefined);
   assert.equal(verdict.rule, 'answer-session');
+  assert.match(text, /answer that session's question: Should I push this branch now\? #/u);
   assert.equal(data.lanes.waiting, 1);
   assert.doesNotMatch(text, /unanswered/u);
 });
@@ -264,11 +266,11 @@ test('a question left for 24 hours or more is listed with its age: no action, no
   assert.equal(data.summary.waitingOnUser, 0);
   assert.equal(data.lanes.count, 0);
   assert.equal(data.board.glance.waiting, 0);
-  assert.match(text, /^Next waiting: a question left unanswered in repo 2 day\(s\) ago$/mu);
-  assert.match(data.board.text, /^- 🕰️ 'Search page lane' session has a question left 2 days ago → /mu);
+  assert.match(text, /^Next waiting: a question left unanswered in repo 2 day\(s\) ago: Should I push this branch now\?$/mu);
+  assert.match(data.board.text, /^- 🕰️ 'Search page lane' session has a question left 2 days ago: “Should I push this branch now\?” → /mu);
   const ko = askedAgo(49 * HOUR, { lang: 'ko' });
-  assert.match(ko.text, /^다음 대기: repo 세션에 2일 전 남은 질문$/mu);
-  assert.match(ko.data.board.text, /^- 🕰️ 'Search page lane' 세션에 2일 전 남은 질문 → /mu);
+  assert.match(ko.text, /^다음 대기: repo 세션에 2일 전 남은 질문: Should I push this branch now\?$/mu);
+  assert.match(ko.data.board.text, /^- 🕰️ 'Search page lane' 세션에 2일 전 남은 질문: “Should I push this branch now\?” → /mu);
 });
 
 test('a paused workflow waits at any age and is listed once; an ended session leaves no question', () => {
@@ -278,4 +280,14 @@ test('a paused workflow waits at any age and is listed once; an ended session le
   assert.equal(data.lanes.waiting, 1);
   assert.deepEqual(data.board.reminders.map((item) => item.kind), ['waiting']);
   assert.equal(askedAgo(72 * HOUR, { ended: true }).session.unansweredDays, undefined);
+});
+
+test('a parked start-work step waits at any age; a reply that asks nothing leaves no question', () => {
+  const parked = askedAgo(72 * HOUR, { reply: 'Answer with one of:\n  `lit approve`   runs the 1 [B] step above\n  `lit deny`   drops every parked step' });
+  assert.equal(parked.session.status, 'waiting-on-user');
+  assert.equal(parked.verdict.rule, 'answer-session');
+  for (const mark of ['**', '*', '__']) assert.equal(askedAgo(HOUR, { reply: `Saved.\n\n${mark}Shall I push it?${mark}` }).session.question, 'Shall I push it?');
+  const quiet = askedAgo(HOUR, { reply: 'Was it pushed? Yes, it was.' });
+  assert.equal(quiet.session.status, 'ended');
+  assert.equal(quiet.session.question, undefined);
 });

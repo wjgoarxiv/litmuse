@@ -221,7 +221,7 @@ const remindersOf = (input, lang, now) => {
   for (const session of (input.sessions ?? []).filter((item) => !item.self && item.unansweredDays && item.status !== 'waiting-on-user')) {
     const name = sessionName(session) ? `'${sessionName(session)}'` : (ko ? '이름 없는' : 'an unnamed');
     const days = session.unansweredDays;
-    out.push({ kind: 'unanswered', icon: '🕰️', text: ko ? `${name} 세션에 ${days}일 전 남은 질문 → 아직 필요하면 그 세션 창에서 답하기` : `${name} session has a question left ${days} day${days === 1 ? '' : 's'} ago → answer it in that session if it still matters` });
+    out.push({ kind: 'unanswered', icon: '🕰️', text: ko ? `${name} 세션에 ${days}일 전 남은 질문: “${session.question}” → 아직 필요하면 그 세션 창에서 답하기` : `${name} session has a question left ${days} day${days === 1 ? '' : 's'} ago: “${session.question}” → answer it in that session if it still matters` });
   }
   const stale = (input.allPlans ?? [])
     .filter((plan) => plan.current !== null && plan.changedMs !== null && now - plan.changedMs >= STALE_DAYS * DAY_MS)

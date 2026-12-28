@@ -32,6 +32,7 @@ const line = (payloadType, payload, minutesAgo) => ({
   stream: 's', sequence: 1, recorded_at: iso(minutesAgo), payload_type: payloadType, payload,
 });
 const intentLine = (text, minutesAgo) => line('runtime.user_intent.accepted', { kind: 'session', record: { kind: 'accepted', refill_blocks: [{ kind: 'text', text }] } }, minutesAgo);
+const sayLine = (text, minutesAgo) => line('runtime.session', { kind: 'run', event: { kind: 'assistant_message_committed', text } }, minutesAgo);
 const toolLine = (name, minutesAgo) => line('tool_batch.effect.started', { kind: 'tool_batch_effect', record: { kind: 'started', tool_name: name } }, minutesAgo);
 const nameLine = (title, minutesAgo) => line('session.name.changed', { session_id: 'x', previous_name: '', new_name: title, source: 'ai' }, minutesAgo);
 const routeLine = (cwd, minutesAgo) => line('runtime.session.route_facts', { kind: 'route_facts', record: { cwd } }, minutesAgo);
@@ -133,20 +134,26 @@ test('transcripts belong to the worktree whose cwd their log records, links refu
   assert.equal(readTranscriptLines(link, makeBudget()), null);
 });
 
-test('a session record skips malformed lines, prefers the logged title, and spots a question', () => {
-  const record = sessionRecord('cccc3333', [
+test('a session record skips malformed lines, prefers the logged title, and spots the question the assistant closed with', () => {
+  const lines = [
     routeLine('/repo', 30),
     intentLine('build the brief', 30),
     '{not json',
     nameLine('Named by the user', 25),
     toolLine('write_file', 20),
     toolLine('write_file', 19),
-    intentLine('Done. Should I commit this now?', 5),
-  ], { now: NOW });
+    intentLine('is it done?', 6),
+  ];
+  const record = sessionRecord('cccc3333', [...lines, sayLine('Done.\n\n**Should I commit this now?**', 5)], { now: NOW });
   assert.equal(record.title, 'Named by the user');
   assert.equal(record.status, 'waiting-on-user');
   assert.equal(record.waitingReason, 'asked the user');
-  assert.deepEqual(record.asked, ['build the brief', 'Done. Should I commit this now?']);
+  assert.equal(record.question, 'Should I commit this now?');
+  assert.deepEqual(record.asked, ['build the brief', 'is it done?']);
+  const statusAfter = (...more) => sessionRecord('cccc3333', [...lines, ...more], { now: NOW }).status;
+  assert.equal(statusAfter(), 'active', "the user's own question waits on the assistant");
+  assert.equal(statusAfter(sayLine('Should I commit this now?', 5), intentLine('yes', 4)), 'active', 'answered');
+  assert.equal(statusAfter(sayLine('Should I commit this now?', 5), toolLine('bash', 4)), 'active', 'the turn went on');
   assert.equal(record.done.tools.write_file, 2);
   assert.deepEqual(record.done.files, []);
   assert.deepEqual(record.done.commits, []);

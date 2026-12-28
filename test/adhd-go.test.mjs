@@ -32,6 +32,7 @@ const scratch = (prefix = 'litmuse-adhd-go-') => {
 
 const line = (payloadType, payload, minutesAgo) => ({ stream: 's', sequence: 1, recorded_at: iso(minutesAgo), payload_type: payloadType, payload });
 const intentLine = (text, minutesAgo) => line('runtime.user_intent.accepted', { kind: 'session', record: { kind: 'accepted', refill_blocks: [{ kind: 'text', text }] } }, minutesAgo);
+const sayLine = (text, minutesAgo) => line('runtime.session', { kind: 'run', event: { kind: 'assistant_message_committed', text } }, minutesAgo);
 const toolLine = (name, minutesAgo) => line('tool_batch.effect.started', { kind: 'tool_batch_effect', record: { kind: 'started', tool_name: name } }, minutesAgo);
 const routeLine = (cwd, minutesAgo) => line('runtime.session.route_facts', { kind: 'route_facts', record: { cwd } }, minutesAgo);
 const writeLog = (storeDir, sessionId, lines) => {
@@ -78,7 +79,7 @@ test('S1: another live session of this repo holds `go`: the box says wait and th
 test('S1: a lane waiting on the user is named in the box', () => {
   const { repo, storeDir, env } = fixture();
   onePlan(repo);
-  writeLog(storeDir, 'ask00001', [routeLine(repo, 6), intentLine('port the card', 6), intentLine('Done. Should I commit this now?', 2)]);
+  writeLog(storeDir, 'ask00001', [routeLine(repo, 6), intentLine('port the card', 6), sayLine('Done. Should I commit this now?', 2)]);
   const data = collectRewind({ cwd: repo, env, now: NOW, exec: noGit, here: true, sessionId: 'self0001', record: false });
   assert.equal(data.lanes.count, 1);
   assert.equal(data.lanes.waiting, 1);

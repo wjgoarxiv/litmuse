@@ -70,7 +70,7 @@ function replyText(payload) {
   return ['last_assistant_message', 'assistant_message', 'response', 'reply'].map((k) => payload[k]).find((v) => typeof v === 'string' && v.trim()) ?? '';
 }
 
-const endsOnQuestion = (reply) => /[?？]\s*$/u.test(reply);
+const endsOnQuestion = (reply) => /[?？][\s*_]*$/u.test(reply);
 
 // A lit-loop's goal question counts as asked once a closing reply showed its line (the `[lit:<id>]` tag is in it); only
 // then does the prompt hook read a `yes` as its answer. With no reply text in the payload the asked question stands.
