@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. The round-cornered card of litmuse status --card for a start-work route frames the screen with its stage map, task gauge, skill pills and lanes, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITMUSE, and a shell prompt holds the command at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/assets/cover-motion-still.webp" /><img src="./docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. The round-cornered card of litmuse status --card for a start-work route frames the screen with its stage map, task gauge, skill pills and lanes, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITMUSE, and a shell prompt holds the command at the bottom." /></picture></p>
 
 <h1 align="center">LitMuse</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
@@ -225,11 +225,11 @@ Your plans and `.litmuse/` folders stay after an uninstall.
 
 ## LitFamily
 
-LitMuse is one of seven. Each LitFamily product is made for one coding agent and works on its own, so install only the one you
+LitMuse is one of eight. Each LitFamily product is made for its own coding agent and works on its own, so install only the one you
 use: [LitClaude](https://github.com/wjgoarxiv/litclaude), [LitHermes](https://github.com/wjgoarxiv/lithermes),
 [LitCodex](https://github.com/wjgoarxiv/litcodex), [LitOpenCode](https://github.com/wjgoarxiv/litopencode),
-[LitGrok](https://github.com/wjgoarxiv/litgrok), LitMuse and [LitGravity](https://github.com/wjgoarxiv/litgravity). The
-[LitFamily page](https://github.com/wjgoarxiv/litfamily) shows them side by side.
+[LitGrok](https://github.com/wjgoarxiv/litgrok), LitMuse, [LitGravity](https://github.com/wjgoarxiv/litgravity)
+and [LitPi](https://github.com/wjgoarxiv/litpi) (for pi and oh-my-pi). The [LitFamily page](https://github.com/wjgoarxiv/litfamily) shows them side by side.
 
 LitMuse is released under the [MIT license](./LICENSE), © LitMuse contributors. It is an independent community project and is not
 affiliated with or endorsed by Meta. The LitMuse and LitFamily names, logos and mascot art are covered by
