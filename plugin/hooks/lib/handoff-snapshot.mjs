@@ -222,6 +222,12 @@ export function writeSnapshot(payload) {
   return join(dir, 'latest.md');
 }
 
+// The session a note names in its first lines: the snapshot writes that line, and the automatic request asks for it.
+export function noteSession(text) {
+  const line = text.split('\n', 12).find((l) => l.startsWith('session: '));
+  return line ? safeId(line.slice('session: '.length).trim()) : null;
+}
+
 // The snapshot for SessionStart: a real file no older than 24 hours, else null.
 export function readFreshSnapshot(cwd, now = Date.now()) {
   const dir = realDir(cwd, 'handoff');

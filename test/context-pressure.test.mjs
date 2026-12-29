@@ -34,7 +34,7 @@ function world() {
   let turns = 0;
   const prompt = (text) => hook('user-prompt-submit', { prompt: text, turn_id: `t${turns += 1}` });
   const stop = () => hook('stop', { turn_id: `s${turns += 1}` });
-  return { ws, env, call, add, prompt, stop };
+  return { base, ws, env, call, add, hook, prompt, stop };
 }
 
 test('M03 `lit-handoff auto on` needs a percent; on/off/status answer in one line', () => {
@@ -72,4 +72,38 @@ test('M06 a host context-limit record raises the reread notice once; words in a 
   assert.doesNotMatch(w.prompt('and the next thing').ctx, /Context pressure/, 'said once per record');
   w.add({ payload_type: 'runtime.session', payload: { kind: 'message', role: 'assistant', text: 'the context limit is near' } });
   assert.doesNotMatch(w.prompt('one more').ctx, /Context pressure/, 'a message record is not a host record');
+});
+
+// `muse resume <id>` typed in another folder: the same session goes on there, and SessionStart says so.
+test('a session resumed in another folder is not asked for a second handoff', () => {
+  const w = world();
+  mkdirSync(join(w.env.XDG_DATA_HOME, 'litmuse'), { recursive: true });
+  writeFileSync(join(w.env.XDG_DATA_HOME, 'litmuse', 'config.json'), JSON.stringify({ autoHandoffDefault: 60 }));
+  const [other, helper] = ['other', 'helper'].map((name) => join(w.base, name));
+  for (const dir of [other, helper]) mkdirSync(dir);
+  w.hook('session-start', { source: 'startup' });
+  w.add(w.call(610));
+  const due = w.stop();
+  assert.equal(due.code, 2);
+  assert.ok(due.stderr.includes(`\`session: ${SESSION}\``), 'the note says whose it is');
+  w.hook('session-start', { source: 'startup', cwd: helper, agent_id: 'a1' });
+  w.hook('session-start', { source: 'resume', cwd: other });
+  w.add(w.call(700));
+  assert.equal(w.hook('stop', { cwd: other, turn_id: 'o1' }).code, 0, 'asked before the move');
+  w.hook('session-start', { source: 'resume' });
+  assert.equal(w.stop().code, 0, 'nor after the way back');
+});
+
+test('a crossing in the folder a session moved to is asked once there', () => {
+  const w = world();
+  mkdirSync(join(w.env.XDG_DATA_HOME, 'litmuse'), { recursive: true });
+  writeFileSync(join(w.env.XDG_DATA_HOME, 'litmuse', 'config.json'), JSON.stringify({ autoHandoffDefault: 60 }));
+  const other = join(w.base, 'other');
+  mkdirSync(other);
+  w.hook('session-start', { source: 'startup' });
+  w.hook('session-start', { source: 'resume', cwd: other });
+  w.add(w.call(610));
+  assert.equal(w.hook('stop', { cwd: other, turn_id: 'o1' }).code, 2);
+  w.hook('session-start', { source: 'resume' });
+  assert.equal(w.stop().code, 0, 'the crossing asked there counts back here');
 });

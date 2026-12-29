@@ -5,13 +5,14 @@
 // and, the first time a session reaches the percent, saves the snapshot and asks the model once for a lit-handoff note.
 // A hook cannot start a compaction in Muse, so `compact` keeps the reminder to type `/compact` (host limit).
 // M06: the context-pressure notice, raised only by a record Muse wrote about the context itself.
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { sessionFile, workspaceOf } from './common.mjs';
+import { safeId, sessionFile, workspaceOf } from './common.mjs';
 import { contextUsage, hostContextEvent } from './context-usage.mjs';
 import { inOwnFolder, resolveProjectStateRoot } from './workflow-stack.mjs';
 import { writeSnapshot } from './handoff-snapshot.mjs';
+import { keepFolder } from './session-folder.mjs';
 
 const AUTO = /^\s*\/?(?:litmuse:)?lit(?:-|\s+)handoff\s+auto\s+(on|off|status)(?:\s+(\S+))?(?:\s+(compact))?\s*$/iu;
 const NO_COMPACT = 'LitMuse cannot start a compaction in Muse (a hook has no such call), so at the percent the model writes the handoff and reminds you to type `/compact`.';
@@ -116,6 +117,15 @@ export function answerAutoHandoff(payload) {
 
 const spentMark = (payload) => sessionFile(payload)?.replace(/\.json$/, '.auto-handoff') ?? null;
 
+/** A session resumed in another folder was already asked where it came from: the mark goes along. */
+export function carrySpentMark(payload, from) {
+  const was = spentMark({ ...payload, cwd: from });
+  const here = spentMark(payload);
+  if (!was || !existsSync(was) || existsSync(here)) return;
+  mkdirSync(dirname(here), { recursive: true });
+  copyFileSync(was, here);
+}
+
 /** Stop: the one request for this session's crossing, or null. The snapshot is saved first. */
 export function autoHandoffDue(payload, { running = false } = {}) {
   const setting = readAutoHandoff(payload);
@@ -127,8 +137,9 @@ export function autoHandoffDue(payload, { running = false } = {}) {
   mkdirSync(dirname(mark), { recursive: true });
   writeFileSync(mark, String(usage.percent));
   try { writeSnapshot(payload); } catch { /* the request still stands */ }
+  try { keepFolder(payload); } catch { /* SessionStart kept it too */ }
   const after = running ? 'then carry on with the work; the run does not end here' : 'then stop';
-  return `LitMuse automatic handoff: context is ${usage.percent}% full (automatic handoff at ${setting.percent}%). Load read_skill \`plugin:litmuse:lit-handoff\`, write the handoff note now, ${after}. End the reply with this line for the user: Context is ${usage.percent}% full; type \`/compact\` when you are ready (LitMuse cannot start a compaction itself).`;
+  return `LitMuse automatic handoff: context is ${usage.percent}% full (automatic handoff at ${setting.percent}%). Load read_skill \`plugin:litmuse:lit-handoff\`, write the handoff note now, with the line \`session: ${safeId(payload.session_id)}\` under its title, ${after}. End the reply with this line for the user: Context is ${usage.percent}% full; type \`/compact\` when you are ready (LitMuse cannot start a compaction itself).`;
 }
 
 const noticeMark = (payload) => sessionFile(payload)?.replace(/\.json$/, '.pressure') ?? null;

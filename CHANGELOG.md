@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A session you go on with in another folder (`muse resume <id>` typed there) now finds the handoff note it left in the first folder, shows it to the agent once, and is not asked for a second handoff. Before, the note was missed, the request came again, and a note another session had left in the new folder could be read as its own. The first folder and its note stay as they are.
+- The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.22 — 2026-12-28
 
 - `lit now` now finds the question the assistant closed with, also in bold or italics (`**Shall I push it?**`), shows it, and says that session waits for you. Before, it only looked at your own last message: your question counted as one you had to answer, and the assistant's was missed. The skill check and the planning check at the end of a turn let such a question pass too. The code of the Stop hook changed, so Muse asks you to approve it again.

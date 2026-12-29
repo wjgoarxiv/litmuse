@@ -31,19 +31,19 @@ export function latestFile(env = process.env) {
   return join(stageRoot(env), 'latest.json');
 }
 
-function isLink(p) {
+export function isLink(p) {
   try { return lstatSync(p).isSymbolicLink(); } catch { return false; }
 }
 
 // The stage directory (and the litmuse directory above it) must be real directories, and so must the target file.
-function safeDir(dir) {
+export function safeDir(dir) {
   const parent = join(dir, '..');
   if (isLink(dir) || isLink(parent)) return false;
   try { mkdirSync(dir, { recursive: true }); } catch { return false; }
   return !isLink(dir) && lstatSync(dir).isDirectory();
 }
 
-function atomicWrite(file, data) {
+export function atomicWrite(file, data) {
   if (isLink(file)) return false;
   const text = `${JSON.stringify(data, null, 2)}\n`;
   if (Buffer.byteLength(text) > MAX_BYTES) return false;

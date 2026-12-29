@@ -834,6 +834,7 @@
     "plugin/hooks/lib/routes.mjs",
     "plugin/hooks/lib/run-group.mjs",
     "plugin/hooks/lib/session-archive.mjs",
+    "plugin/hooks/lib/session-folder.mjs",
     "plugin/hooks/lib/shell-parse.mjs",
     "plugin/hooks/lib/shell-verdict.mjs",
     "plugin/hooks/lib/skill-cores.mjs",

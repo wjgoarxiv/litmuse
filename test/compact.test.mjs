@@ -2,7 +2,7 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, mkdirSync, utimesSync, symlinkSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, mkdirSync, utimesSync, symlinkSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -220,4 +220,68 @@ test('M05 a helper compaction writes child-<session>.md and leaves latest.md alo
   assert.equal(readFileSync(latest(ws), 'utf8'), before, 'the main note is unchanged');
   assert.ok(existsSync(join(ws, '.litmuse', 'handoff', 'child-kid5.md')));
   assert.equal(r.stdout, '', 'no resume mark message for the main session');
+});
+
+// `muse resume <id>` typed in another folder: the session's own note is read once from the folder it left.
+const tree = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+  .map((e) => join(e.parentPath ?? e.path, e.name)).sort().map((f) => `${f}\0${readFileSync(f, 'utf8')}`).join('\0');
+const note = (ws, text) => {
+  mkdirSync(join(ws, '.litmuse', 'handoff'), { recursive: true });
+  writeFileSync(latest(ws), text);
+};
+
+test('a session resumed in another folder gets its own note once, and neither folder changes', () => {
+  const a = realpathSync(workspace());
+  const b = workspace();
+  start(a, 'mv1', 'startup');
+  seed(a, 'mv1');
+  compact(a, 'mv1');
+  note(b, '# LitMuse compaction snapshot\n\nsaved: x\ntrigger: auto\nsession: someone-else\nroute: none\n\nNOTE-OF-B\n');
+  const before = [tree(a), tree(b)];
+  const ctx = ctxOf(start(b, 'mv1', 'resume'));
+  assert.match(ctx, /next open row: [^\n]*Second thing/);
+  assert.ok(ctx.includes(JSON.stringify(join(a, '.litmuse', 'handoff', 'latest.md'))), 'it says where the note lies');
+  assert.doesNotMatch(ctx, /NOTE-OF-B/, 'another session wrote that one');
+  for (const ws of [b, a, b]) assert.doesNotMatch(ctxOf(start(ws, 'mv1', 'resume')), /next open row: |NOTE-OF-B/, 'said once');
+  assert.deepEqual([tree(a), tree(b)], before);
+});
+
+test('a moved session takes a note it wrote itself, and leaves one that names another session or none', () => {
+  for (const [line, mine] of [['session: mv2', true], ['session: someone-else', false], ['Status: in-progress', false]]) {
+    const [a, b] = [workspace(), workspace()];
+    start(a, 'mv2', 'startup');
+    note(a, `# Handoff: cache\n\n${line}\n\nRun npm test first\n`);
+    assert.equal(/Run npm test first/.test(ctxOf(start(b, 'mv2', 'resume'))), mine, line);
+  }
+});
+
+test('a sub folder of the same project is no other folder', () => {
+  const a = workspace();
+  const sub = join(a, 'src');
+  for (const dir of [join(a, '.git'), sub]) mkdirSync(dir);
+  start(a, 'mv3', 'startup');
+  note(a, '# Handoff\n\nsession: mv3\n\nNOTE-OF-ROOT\n');
+  note(sub, '# Handoff\n\nNOTE-OF-SUB\n');
+  const ctx = ctxOf(start(sub, 'mv3', 'resume'));
+  assert.match(ctx, /NOTE-OF-SUB/);
+  assert.doesNotMatch(ctx, /NOTE-OF-ROOT/);
+  assert.match(ctxOf(start(workspace(), 'mv3', 'resume')), /NOTE-OF-ROOT/, 'a real move still finds the note at the project root');
+});
+
+test('the kept folders last 30 days, stay out of the project and never go through a link', () => {
+  const ws = workspace();
+  const folders = join(STATE_HOME, 'litmuse', 'folders');
+  start(ws, 'old1', 'startup');
+  start(ws, 'new1', 'startup');
+  const past = new Date(Date.now() - 31 * 24 * 3600 * 1000);
+  utimesSync(join(folders, 'old1.json'), past, past);
+  start(ws, 'new2', 'startup');
+  assert.deepEqual(['old1', 'new1', 'new2'].map((id) => existsSync(join(folders, `${id}.json`))), [false, true, true]);
+  assert.deepEqual(readdirSync(ws), []);
+  const elsewhere = mkdtempSync(join(tmpdir(), 'litmuse-elsewhere-'));
+  rmSync(folders, { recursive: true });
+  symlinkSync(elsewhere, folders);
+  assert.equal(start(ws, 'new3', 'startup').code, 0);
+  assert.deepEqual(readdirSync(elsewhere), []);
+  rmSync(folders);
 });
