@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.23 — 2026-12-30
 
 - A session you go on with in another folder (`muse resume <id>` typed there) now finds the handoff note it left in the first folder, shows it to the agent once, and is not asked for a second handoff. Before, the note was missed, the request came again, and a note another session had left in the new folder could be read as its own. The first folder and its note stay as they are.
 - The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
