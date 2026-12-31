@@ -211,7 +211,7 @@ function detectTrailing(prompt) {
 // route. `/start-work` has its own start above, and a plain `/rules` is Muse's own command.
 const CALL_AT_START = /^\/(litmuse:)?([a-z-]+)(?=$|\s)/;
 const CALLS = /(?:^|\s)\/(litmuse:)?([a-z-]+)(?=[,.!?;:)]*(?:\s|$))/g;
-const QUOTED = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<=^|[\s(])'[^'\n]*'(?=$|[\s,.!?;:)])/gu;
+const QUOTED = /^[ \t]*>[^\n]*|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<=^|[\s(])'[^'\n]*'(?=$|[\s,.!?;:)])/gmu;
 const calledSkill = ([, prefix, id]) => (SKILL_IDS.has(id) && id !== 'start-work' && (prefix || id !== 'rules') ? id : null);
 function detectNamed(prompt) {
   const closing = closingWord(prompt);

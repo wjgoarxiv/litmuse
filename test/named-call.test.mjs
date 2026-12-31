@@ -101,7 +101,7 @@ test('a name in mid-sentence, quotes or code, an unknown name and another plugin
 
 test('a closing lit keeps lit-loop when the name is quoted, in code, a path, unknown, or one of several', () => {
   for (const text of [
-    'explain "use /lit-team here" lit', "explain '/lit-team x' lit", 'explain `/lit-team` lit', '```\n/lit-team\n```\nexplain it lit', 'see /lit-team/notes.md lit',
+    'explain "use /lit-team here" lit', "explain '/lit-team x' lit", 'explain `/lit-team` lit', '> use /lit-team here\nexplain that lit', 'explain this lit\n> /lit-team x\nplease lit', '```\n/lit-team\n```\nexplain it lit', 'see /lit-team/notes.md lit',
     'fix the /rules endpoint lit', '/other:lit-team fix it lit', 'compare /lit-team and /review-work lit', "don't touch the team, it's fine lit",
   ]) assert.equal(detectRoute(text)?.route, 'lit-loop', text);
   assert.equal(detectRoute("don't guess, use /lit-team, it's big lit")?.route, 'lit-team', 'an apostrophe opens no quote');
