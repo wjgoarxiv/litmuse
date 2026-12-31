@@ -166,7 +166,7 @@ changed, the one thing to do, and the text to type. `lit now detail` opens the b
 
 Write a plan with `lit plan <task>` and answer `yes`. LitMuse first saves a copy of your project files, then Muse works through
 the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or write outside the
-project. Those steps are skipped and listed in the report, ready for you to run yourself.
+project, and it commits only on a branch that the plan names for it. Those steps are skipped and listed in the report, ready for you to run yourself.
 
 If you don't like the result, run the restore line from the report. Three limits are good to know. The guard is one of the
 hooks, so it works only once you have approved them. It is no sandbox, so a script that was already in your project can
