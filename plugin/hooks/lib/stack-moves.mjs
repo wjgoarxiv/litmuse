@@ -5,7 +5,7 @@
 // moves the task count; a reviewer spawned during review-work marks its lane running. Best effort, like every stack write.
 import { readFileSync, statSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { safeId, workspaceOf } from './common.mjs';
+import { blockedRows, safeId, workspaceOf } from './common.mjs';
 import { FILE_TOOLS, SHELL_TOOLS } from './policy.mjs';
 import { REVIEW_LANES, applyStackEvent, readStack, resolveProjectStateRoot, writeStack } from './workflow-stack.mjs';
 
@@ -30,7 +30,7 @@ function planCount(root, plan) {
     if (statSync(file).size > 256 * 1024) return null;
     const text = readFileSync(file, 'utf8');
     const total = (text.match(/^- \[[ xX]\] /gmu) ?? []).length;
-    return total ? { n: (text.match(/^- \[[xX]\] /gmu) ?? []).length, total } : null;
+    return total ? { n: (text.match(/^- \[[xX]\] /gmu) ?? []).length, total, blocked: blockedRows(text).length } : null;
   } catch {
     return null;
   }

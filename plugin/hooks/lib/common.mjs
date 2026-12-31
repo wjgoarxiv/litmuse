@@ -401,3 +401,18 @@ export function rowNote(line) {
   const hit = NOTE_AT_START.exec(masked) ?? NOTE_AFTER_SENTENCE.exec(masked);
   return hit ? { kind: hit[1], reason: String(line).slice(hit[0].length).trim() } : null;
 }
+
+// The open rows of a plan that carry such a note, or the mark on the row itself: the card counts them, it never shows a reason.
+const MARK_ON_ROW = /^- \[ \] \d+\.\s*(?:BLOCKED|IMPOSSIBLE)\s*:/iu;
+export function blockedRows(text) {
+  const rows = [];
+  let fenced = false;
+  let open = null;
+  for (const line of String(text).split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; continue; }
+    if (fenced) continue;
+    if (/^- \[[ xX]\] /.test(line)) open = line.startsWith('- [ ]') ? line : null;
+    if (open && (MARK_ON_ROW.test(line) || rowNote(line))) { rows.push(open); open = null; }
+  }
+  return rows;
+}

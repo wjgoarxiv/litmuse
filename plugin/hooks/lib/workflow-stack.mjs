@@ -194,6 +194,9 @@ export const applyStackEvent = (stack, event, now = new Date()) => {
       const value = countOf(fields[key]);
       if (value !== undefined) frame[key] = value;
     }
+    // Blocked rows belong to the count they were read with: a new count brings its own or has none.
+    if (countOf(fields.blocked)) frame.blocked = fields.blocked;
+    else if (countOf(fields.n) !== undefined) delete frame.blocked;
     if (STAGE_UNITS.includes(fields.unit)) frame.unit = fields.unit;
     if (typeof fields.done === 'boolean') frame.done = fields.done;
     const plan = planRef(fields.ref);
