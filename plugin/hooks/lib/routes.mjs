@@ -180,7 +180,7 @@ export function detectRoute(prompt) {
   if (typeof prompt !== 'string') return null;
   // One matcher for every status word, before the word table: a task that only begins with one stays a task.
   if (statusRoute(prompt)) return { route: 'lit-adhd', keyword: 'now', bare: false, resume: false, restart: false, trailing: false };
-  return detectLeading(prompt) ?? detectTrailing(prompt);
+  return detectLeading(prompt) ?? detectNamed(prompt) ?? detectTrailing(prompt);
 }
 
 // A standalone `lit` or `LIT` as the last word of the prompt ("Hello! lit") activates lit-loop with the earlier text as
@@ -188,16 +188,41 @@ export function detectRoute(prompt) {
 // the same way, as it would at the start; one closing `.`, `!` or `?` may follow it. Only a word of its own counts: a `lit` inside a word (literal, split), after a path or URL
 // character (lit-plan.md, /x/lit/y), in quotes, in a code span or fence, or followed by more text does not.
 const TRAILING_LIT = /(?:^|\s)(lit|LIT|lit-loop|LIT-LOOP|litwork|LITWORK|lit-hijack|LIT-HIJACK)[.!?]?\s*$/;
-function detectTrailing(prompt) {
+const withoutLast = (text) => text.replace(/\S+\s*$/u, '');
+// The closing activation word in lower case and the prompt with its code taken out, or null.
+function closingWord(prompt) {
   const withoutFences = prompt.replace(/```[\s\S]*?```/g, ' ');
   if (withoutFences.includes('```')) return null;
   const text = withoutFences.replace(/`[^`\n]*`/g, ' ');
-  const word = TRAILING_LIT.exec(text)?.[1];
+  const word = TRAILING_LIT.exec(text)?.[1]?.toLowerCase();
+  return word ? { word, text } : null;
+}
+function detectTrailing(prompt) {
+  const word = closingWord(prompt)?.word;
   if (!word) return null;
-  const lower = word.toLowerCase();
-  const task = prompt.replace(/\S+\s*$/u, '');
-  if (lower === 'lit') return { route: 'lit-loop', keyword: null, bare: false, resume: false, restart: false, trailing: true, task };
-  return { route: lower, keyword: lower, bare: false, resume: false, restart: false, trailing: true, task };
+  const task = withoutLast(prompt);
+  if (word === 'lit') return { route: 'lit-loop', keyword: null, bare: false, resume: false, restart: false, trailing: true, task };
+  return { route: word, keyword: word, bare: false, resume: false, restart: false, trailing: true, task };
+}
+
+// A skill called by its name: `/lit-team …` or `/litmuse:lit-team …` at the start, or one such name anywhere in a prompt
+// that closes with `lit`. `named` marks the hit; without the closing `lit` the prompt hook sends the banner alone. Several
+// names, or a name in quotes or code, leave a closing `lit` on lit-loop, and a closing run word (`litwork`) runs its own
+// route. `/start-work` has its own start above, and a plain `/rules` is Muse's own command.
+const CALL_AT_START = /^\/(litmuse:)?([a-z-]+)(?=$|\s)/;
+const CALLS = /(?:^|\s)\/(litmuse:)?([a-z-]+)(?=[,.!?;:)]*(?:\s|$))/g;
+const QUOTED = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<=^|[\s(])'[^'\n]*'(?=$|[\s,.!?;:)])/gu;
+const calledSkill = ([, prefix, id]) => (SKILL_IDS.has(id) && id !== 'start-work' && (prefix || id !== 'rules') ? id : null);
+function detectNamed(prompt) {
+  const closing = closingWord(prompt);
+  if (closing && closing.word !== 'lit') return null;
+  const hit = (route, task) => ({ route, keyword: null, bare: false, resume: false, restart: false, trailing: Boolean(closing), named: true, task: closing ? withoutLast(task) : task });
+  const text = prompt.trimStart();
+  const first = CALL_AT_START.exec(text);
+  if (first) return calledSkill(first) && hit(calledSkill(first), text.slice(first[0].length).trimStart());
+  if (!closing) return null;
+  const names = new Set([...closing.text.replace(QUOTED, ' ').matchAll(CALLS)].map(calledSkill).filter(Boolean));
+  return names.size === 1 ? hit([...names][0], prompt) : null;
 }
 
 function detectLeading(prompt) {

@@ -266,7 +266,7 @@
           "node",
           "hooks/session-start.mjs",
           "--digest",
-          "82709dcfd204b3a7"
+          "8c331860edb4ccf2"
         ],
         "timeoutMs": 5000
       },
@@ -277,7 +277,7 @@
           "node",
           "hooks/user-prompt-submit.mjs",
           "--digest",
-          "bcf1dad501f27a89"
+          "0f2bdb85376d03ea"
         ],
         "timeoutMs": 110000,
         "statusMessage": "LitMuse route check"
@@ -289,7 +289,7 @@
           "node",
           "hooks/pre-tool-use.mjs",
           "--digest",
-          "8af09dae387d82f8"
+          "2eb2464635a52f93"
         ],
         "timeoutMs": 5000
       },
@@ -300,7 +300,7 @@
           "node",
           "hooks/post-tool-use.mjs",
           "--digest",
-          "2ffc563e3e1b96d6"
+          "1a6f173d1f9b3acb"
         ],
         "timeoutMs": 5000
       },
@@ -311,7 +311,7 @@
           "node",
           "hooks/post-tool-use-failure.mjs",
           "--digest",
-          "4929c323aab83c16"
+          "a43c2dd08861c72e"
         ],
         "timeoutMs": 5000
       },
@@ -322,7 +322,7 @@
           "node",
           "hooks/stop.mjs",
           "--digest",
-          "5b2d8c7b2e6d9b11"
+          "807b4624dfc18563"
         ],
         "timeoutMs": 100000
       },
@@ -333,7 +333,7 @@
           "node",
           "hooks/subagent-start.mjs",
           "--digest",
-          "53d8f3a63bd536ce"
+          "c6002cacdb21397f"
         ],
         "timeoutMs": 5000
       },
@@ -344,7 +344,7 @@
           "node",
           "hooks/subagent-stop.mjs",
           "--digest",
-          "375d364b28a5731f"
+          "d87cfc3519669570"
         ],
         "timeoutMs": 5000
       },
@@ -355,7 +355,7 @@
           "node",
           "hooks/session-end.mjs",
           "--digest",
-          "4789b1305d80aa19"
+          "bf2254c2d2f55bc6"
         ],
         "timeoutMs": 5000
       },
@@ -366,7 +366,7 @@
           "node",
           "hooks/pre-compact.mjs",
           "--digest",
-          "d340ae9f7f014884"
+          "1d0f92b4864a8830"
         ],
         "timeoutMs": 5000
       }

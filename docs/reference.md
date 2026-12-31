@@ -53,6 +53,11 @@ gets the same goal question as `lit fix the login redirect`, with "fix the login
 words behave like this too: `fix the login redirect lit-loop` runs lit-loop and `add a --json flag litwork` runs
 litwork, just as they would at the start.
 
+You can also call a skill by its name: `/lit-team split the migration` (or `/litmuse:lit-team …`) lights the banner and the
+card with that name. With `lit` at the end, as in `/lit-team split the migration lit` or
+`split the migration with /lit-team lit`, LitMuse also gives Muse the instructions of that skill.
+A plain `/rules` is Muse's own command; type `/litmuse:rules` for the skill.
+
 **The full workflow.** For a bigger job, go one step at a time. Each step leaves a file the next step reads,
 and you can skip any step you do not need.
 

@@ -148,7 +148,8 @@ function activation(hit, payload, planned = false, crucible = null) {
 // any failure leaves the single route alone.
 function skillPlanFor(hit, hatch) {
   try {
-    if (hit.bare || hit.resume || (!hatch && typeof hit.task !== 'string')) return null;
+    // A skill called by its name brings its own instructions and no other skill's.
+    if (hit.bare || hit.resume || hit.named || (!hatch && typeof hit.task !== 'string')) return null;
     const companions = hatch ? [] : matchedSkills(hit.task, ROUTE_INTENTS);
     return buildSkillPlan({ primary: hit.route, companions, forced: hatch, task: hit.task ?? '' });
   } catch {
@@ -671,13 +672,17 @@ function main(input) {
   const judging = crucibleLabel(crucible) !== null;
   const active = hit.restart ? null : liveRoute(previous);
   // start-work is always sent in full: its prompt carries the write grant and names the plan to run.
-  const continues = active && (hit.bare || hit.resume || (hit.trailing && !hit.keyword) || (hit.route === active && active !== 'start-work' && !judging));
+  const continues = active && (hit.bare || hit.resume || (hit.trailing && !hit.keyword && !hit.named) || (hit.route === active && active !== 'start-work' && !judging));
+  // A skill called by its name without `lit` lights the banner and the card; its text is left to Muse, so none is sent here.
+  const bannerOnly = hit.named && !hit.trailing;
+  const light = (word, label) => emitContext('UserPromptSubmit', banner(word, label).join('\n'));
   if (continues) {
     // `lit continue` with a side frame on top closes the side and resumes the paused spine.
     const frame = hit.resume ? stackContinue(payload) : null;
     const route = frame?.skill ?? active;
     writeSession(payload, { ...previous, route, turnId, pauseRequested, pauseTyped });
     recordRoute(payload, { route, keyword: hit.keyword ?? null, kind: 'continue' });
+    if (bannerOnly) return light('LIT CONTINUES', route);
     emitContext('UserPromptSubmit', withProse(payload, route === 'start-work'
       ? withRun(resumeNote(resumablePlan(workspaceOf(payload), approvedPlan(previous)), true, payload), previous?.run, true)
       : continueNote(route) + (frame && frame.skill !== active ? ` Resumed the paused ${frame.skill}${frame.stage ? ` at ${frame.stage}` : ''}${stackCount(frame)}; the interjected work is closed.` : '')));
@@ -696,6 +701,7 @@ function main(input) {
     } else if (previous) {
       writeSession(payload, { route: null, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested: false });
     }
+    if (bannerOnly) return light('LIT IGNITED', `${hit.route} · ${crucibleLabel(crucible)}`);
     emitContext('UserPromptSubmit', withProse(payload, activation(hit, payload, false, crucible)));
     return;
   }
@@ -740,6 +746,7 @@ function main(input) {
   writeSession(payload, { route: hit.route, turnId, activatedAt: Date.now(), stopHeldFor: null, pauseRequested, ...(pauseTyped ? { pauseTyped } : {}), ...keepRun, ...(planned ? { skillPlan: planned } : {}), ...workflowAsk });
   if (!notFound) stackStart(payload, hit.route, runPlan ? { plan: runPlan } : undefined, hit.restart);
   recordRoute(payload, { route: hit.route, keyword: hit.keyword ?? null, kind: 'ignite', plan: notFound ? earlier : runPlan, activatedAt: Date.now(), skills: skillPlanIds(skillPlan) });
+  if (bannerOnly) return light('LIT IGNITED', hit.route);
   const loopGoal = loopGoalNote(hit, payload);
   let cores = null;
   try { cores = skillPlan ? coresBlock(skillPlan) : null; } catch { /* the plan stands without its cores */ }

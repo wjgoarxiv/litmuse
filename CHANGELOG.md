@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A LitMuse skill you call by its name, such as `/lit-team` or `/litmuse:lit-team`, now lights the LIT banner and the card with that name. Before, only `/lit`, `/start-work`, `/review-plan` and the `lit now` names did. A plain `/rules` stays Muse's own command.
+- With `lit` at the end, a skill you name in the prompt (`/lit-team split the migration lit`) now runs. Before, Muse got the instructions of lit-loop.
+- The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
+
 ## 1.1.23 — 2026-12-30
 
 - A session you go on with in another folder (`muse resume <id>` typed there) now finds the handoff note it left in the first folder, shows it to the agent once, and is not asked for a second handoff. Before, the note was missed, the request came again, and a note another session had left in the new folder could be read as its own. The first folder and its note stay as they are.
