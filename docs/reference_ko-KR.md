@@ -550,6 +550,10 @@ Muse는 5시간, 주간 한도를 파일로 남기지 않으므로 카드에는 
 - **조용한 도우미.** 10분 동안 활동이 없는 레인은 호박색으로 바뀌며 `quiet for 12m`과 `wake it?`가 붙습니다.
 - **인계.** 이 프로젝트의 자동 인계가 켜져 있는 동안은 `handoff@60%`, 저장된 설정이 맞지 않으면 `handoff ⚠`입니다.
 - **클럽.** `litmuse invite @id` 뒤에 `config club on`이면 카드는 금색이고 `★ club`이 붙습니다.
+- **불꽃 말.** Muse가 일하고 있고 경로에 기록된 단계가 없으면, 윗줄의 `LIVE` 자리에 불꽃 말(`KINDLING`, `FANNING THE FLAMES`)이
+  나옵니다. 말은 10초마다 바뀌고 자리에 맞는 것만 씁니다. 단계 이름과 `YOUR TURN`, `DONE`, 오류 표시는 그대로입니다.
+  `litmuse config spinner off`로 끄면 `LIVE`가 돌아오고, 업데이트해도 고른 값이 남습니다. Muse에는 작업 중 문구를 바꾸는
+  설정이 없어서 Muse 자체 화면에는 지금 이 말을 띄울 수 없습니다. 다른 터미널에 띄운 이 카드에서만 보입니다.
 - **설정.** `config look`, `motion`, `accent`, `appearance`, `band`가 카드를 정합니다(`LITMUSE_CARD`, `LITMUSE_MOTION`,
   `LITMUSE_ACCENT`, `LITMUSE_HUD_APPEARANCE`가 있으면 그쪽이 이깁니다). 밝은 appearance는 테두리 장면을 끕니다.
   `NO_COLOR`, `TERM=dumb`, UTF-8이 아닌 로캘에서는 색 이스케이프를 내지 않고, `NO_COLOR`는 강제한 색 깊이보다 앞섭니다.
@@ -823,6 +827,7 @@ LitMuse의 것입니다.
 | `agentFile` | on, off | Muse 규칙 파일의 블록, 바로 |
 | `look`, `motion`, `glyphs` | auto/framed/plain, full/subtle/off, auto/round/square | 카드. `LITMUSE_CARD`, `LITMUSE_MOTION`, `LITMUSE_GLYPHS`가 있으면 그쪽이 이깁니다 |
 | `accent`, `appearance`, `band` | cyan/violet/pink/orange/green/amber, auto/dark/light, on/off | 카드 강조색, 터미널 밝기 힌트, 작업 사이에 카드를 숨길지 여부 |
+| `spinner` | on, off | Muse가 일하는 동안 테두리 카드의 `LIVE` 자리에 불꽃 말을 띄울지 여부. 처음부터 켜져 있습니다 |
 | `style` | eli5, asd-ste100, off | 다음 세션 시작부터 답 스타일 |
 | `receiptGate`, `verifyNudge`, `parkPing`, `notify` | "턴 앞뒤의 검사" 참고, `notify`: off/finish/finish+sound | 턴 끝 확인, 대기 알림(`on`/`osc777`/`off`), 완료 알림 |
 | `mark` | on, meta, off | 확장 엔진이 만든 파일: 보이는 표시와 메타데이터, 메타데이터만, 둘 다 없음. 다음 세션 시작부터 모델이 엔진마다 `LITCLAUDE_MARK=<값>`을 붙여 실행 |

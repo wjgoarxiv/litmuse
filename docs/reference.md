@@ -568,6 +568,11 @@ log and the run record:
 - **Quiet helper.** A running lane with no activity for 10 minutes turns amber: `quiet for 12m` and `wake it?`.
 - **Handoff.** `handoff@60%` while this project's automatic handoff is on, `handoff ⚠` when the saved setting does not add up.
 - **Club.** After `litmuse invite @id` and with `config club on`, the card is gold with `★ club`.
+- **Fire words.** While Muse works and the route records no stage, the top edge says a fire word (`KINDLING`, `FANNING THE
+  FLAMES`) where it said `LIVE`. The word changes every ten seconds, and only words that fit are used. Stage names and
+  `YOUR TURN`, `DONE` or an error stay as they are. `litmuse config spinner off` brings `LIVE` back, and an update keeps your
+  choice. Muse's own window cannot show these words today, because Muse has no setting for its working text; you see them
+  only on this card, in a second terminal.
 - **Settings.** `config look`, `motion`, `accent`, `appearance` and `band` set the card (`LITMUSE_CARD`, `LITMUSE_MOTION`,
   `LITMUSE_ACCENT`, `LITMUSE_HUD_APPEARANCE` win when set). A light appearance keeps the framed scene off. `NO_COLOR`,
   `TERM=dumb` and a locale that is not UTF-8 draw no colour escapes, and `NO_COLOR` wins over a forced depth.
@@ -864,6 +869,7 @@ exits 64 and changes nothing.
 | `agentFile` | on, off | the block in Muse's rules file, at once |
 | `look`, `motion`, `glyphs` | auto/framed/plain, full/subtle/off, auto/round/square | the card; `LITMUSE_CARD`, `LITMUSE_MOTION`, `LITMUSE_GLYPHS` win when set |
 | `accent`, `appearance`, `band` | cyan/violet/pink/orange/green/amber, auto/dark/light, on/off | card accent, terminal appearance hint, and whether the card shows between tasks |
+| `spinner` | on, off | fire words on the framed card in place of `LIVE` while Muse works; on from the start |
 | `style` | eli5, asd-ste100, off | the answer style from the next session start |
 | `receiptGate`, `verifyNudge`, `parkPing`, `notify` | see "Checks around a turn"; `notify`: off/finish/finish+sound | the turn-end checks, wait notice (`on`/`osc777`/`off`) and finish notice |
 | `mark` | on, meta, off | files the extension engines make: visible mark and metadata, metadata only, or neither; from the next session start, the model runs each engine with `LITCLAUDE_MARK=<value>` |

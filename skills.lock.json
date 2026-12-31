@@ -744,6 +744,7 @@
     "lib/doctor.mjs",
     "lib/evidence.mjs",
     "lib/extensions.mjs",
+    "lib/fire-words.mjs",
     "lib/flags.mjs",
     "lib/framed-card.mjs",
     "lib/glyphs.mjs",

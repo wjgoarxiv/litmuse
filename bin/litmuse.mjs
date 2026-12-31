@@ -48,8 +48,8 @@ Commands
   models       List the models and effort tiers your Muse catalog offers
   hud          Show the recommended /hud and /theme preset
   config       Show every setting, or change one: config <key> <value> (autonomy, agentFile, mark, look,
-               motion, accent, appearance, band, notify, style, receiptGate, verifyNudge, parkPing,
-               club, permissionMode, autoHandoff, autoHandoffDefault)
+               motion, spinner, accent, appearance, band, notify, style, receiptGate, verifyNudge,
+               parkPing, club, permissionMode, autoHandoff, autoHandoffDefault)
   evidence     [--tab criteria|lanes|gates] [--json]: read-only view of goal criteria, lanes and gates
   restore      <run id> [--exact]: put the project back as it was when a zero-touch run began (run it there)
   style        eli5 | asd-ste100 | off | status: the answer style LitMuse adds to every session
