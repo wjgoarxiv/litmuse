@@ -2,62 +2,41 @@
 
 <h1 align="center">LitMuse</h1>
 <p align="center"><strong>Keep the work lit.</strong></p>
-
-<p align="center">LitMuse is an add-on for Muse Code. It makes Muse check its own work before it says "done", and leaves a note so the next session starts where this one stopped.</p>
-
-<p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litmuse"><img src="https://img.shields.io/npm/v/@litfamily/litmuse?color=FF6337&amp;label=npm" alt="npm version" /></a>
-<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
-<a href="https://github.com/wjgoarxiv/litmuse/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litmuse?style=flat" alt="GitHub stars" /></a>
-</p>
-
-You ask Muse for a feature. It writes the code and says it is finished, and a day later you find the tests
-never ran. You open a new session and explain the whole project again.
-
-With LitMuse you add `lit` to the same request. Muse first writes down what "finished" means for this task,
-adds a test that fails, makes it pass, and ends by telling you what it checked and what it could not. When you
-stop, type `lit handoff`. Muse saves a note, and in the next session `lit now` tells you where to pick up.
-
-<p align="center"><a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#what-you-see">Showcase</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md">Reference</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#safety">Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
-
-<p align="center"><img src="./docs/assets/readme/demo.webp" width="960" alt="A silent loop of Muse Code with a second pane running `litmuse status --card --watch`, in eight captioned steps. After the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot;, the reply opens with LIT IGNITED · lit-loop and the card lights its map at PIN. Writing the test moves it to RED, the fix moves it to GREEN, and the passing test with node greet.js --shout Ada printing HELLO, ADA! moves it to VERIFY. A second reader, lit-verifier, shows up as a lane on the card and finishes, and the summary lists what was checked." /></p>
-
-The loop above is one request from start to finish. Muse works in the upper pane. In the lower one, LitMuse's card names the route, moves along its map as the test fails and then passes, and shows the second reader while it checks the result.
-
-<p align="center"><sub>The card is LitMuse's own output, filmed with an earlier release, so it looks a little different today. The Muse screen around it is redrawn, and the last scene is fifteen minutes later.</sub></p>
+<p align="center">LitMuse is an add-on for Muse Code, Meta's terminal coding agent. Write <code>lit</code> before a request, and Muse tests its work and tells you what it checked. Its scripts and helper agents run only after you approve them.</p>
 
 ## Install
-
-You need Node.js 20 or newer and Muse Code, signed in once. Run this from any folder:
 
 ```bash
 npx @litfamily/litmuse@latest install
 ```
 
-The installer shows every place it will write to, then asks up to four short questions.
+Run it once, from any folder. You need Node.js 20 or newer, and Muse Code, signed in once.
 
-| Question | Enter means | What it is about |
-| --- | --- | --- |
-| Approvals | No | Let Muse run LitMuse's 10 hooks and 11 agents |
-| Rules file | Yes | A short LitFamily block in Muse's own rules file |
-| Auto handoff | Keeps your setting (off at first; 40% is a good start) | At what share of the context LIT writes a handoff note, off to 99% |
-| Extensions | No | The 17 skills that make decks, documents, sheets, figures, web pages, films and 3D scenes |
+- **Look first:** `npx @litfamily/litmuse@latest install --dry-run` prints the plan and writes nothing.
+- **Take it out:** `npx @litfamily/litmuse@latest uninstall` removes what LitMuse added to Muse.
 
-**Press `y` at Approvals.** Muse runs a plugin's hooks and agents only after you approve them, and the word `lit` is
-read by a hook. Without the approval the skills and commands are there, but a plain `lit` request, the run guard and the
-handoff note stay off.
+**Then do this:**
+
+1. **Press `y` at the question "Approvals".** Enter means **No** there. LitMuse works through hooks, small scripts that
+   Muse starts at certain moments, and one of them reads the word `lit`. Muse runs none of them before you approve them, so
+   after a No the word `lit` stays off.
+2. Answer up to three more questions. Enter adds a short LitFamily block to Muse's own rules file, leaves the automatic
+   handoff note as it is (off at first), and says **No** to the 17 extra skills. If you have no icon font, the installer
+   adds a small one without asking (macOS and Linux).
+3. Quit Muse and start it again.
+4. Open a project and put `lit` in front of your next request.
 
 <p align="center"><img src="./docs/assets/showcase/install-ask.webp" width="820" alt="The first install question, LIT 1/3, Approvals [y/N]: Muse runs plugin hooks and agents only after you approve them; Yes approves these 21 (10 hooks, 11 agents) now, No prints the commands for later. Two buttons, with No as the default, and a key line where l lists all 21." /></p>
 
-Said No? Run the same line again and press `y`, or run the `muse plugins approve …` lines it printed. After an update Muse
-asks again for the agents, and for any hook whose code changed. Then quit Muse and start it again.
+Pressed Enter too fast? Run the install line again and press `y`. **After an update you are asked again:** for all the
+agents, and for every hook whose code changed. Until you say yes, those stay off.
 
-Want to look first? `npx @litfamily/litmuse@latest install --dry-run` prints the plan and writes nothing. The reference
-has [each install step and where it writes](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-install-does) and
-[every switch](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#install-switches).
+[Each question and what Enter does](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#install-questions) ·
+[each place the installer writes to](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-install-does) ·
+[every switch](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#install-switches)
 
-If you would rather have a coding agent do it, paste it the prompt below. It shows you what would change and waits for
-your yes. The approvals stay with you.
+You can also hand the job to a coding agent. Paste it the prompt below. It shows you what would change and waits for your
+yes. The approvals stay with you.
 
 <details>
 <summary>Install prompt for a coding agent</summary>
@@ -94,53 +73,115 @@ Use only the official npm package @litfamily/litmuse; add no other source, excep
 
 </details>
 
+<p align="center">
+<a href="https://www.npmjs.com/package/@litfamily/litmuse"><img src="https://img.shields.io/npm/v/@litfamily/litmuse?color=FF6337&amp;label=npm" alt="npm version" /></a>
+<a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+<a href="https://github.com/wjgoarxiv/litmuse/stargazers"><img src="https://img.shields.io/github/stars/wjgoarxiv/litmuse?style=flat" alt="GitHub stars" /></a>
+</p>
+
+<p align="center"><a href="#install">Install</a> &nbsp; <a href="#what-you-see">What you see</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="#limits">Limits</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md">Reference</a> &nbsp; <a href="https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#safety">Safety</a> &nbsp; <a href="./README_ko-KR.md">한국어</a></p>
+
+## What you see
+
+**Before.** You ask Muse for a feature. It writes the code and says it is finished. A day later you find that the tests
+never ran. In a new session you explain the whole project again.
+
+**With `lit`.** You send the same request with one word in front. Muse first writes down what "finished" means for this
+task. It adds a test that fails, changes the code, and runs the test again. The reply ends with what Muse checked and what
+it could not check.
+
+Here is one whole request. Muse works in the upper pane. The lower pane is a second terminal with LitMuse's status card,
+which follows the work step by step:
+
+<p align="center"><img src="./docs/assets/readme/demo.webp" width="960" alt="A silent loop of Muse Code with a second pane running `litmuse status --card --watch`, in eight captioned steps. After the prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot;, the reply opens with LIT IGNITED · lit-loop and the card lights its map at PIN. Writing the test moves it to RED, the fix moves it to GREEN, and the passing test with node greet.js --shout Ada printing HELLO, ADA! moves it to VERIFY. A second reader, lit-verifier, shows up as a lane on the card and finishes, and the summary lists what was checked." /></p>
+
+<p align="center"><sub>The film shows an earlier release and stops while the card is at VERIFY. The card is LitMuse's own output. The Muse screen around it is redrawn, and the last scene is fifteen minutes later.</sub></p>
+
 ## Quick start
 
-Open Muse in a project with `muse` and write your request the way you always do. Put `lit` at the start or at the end:
+Open Muse in a project with `muse` and write your request the way you always do, with `lit` at the start or at the end:
 
 ```text
 lit fix the date parsing bug in src/dates.js, with a test
 ```
 
-The reply opens with `🔥 LIT IGNITED · lit-loop 🔥`. Muse writes a test that fails, fixes the bug, runs the test again, and
-ends by telling you what it checked and what it could not.
+The reply opens with `🔥 LIT IGNITED · lit-loop 🔥` and ends with a short report. Most days this is all you need. These are
+the other words worth knowing:
 
-Lost track while it works? Type `lit now`, or just ask "what should I do now?". You get a short answer in your language:
-where this session stands, what is happening, and what you do next, which is often nothing. The work goes on.
+| Type this | What you get |
+| --- | --- |
+| `lit plan <task>` | A written plan in `plans/`. No code changes until you answer `yes` |
+| `lit review` | A review from five angles, problems first |
+| `lit research <question>` | An answer with its sources |
+| `lit handoff` | What was built, how it was checked and what is left, saved to a file |
+| `lit now` | Where the work stands and what you do next, which is often nothing |
+| `lit cancel` | The run stops |
 
-When you stop for the day, type `lit handoff`. Next time, `lit now` in a new session shows the one thing to pick up across
-your recent sessions. `lit adhd` is the same word.
+Without `lit`, no LitMuse workflow starts and Muse works as usual. There are two exceptions. Ask only "what should I do now?"
+and you get the `lit now` answer. And if you installed one of the [extensions](#extensions), Muse can get
+[a hint that it fits your request](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#suggestions-without-lit).
 
-A request without `lit` runs as plain Muse Code. LitMuse adds something in two cases only: you ask
-where things stand, or it has a [hint about an extension you installed](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#suggestions-without-lit).
-
-## What you can type
-
-Most days `lit <task>` is all you need. For a bigger job, go step by step; each step leaves a file the next one reads.
-
-| When you want to… | Type | What you get |
-| --- | --- | --- |
-| Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
-| Think before building | `lit plan <task>` | A written plan in `plans/`. No code changes until you answer `yes` |
-| Check a plan before or during a run | `lit crucible` | The likeliest ways the plan fails, or mid-run one verdict: `CONTINUE`, `FIX` or `STOP` |
-| Let a plan run on its own | `yes` to that plan | The whole plan worked through, then one report |
-| Clear up a vague idea | `lit interview <idea>` | Questions until the goal is clear |
-| Have work reviewed | `lit review` | A review from five angles, problems first |
-| Research a question | `lit research <question>` | An answer with its sources |
-| Stop for now | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
-| Know what to do now | `lit now` | Where this session stands and what you do next; in a new session, the one thing to pick up |
-| See all your sessions | `lit now detail` | A board with bars, what is left and what not to forget, then each session |
-
-[More ways to start](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#ways-to-start) · [all 33 skills](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-you-get) ·
+[Every word you can type](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#ways-to-start) ·
 [every command and setting](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#commands-and-settings)
 
-## What you see
+## What it is good at
 
-Every picture here is drawn by LitMuse's own code, from made-up projects. The install picture above was taken with a test
-stand-in for Muse.
+### You decide what runs
 
-**While it works,** the LIT card shows the stage you are in, the next plan row and the helpers running beside it. Muse leaves
-plugins no room on its own screen, so open the card in a second pane, in the same project folder:
+LitMuse brings 10 hooks and 11 helper agents, and each one waits for your approval. Press `l` at the install question to
+read the whole list before you answer. You can also say No and approve them one at a time later, with the
+`muse plugins approve …` lines that the installer prints.
+
+Your yes counts for the code you approved. Each hook carries a fingerprint of its code. If the code on your disk is a
+different one, the hook refuses to run. LitMuse also never updates itself. New code comes only when you run the update, and
+then you are asked again.
+
+You can use a part of LitMuse without approving anything. The skills and commands work right away, for example
+`/lit plan <task>`. The word `lit` on its own, the stop before a push, the saved copy of your files and the automatic
+handoff note need the approved hooks. [What each hook does](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#hooks)
+
+### Let it run while you are away
+
+Type `lit plan <task>`, read the plan, and answer `yes`. LitMuse saves a copy of your project files, and Muse works through
+the plan row by row. LitMuse asks you nothing on the way. It stops Muse from pushing, publishing, tagging, raising a version,
+reading secrets or writing outside the project. Such a step is skipped and written down for you.
+
+At the end you get one report. In this one the plan is complete, and four steps are left for you:
+
+<p align="center"><img src="./docs/assets/showcase/zero-touch-end.webp" width="820" alt="What the Stop hook hands Muse at the end of a run: the plan is complete, four skipped steps (npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags) are listed for you to run yourself, and a restore command puts the project back as it was when the run started." /></p>
+
+<p align="center"><sub>Muse does not show a script's text to you. LitMuse hands it this report, and Muse repeats it word for word.</sub></p>
+
+If you do not like the result, paste the last command of the report into a terminal in the project folder. It puts the saved
+files back as they were when the run began. What it replaces is kept in `.litmuse/restored-over/`.
+
+Four things to know before you walk away:
+
+- The stop before a push and the saved copy work only with approved hooks.
+- Muse's own permission questions can still appear, and one of them can hold the run until you answer.
+- The saved copy needs Git. Without it, LitMuse holds risky steps for your answer at the end.
+- The run commits only when the plan has the line `Run charter: commit on <branch> in <repo>`.
+
+Would you rather be asked each time? `npx @litfamily/litmuse@latest config autonomy ask` collects such steps in one list for
+you to answer. [How both kinds of run work](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#long-runs-that-finish-themselves)
+
+### Stop today, go on tomorrow
+
+Type `lit handoff` before you stop. Muse writes down what was built, how it was checked and what is left, and tells you where
+the file is. Next time, open a new session and type `lit now`. LitMuse looks through your recent sessions, plans and Git, and
+names the one thing to do next:
+
+<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: since the last look, 1 finished and 1 waiting on you; do now, in payments-api, answer that session's question; type nothing, answer in payments-api; why, that session waits for your answer, and if not, it keeps waiting; read 2/2 sessions." /></p>
+
+When a chat gets too long, Muse shortens it by itself. With approved hooks, LitMuse saves a short note just before that and gives
+it back to Muse afterwards. You can have a fuller note earlier: choose a percentage at install or later, 40 is a good start.
+When the chat is that full, Muse writes the note and reminds you to type `/compact`. This automatic handoff note is off until
+you choose ([automatic handoff](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#automatic-handoff)).
+
+### Watch it from a second pane
+
+Muse leaves add-ons no room on its own screen. So LitMuse draws its status card in a second terminal window or pane. Open one
+in the same project folder and run:
 
 ```bash
 npx @litfamily/litmuse@latest status --card --watch
@@ -148,88 +189,91 @@ npx @litfamily/litmuse@latest status --card --watch
 
 <p align="center"><img src="./docs/assets/showcase/card-work.webp" width="820" alt="The LIT card during a start-work run: a stage map with interview and plan ticked and work lit, task 2/4 with next row 3, Update the changelog, two lanes lit-executor and lit-verifier running, a start-work skill pill, the branch main, the plan file and a pixel sunset." /></p>
 
-Press `q` to close it. Inside Muse, `/lit-status` shows the same record as text.
+The card shows the stage, the next step of the plan and the helpers at work, which it calls lanes. Press `q` to close it. The
+frame needs a dark terminal with 256 colours and at least 64 columns. Anywhere else you get the same facts as plain text,
+and so does macOS Terminal.app at first. Inside Muse, `/lit-status` prints them too.
+[More about the card](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#the-status-card)
 
-**When a long run ends,** you get one report: what is done, what is blocked and why, what was skipped, and the line that puts
-your files back. The hook writes it, and Muse repeats it to you word for word.
+<p align="center"><sub>The pictures come from made-up projects and are drawn by LitMuse's own code. The install question was taken with a test program in place of Muse.</sub></p>
 
-<p align="center"><img src="./docs/assets/showcase/zero-touch-end.webp" width="820" alt="What the Stop hook hands Muse at the end of a run: the plan is complete, four skipped steps (npm version patch, git tag v0.3.1, npm publish --access public, git push origin main --tags) are listed for you to run yourself, and a restore command puts the project back as it was when the run started." /></p>
+## It also does this
 
-**When you come back,** `lit now` in a new session reads your recent sessions, plans and Git and answers in about six lines: what
-changed, the one thing to do, and the text to type. `lit now detail` opens the board of all sessions.
+- **Finds the weak spots of a plan.** `lit crucible` says where a plan is likely to fail. Once the work is under way, it
+  answers `CONTINUE`, `FIX` or `STOP`.
+- **Clears up a vague idea.** `lit interview <idea>` asks questions until the goal is clear.
+- **Shows all your sessions.** `lit now detail` puts them on one board, with what is left and what not to forget.
+- **Smooths stiff text.** `lit humanize <file>` reworks Korean or English prose and keeps the facts.
 
-<p align="center"><img src="./docs/assets/showcase/adhd-verdict-en.webp" width="820" alt="litmuse rewind --lang en: since the last look, 1 finished and 1 waiting on you; do now, in payments-api, answer that session's question; type nothing, answer in payments-api; why, that session waits for your answer, and if not, it keeps waiting; read 2/2 sessions." /></p>
+[All 33 skills](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#what-you-get) ·
+[more screens](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#more-screens)
 
-[More screens: the finished card, the inbox, the board of all sessions, the handoff note](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#more-screens)
+### Extensions
 
-## Let it run while you are away
+17 extra skills make files, pictures and 3D scenes. They come from
+[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) in seven families. Ask for a deck with `lit`, and Muse asks
+once whether to install the skill. After your `y` it installs it and makes the deck.
 
-Write a plan with `lit plan <task>` and answer `yes`. LitMuse first saves a copy of your project files, then Muse works through
-the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or write outside the
-project, and it commits only on a branch that the plan names for it. Those steps are skipped and listed in the report, ready for you to run yourself.
-
-If you don't like the result, run the restore line from the report. Three limits are good to know. The guard is one of the
-hooks, so it works only once you have approved them. It is no sandbox, so a script that was already in your project can
-still do whatever its author wrote. And in a project over 500 MB or 50,000 files the copy leaves out the largest folders;
-the run names them, because changes in there cannot be undone.
-
-Prefer to be asked? `npx @litfamily/litmuse@latest config autonomy ask` collects such steps in one list for you to answer.
-[How both runs work](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#long-runs-that-finish-themselves)
-
-## Extensions
-
-Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seven extra families on the
-[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up: ask for a deck
-with `lit`, Muse asks once whether to install the skill, and after your `y` it installs it and makes the deck.
-The `3dscenes` family has no `lit` word of its own: add it with `npx @litfamily/litmuse@latest extensions install --family 3dscenes`, or say yes to the pack at install.
-
-<table>
-<tr><td width="33%" valign="top"><img src="./docs/assets/parity/lit-pptx-deck.png" width="260" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /><br /><b>lit-pptx</b> · a deck</td><td width="33%" valign="top"><img src="./docs/assets/parity/pid-reactor-feed.webp" width="260" alt="P&amp;ID of a reactor feed train with the equipment drawn in its real shape: feed tank TK-101, pump P-101, heater E-101, stirred reactor R-101, control valves TV-201 and LV-101, relief valve PSV-101, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID, pack example</td><td width="33%" valign="top"><img src="./docs/assets/parity/3d-lab-rig.webp" width="260" alt="Photoreal render of a gas hydrate lab rig: a red gas cylinder, a bench with a syringe pump, a gas chromatograph and a view cell in a glass water bath, and a chiller joined to the bath by two black hoses." /><br /><b>3d-plant</b> · a 3D render from a P&amp;ID, pack example</td></tr>
-</table>
+<p align="center"><img src="./docs/assets/parity/lit-pptx-deck.png" width="270" alt="A lit-pptx status deck: KPI row and a column chart of suite growth per wave." /> <img src="./docs/assets/parity/pid-reactor-feed.webp" width="270" alt="P&amp;ID of a reactor feed train with the equipment drawn in its real shape: feed tank TK-101, pump P-101, heater E-101, stirred reactor R-101, control valves TV-201 and LV-101, relief valve PSV-101, a legend and a title block." /> <img src="./docs/assets/parity/3d-lab-rig.webp" width="270" alt="Photoreal render of a gas hydrate lab rig: a red gas cylinder, a bench with a syringe pump, a gas chromatograph and a view cell in a glass water bath, and a chiller joined to the bath by two black hoses." /><br /><sub>A slide from <code>lit-pptx</code>, a plant drawing from <code>lit-schematic</code>, and a 3D render that <code>3d-plant</code> made from such a drawing. The last two are examples from the pack.</sub></p>
 
 | Family | What it makes |
 | --- | --- |
 | `decks` | PowerPoint decks |
 | `documents` | Word reports, proposals and manuscripts |
 | `sheets` | Excel workbooks with live formulas |
-| `figures` | Diagrams, P&IDs and cutaways, plots of your data |
+| `figures` | Diagrams, plant drawings (P&IDs) and plots of your data |
 | `design` | Web pages, and a visual check of a finished one |
 | `video-covers` | Short films and README covers |
-| `3dscenes` | 3D scenes: models, looks, assets, web viewers and checks (rendering needs Blender, which is not installed) |
+| `3dscenes` | 3D models, scenes and web viewers. Rendering needs Blender, which you install yourself |
 
-[Installing by hand, updating and removing them](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#extensions)
+Muse does not offer `3dscenes` by itself. Say yes to the extensions at install, or run
+`npx @litfamily/litmuse@latest extensions install --family 3dscenes`.
+[Installing by hand, updating, removing](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#extensions)
+
+## Limits
+
+- **Muse can still be wrong.** LitMuse makes it test and report. Read the report before you rely on the work.
+- **The stop before a push is no sandbox.** While Muse works through a plan alone, a guard reads each command as text. A script
+  that was already in your project can still do whatever its author wrote.
+- **The saved copy leaves some files out:** files over 5 MB, `node_modules`, `.env` files and keys. In a project over 500 MB or
+  50,000 files it also leaves out the largest folders. The run names them, because changes in there cannot be undone.
+- **Muse passes on what LitMuse says.** Muse shows no text from a hook, so the `lit now` answer and the end report reach you in
+  Muse's own reply.
+- **It is made for the terminal.** In the Muse desktop app a skill you call by name loads. Whether the hooks run there is untested
+  ([the Muse app](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#the-muse-app)).
 
 ## Check, update, remove
 
 ```bash
-npx @litfamily/litmuse@latest doctor      # is everything in place?
-npx @litfamily/litmuse@latest update      # get the newest release
-npx @litfamily/litmuse@latest uninstall   # take out what LitMuse added
+npx @litfamily/litmuse@latest doctor
 ```
 
-A healthy `doctor` ends in `LitMuse doctor: PASS`. `APPROVAL NEEDED` beside a hook or agent means Muse still waits for your
-yes, and the line to run is next to it. LitMuse never updates on its own, since an update can need your approval again.
-Your plans and `.litmuse/` folders stay after an uninstall.
+A healthy `doctor` ends in `LitMuse doctor: PASS`. `APPROVAL NEEDED` beside a hook or agent means that Muse still waits for your
+yes, and the line to run is next to it. To get a new release, run `npx @litfamily/litmuse@latest update` and press `y` at
+Approvals again. To take LitMuse out, run `npx @litfamily/litmuse@latest uninstall`. Your plans and the `.litmuse/` folders in your
+projects hold your own records, so they stay. If something looks wrong, start with
+[troubleshooting](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#troubleshooting).
 
 ## Learn more
 
 | Page | What it covers |
 | --- | --- |
-| [Reference](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md) | Every install switch, the card, handoffs, long runs, all skills, commands and settings |
+| [Reference](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md) | Every install question and switch, the card, long runs, all skills, commands and settings |
 | [Hooks](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#hooks) | What each of the 10 hooks does |
 | [Safety](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#safety) | What LitMuse writes, backs up and refuses |
-| [Troubleshooting](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#troubleshooting) | Warnings from `doctor`, rules and skills from other tools |
-| [The Muse app](https://github.com/wjgoarxiv/litmuse/blob/main/docs/reference.md#the-muse-app) | What works in the desktop app, and what belongs to the terminal |
-| [Status bar preset](./docs/hud-preset.md) | `/hud` and theme settings that suit the card |
+| [Status bar preset](./docs/hud-preset.md) | Settings for Muse's own status bar that suit the card |
 | [Release history](./CHANGELOG.md) | What changed per version |
 
 ## LitFamily
 
-LitMuse is one of eight. Each LitFamily product is made for its own coding agent and works on its own, so install only the one you
-use: [LitClaude](https://github.com/wjgoarxiv/litclaude), [LitHermes](https://github.com/wjgoarxiv/lithermes),
+LitMuse is one of eight. Each LitFamily product is made for its own coding agent and works on its own, so install only the one
+you use: [LitClaude](https://github.com/wjgoarxiv/litclaude), [LitHermes](https://github.com/wjgoarxiv/lithermes),
 [LitCodex](https://github.com/wjgoarxiv/litcodex), [LitOpenCode](https://github.com/wjgoarxiv/litopencode),
 [LitGrok](https://github.com/wjgoarxiv/litgrok), LitMuse, [LitGravity](https://github.com/wjgoarxiv/litgravity)
-and [LitPi](https://github.com/wjgoarxiv/litpi) (for pi and oh-my-pi). The [LitFamily page](https://github.com/wjgoarxiv/litfamily) shows them side by side.
+and [LitPi](https://github.com/wjgoarxiv/litpi) (for pi and oh-my-pi). The [LitFamily page](https://github.com/wjgoarxiv/litfamily)
+shows them side by side.
+
+If LitMuse saves you from explaining the same project twice, a star on GitHub helps other Muse Code users find it. Questions and
+bug reports go to the [issues page](https://github.com/wjgoarxiv/litmuse/issues).
 
 LitMuse is released under the [MIT license](./LICENSE), © LitMuse contributors. It is an independent community project and is not
 affiliated with or endorsed by Meta. The LitMuse and LitFamily names, logos and mascot art are covered by

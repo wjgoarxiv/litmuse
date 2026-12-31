@@ -10,6 +10,7 @@ extensions, what each hook does, and every setting and command.
 - [Ways to start](#ways-to-start)
 - [What you get](#what-you-get)
 - [What install does](#what-install-does)
+  - [Install questions](#install-questions)
   - [Install switches](#install-switches)
 - [More screens](#more-screens)
 - [The status card](#the-status-card)
@@ -69,6 +70,21 @@ and you can skip any step you do not need.
 | 4. Build | `yes` to the plan, or `/start-work` | Muse works through the plan row by row with tests; with no plan, `lit <task>` runs lit-loop |
 | 5. Review | `lit review` | A review in five lanes, findings first |
 | 6. Hand off | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
+
+**What to type for what you want.** Most days `lit <task>` is all you need.
+
+| When you want to… | Type | What you get |
+| --- | --- | --- |
+| Get a task done and checked | `lit <task>` | A failing test, the fix, the check, and a short report |
+| Think before building | `lit plan <task>` | A written plan in `plans/`. No code changes until you answer `yes` |
+| Check a plan before or during a run | `lit crucible` | The likeliest ways the plan fails, or mid-run one verdict: `CONTINUE`, `FIX` or `STOP` |
+| Let a plan run on its own | `yes` to that plan | The whole plan worked through, then one report |
+| Clear up a vague idea | `lit interview <idea>` | Questions until the goal is clear |
+| Have work reviewed | `lit review` | A review from five angles, problems first |
+| Research a question | `lit research <question>` | An answer with its sources |
+| Stop for now | `lit handoff` | What was built, how it was checked and what is left, saved to a file |
+| Know what to do now | `lit now` or `lit adhd` | Where this session stands and what you do next; in a new session, the one thing to pick up |
+| See all your sessions | `lit now detail` | A board with bars, what is left and what not to forget, then each session |
 
 **Words that pick a route.** Start a prompt with `lit`. Plain `lit` runs lit-loop with every skill that fits the task; a word after it picks the route: `lit plan`, `lit review`, `lit review plan`, `lit research`, `lit debug`, `lit handoff`, `lit now`, `lit humanize`.
 
@@ -155,6 +171,21 @@ The closing panel lists what was written and where. This one comes from a test s
 <p align="center"><img src="./assets/showcase/install-done.webp" width="820" alt="The closing panel of the install: five answered steps (install steps, approvals, approved, rules file, extensions not now), then a panel headed LitMuse 1.1.4 is installed that lists the Muse plugin, the bundle, the plugin list, Muse's copy, Muse settings, the receipt, the rules file and the approvals, and three next steps: restart, start, check." /></p>
 
 Inside Muse, `/skills` lists the LitMuse skills and `/plugins` shows the plugin.
+
+### Install questions
+
+The installer shows every place it will write to, then asks up to four short questions, in this order.
+
+| Question | Enter means | What it is about |
+| --- | --- | --- |
+| Approvals | No | Let Muse run LitMuse's 10 hooks and 11 agents |
+| Rules file | Yes | A short LitFamily block in Muse's own rules file |
+| Auto handoff | Keeps your setting (off at first; 40% is a good start) | At what share of the context LIT writes a handoff note, off to 99% |
+| Extensions | No | The 17 skills that make decks, documents, sheets, figures, web pages, films and 3D scenes |
+
+After a No at Approvals the skills and commands are there, but a plain `lit` request, the run guard with its restore point and
+the handoff note stay off, because each of them is a hook. To change your mind, run the install line again and press `y`, or run
+the `muse plugins approve …` lines it printed. Then quit Muse and start it again.
 
 ### Install switches
 
