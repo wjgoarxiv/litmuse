@@ -214,6 +214,17 @@ test('H08 waiting rows and parked steps: parked with open task is NOT YOUR TURN;
   const blockedPlan = planProgress(box.cwd, 'plans/p2.md');
   assert.equal(blockedPlan.allOpenBlocked, true);
 
+  // The run writes the mark on the line below the row; one row without it can still run.
+  const noted = (...rows) => { writeFileSync(join(box.cwd, 'plans', 'p3.md'), `- [x] 1. Done\n${rows.join('\n')}\n`); return planProgress(box.cwd, 'plans/p3.md'); };
+  const allNoted = noted('- [ ] 2. Ship it', '  BLOCKED: needs approval', '- [ ] 3. Tell them', '  - IMPOSSIBLE: the list is gone');
+  assert.deepEqual([allNoted.allOpenBlocked, allNoted.blockedCount], [true, 2]);
+  assert.equal(cardState(baseCard({ plan: allNoted, parked: [] }), baseFacts(), false).id, 'turn');
+  const someNoted = noted('- [ ] 2. Ship it', '  BLOCKED: needs approval', '- [ ] 3. Tell them');
+  assert.deepEqual([someNoted.allOpenBlocked, someNoted.blockedCount], [false, 1]);
+  assert.equal(waitingOf(baseCard({ plan: someNoted, parked: [] })), false);
+  const ticked = noted('- [x] 2. Ship it', '  BLOCKED: needed approval');
+  assert.deepEqual([ticked.allOpenBlocked, ticked.blockedCount], [false, 0]);
+
   const needsApproval = baseCard({ plan: blockedPlan, parked: [{ id: 'p1', text: 'git push', runnable: true }] });
   assert.equal(waitingOf(needsApproval), true);
   assert.equal(cardState(needsApproval, baseFacts(), false).id, 'turn');
