@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.26 — 2027-01-01
 
 - The status card now says `YOUR TURN` when every open row of the plan has its `BLOCKED:` or `IMPOSSIBLE:` mark on the line below it, which is where start-work writes it. Before, it looked only in the row itself and said that the work went on.
 
