@@ -714,7 +714,16 @@ function main(input) {
     emitContext('UserPromptSubmit', withProse(payload, withRun(resumeNote(plan, false, payload), run, true)));
     return;
   }
-  const named = hit.route === 'start-work' ? typedPlan(payload.prompt) : null;
+  // The start's own argument: its first word, without quotes or a closing mark.
+  const words = String(hit.task ?? '').trim().split(/\s+/u);
+  const ownArg = words[0].replace(/^[`'"(]+|[`'".,;:!?)]+$/gu, '');
+  const byName = hit.route === 'start-work' && words.length === 1 ? plansNamed(projectOf(payload), ownArg) : [];
+  if (byName.length > 1) {
+    holdTurn(payload, previous);
+    emitContext('UserPromptSubmit', `Plan: more than one open plan is named ${ownArg}: ${byName.join(', ')}; nothing started. Show the user this list, ask which one to run as \`lit start plans/<name>.md\`, and start no work.`);
+    return;
+  }
+  const named = hit.route === 'start-work' ? typedPlan(payload.prompt) ?? byName[0] ?? null : null;
   // The run record always names its plan, so a reader can tell a finished run by that plan's rows: the typed one, else
   // the one open plan start-work would pick. The context's approval line stays for a typed plan only.
   const runPlan = hit.route === 'start-work' ? named ?? soleOpenPlan(projectOf(payload)) : null;
@@ -726,15 +735,11 @@ function main(input) {
   const earlier = previous && !previous.corrupt && previous.run?.status === 'active' && typeof previous.run.plan === 'string' ? previous.run.plan : null;
   // Only the start's own argument counts (its first word, as a bare `plans/<name>.md`): a path inside a longer path, or one a
   // task merely mentions, starts as it always did.
-  const ownArg = String(hit.task ?? '').trim().split(/\s+/u)[0].replace(/^[`'"(]+|[`'".,;:!?)]+$/gu, '');
   const notFound = hit.route === 'start-work' && isTypedPlan(ownArg) && !existsSync(resolve(projectOf(payload), ownArg));
   // With no run to protect, a missing plan starts nothing and writes nothing new: no frame, no run. The old route stays, but
   // this turn is marked as held (the plan gate's stamp, and the skill plan's `skipTurn`), so both let this one turn end.
   if (notFound && earlier === null) {
-    if (previous && !previous.corrupt && !previous.fromJournal && previous.route) {
-      const heldFor = payload.turn_id ?? 'turn';
-      writeSession(payload, { ...previous, turnId: payload.turn_id ?? null, stopHeldFor: heldFor, ...(previous.skillPlan ? { skillPlan: { ...previous.skillPlan, skipTurn: heldFor } } : {}) });
-    }
+    holdTurn(payload, previous);
     emitContext('UserPromptSubmit', `Plan: ${ownArg} was not found; nothing started. Say so to the user in one line and start no work.`);
     return;
   }
@@ -788,6 +793,22 @@ function openPlans(cwd) {
   let names = [];
   try { names = readdirSync(join(cwd, 'plans')).filter((name) => /^[A-Za-z0-9._-]+\.md$/u.test(name)); } catch { return []; }
   return names.map((name) => `plans/${name}`).filter((plan) => planHasOpenRows(cwd, plan));
+}
+
+// The plan files one typed word can mean: plans/<word>.md, else the open plans with that name once the date in front is
+// left out. A word that fits none is a task.
+function plansNamed(cwd, word) {
+  const name = word.replace(/^plans\//u, '').replace(/\.md$/u, '');
+  if (!/^[A-Za-z0-9._-]+$/u.test(name)) return [];
+  if (existsSync(join(cwd, 'plans', `${name}.md`))) return [`plans/${name}.md`];
+  return openPlans(cwd).filter((plan) => plan.slice('plans/'.length, -'.md'.length).replace(/^\d{4}-\d{2}-\d{2}-/u, '') === name);
+}
+
+// A start that starts nothing keeps the old route, and lets this one turn end.
+function holdTurn(payload, previous) {
+  if (!previous || previous.corrupt || previous.fromJournal || !previous.route) return;
+  const heldFor = payload.turn_id ?? 'turn';
+  writeSession(payload, { ...previous, turnId: payload.turn_id ?? null, stopHeldFor: heldFor, ...(previous.skillPlan ? { skillPlan: { ...previous.skillPlan, skipTurn: heldFor } } : {}) });
 }
 
 // The mode of a `lit crucible` turn. Best effort: a failure reads as the pre-planning packet.

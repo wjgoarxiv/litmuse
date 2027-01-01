@@ -277,7 +277,7 @@
           "node",
           "hooks/user-prompt-submit.mjs",
           "--digest",
-          "d255ce28e2c4c4e3"
+          "a35e18e0eaf47473"
         ],
         "timeoutMs": 110000,
         "statusMessage": "LitMuse route check"

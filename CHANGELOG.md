@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `lit start order-page` and `/start-work order-page` now start the open plan with that name, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`, as its path does. Before, LitMuse took the word for a task. When two open plans have the name, nothing starts and the reply lists them.
+
 ## 1.1.24 — 2027-01-01
 
 - While Muse works and no stage is known, the framed status card (`litmuse status --card`, also with `--watch`) now says a fire word such as `KINDLING` or `FANNING THE FLAMES` where it said `LIVE`. Stage names, `YOUR TURN`, `DONE` and errors stay. `litmuse config spinner off` brings `LIVE` back. Muse's own window cannot show these words today.

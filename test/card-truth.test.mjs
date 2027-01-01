@@ -504,3 +504,35 @@ test('N6 a run with a parked step is not called finished when the next plan repl
     assert.doesNotMatch(context, /recorded as finished/u);
   } finally { b.done(); }
 });
+
+// 9.427: `lit start order-page` names the open plan plans/<date>-order-page.md, as its path would.
+test('a start that names an open plan by its name alone starts that plan; other words start as before', () => {
+  const plan = '# P\n\nStatus: approved\n\n## Todos\n\n- [ ] 1. A\n';
+  const start = (files, prompt) => {
+    const b = box();
+    try {
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(b.ws, 'plans', name), text);
+      const out = JSON.parse(b.hook('user-prompt-submit', { session_id: 'N', prompt }).stdout).hookSpecificOutput.additionalContext;
+      let run = null;
+      try { run = sessionOf(b, 'N').run ?? null; } catch { /* nothing was written */ }
+      return { out, run };
+    } finally { b.done(); }
+  };
+  const two = { 'a.md': plan, '2027-01-01-order-page.md': plan };
+  for (const prompt of ['lit start order-page', '/start-work order-page', 'lit start order-page.md', 'lit start `2027-01-01-order-page`', 'lit start plans/2027-01-01-order-page']) {
+    const { out, run } = start(two, prompt);
+    assert.match(out, /Plan: plans\/2027-01-01-order-page\.md\. The typed command is the approval/u, prompt);
+    assert.equal(run?.plan, 'plans/2027-01-01-order-page.md', prompt);
+    assert.equal(run.approved, true, prompt);
+  }
+  assert.equal(start({ ...two, 'order-page.md': plan }, 'lit start order-page').run?.plan, 'plans/order-page.md', 'the full name wins');
+  const both = start({ ...two, '2027-01-02-order-page.md': plan }, 'lit start order-page');
+  assert.match(both.out, /more than one open plan is named order-page: plans\/2027-01-01-order-page\.md, plans\/2027-01-02-order-page\.md; nothing started/u);
+  assert.equal(both.run, null);
+  // A task in words, or a word no open plan has for a name, is a task as before.
+  for (const prompt of ['lit start order-page tests first', 'lit start checkout']) {
+    const { out, run } = start(two, prompt);
+    assert.doesNotMatch(out, /The typed command is the approval|nothing started/u, prompt);
+    assert.equal(run, null, prompt);
+  }
+});

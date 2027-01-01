@@ -82,7 +82,7 @@ Muse가 목표를 정하고, 실패하는 테스트를 쓰고, 버그를 고치�
 
 `lit` 뒤에 `+viz`, `+research` 같은 `+` 낱말을 붙이면(`lit +viz 결과 그려 줘`) 경로 옆에 도우미 스킬이 붙습니다. 일이 분명히 그걸 원할 때는 LitMuse가 알아서 붙이고, 경로 옆에 최대 여덟 개까지 붙습니다.
 
-**계획에서 작업으로.** 계획이 마음에 들면 `/start-work`로 한 줄씩 테스트와 함께 구현합니다. 계획이 테스트 명령을 적어 두면 승인 질문이 Muse 목표도 함께 권합니다: `Approve plan and start work? (yes / yes goal / no)`. `yes`는 작업만 시작하고, `yes goal`은 목표도 겁니다. 그 목표는 모든 행이 체크되고 그 명령이 0으로 끝나면 닫힙니다. `goal: native` 줄이 있는 계획은 `Approve plan, start work and set goal: /goal …? (yes / edit / no)`로, 테스트 명령이 없는 계획은 `Approve plan and start work? (yes / no)`로 묻습니다. 승인하기 전에 `review-plan plans/<slug>.md`를 치면 각 행을 누가 맡는지까지 포함해 계획을 읽기 전용으로 검토합니다. 끝내기 전에 `lit handoff`, 다음에는 `lit now`가 지금 할 일을 알려 줍니다.
+**계획에서 작업으로.** 계획이 마음에 들면 `/start-work`로 한 줄씩 테스트와 함께 구현합니다. 열린 계획이 여럿이면 `/start-work order-page`처럼 이름을 붙이세요. 계획이 테스트 명령을 적어 두면 승인 질문이 Muse 목표도 함께 권합니다: `Approve plan and start work? (yes / yes goal / no)`. `yes`는 작업만 시작하고, `yes goal`은 목표도 겁니다. 그 목표는 모든 행이 체크되고 그 명령이 0으로 끝나면 닫힙니다. `goal: native` 줄이 있는 계획은 `Approve plan, start work and set goal: /goal …? (yes / edit / no)`로, 테스트 명령이 없는 계획은 `Approve plan and start work? (yes / no)`로 묻습니다. 승인하기 전에 `review-plan plans/<slug>.md`를 치면 각 행을 누가 맡는지까지 포함해 계획을 읽기 전용으로 검토합니다. 끝내기 전에 `lit handoff`, 다음에는 `lit now`가 지금 할 일을 알려 줍니다.
 
 이렇게 시작한 실행은 복원 지점을 저장한 뒤 아무것도 묻지 않고 끝까지 갑니다. 하는 일과 다시 묻게 하는 방법(`config autonomy ask`)은 [스스로 끝나는 긴 실행](#스스로-끝나는-긴-실행)에 있습니다.
 
