@@ -162,6 +162,26 @@ test('card: thread counts fall back from recorded to plan to goal to pulse', () 
   assert.match(text, /lit-loop PIN active ▉░ 1\/2/, 'goal criteria resolve the count');
 });
 
+test('card: the open rows a plan marks as blocked are counted, on the plan and on the thread that runs it', () => {
+  const e = env(); const ws = workspace();
+  mkdirSync(join(ws, 'plans'));
+  const plan = (...rows) => writeFileSync(join(ws, 'plans', 'p.md'), `# P\n\n${rows.join('\n')}\n`);
+  const read = (frame) => {
+    sibling(ws, 'run', [frame]);
+    const card = buildCard({ cwd: ws, session: 'own', env: e });
+    return [card.plan?.blockedCount, card.threads.rows[0].blocked];
+  };
+  const running = frameAt('start-work', 'work', { ref: { plan: 'plans/p.md' } });
+  plan('- [x] 1. One', '  BLOCKED: old', '- [ ] 2. Two', '  BLOCKED: a', '  BLOCKED: b', '- [ ] 3. Three', '  Tried it. IMPOSSIBLE: c', '- [ ] 4. Four', '```', '  BLOCKED: sample', '```', '- [ ] 5. BLOCKED: on the row', '- [ ] F1. Last', '  BLOCKED: d');
+  assert.deepEqual(read(running), [3, 3], 'ticked rows, fenced samples and rows outside the count stay out');
+  assert.deepEqual(read({ ...running, n: 1, total: 6, blocked: 4 }), [3, 4], 'a recorded count keeps the number recorded with it');
+  assert.deepEqual(read({ ...running, n: 1, total: 6 }), [3, undefined]);
+  plan('- [x] 1. One', '- [ ] 2. Two');
+  assert.deepEqual(read(running), [0, undefined]);
+  plan('No rows yet.', '  BLOCKED: x');
+  assert.deepEqual(read(running), [undefined, undefined]);
+});
+
 test('card: sibling stacks show fresh paused tops, cap at six rows, drop stale frames', () => {
   const e = env(); const ws = workspace();
   const dir = join(ws, '.litmuse', 'workflow-stack');

@@ -84,6 +84,47 @@ test('the full card: stage map, task, tool, lanes, skills, and the context on th
   assert.match(words(compose(STATES.idle).rows).join('\n'), /back\? type lit now to catch up/u);
 });
 
+const planOf = (over = {}) => ({ file: 'plans/todo.md', total: 22, done: 3, next: { row: 4, text: 'Show a clear error under each field of the form' }, mtimeMs: NOW, ...over });
+const held = (blocked, over = {}) => [
+  card({ plan: planOf({ blockedCount: blocked }), threads: { rows: [thread({ gauge: '▉░░ 3/22', ...(blocked ? { blocked } : {}) })], omitted: 0 }, ...over }),
+  facts({ frames: [frame({ n: 3, total: 22 })] }),
+];
+
+test('blocked rows: said beside the count of the task and of its thread, and nothing changes without one', () => {
+  const text = words(compose(held(18)).rows).join('\n');
+  assert.match(text, /└ task 3\/22 +.* · 18 blocked · next ▸ 4\. Show a clear error/u);
+  assert.match(text, /● start-work work .* 3\/22 running · 18 blocked/u);
+  for (const t of [null, 1.3]) assert.deepEqual(compose(held(0), { t }).rows, compose([card({ plan: planOf(), threads: { rows: [thread({ gauge: '▉░░ 3/22' })], omitted: 0 } }), held(0)[1]], { t }).rows);
+  const recorded = [card({ plan: null, threads: { rows: [], omitted: 0 } }), facts({ frames: [frame({ n: 3, total: 22, blocked: 18 })] })];
+  assert.match(words(compose(recorded).rows).join('\n'), /└ task 3\/22 +.* · 18 blocked/u, 'no plan file at hand: the recorded count');
+});
+
+test('blocked rows: the first thing to go, and the card keeps its size and its sun at every width', () => {
+  const sun = (rows) => rows.map((row) => /[▁▂▃▄▅▆▇█]{4,}/u.exec(words([row])[0])?.index ?? -1);
+  const seen = new Set();
+  const bare = { threads: { rows: [], omitted: 0 } };
+  for (const over of [{}, bare]) {
+    for (const tool of [facts().tool, null]) {
+      for (let width = 63; width <= 120; width += 1) {
+        for (const t of [null, 1.3]) {
+          const [before, after] = [0, 18].map((n) => {
+            const [c, f] = held(n, over);
+            return compose([c, { ...f, tool }], { width, t }).rows;
+          });
+          assert.equal(after.length, before.length, `${width}: the height`);
+          assert.ok(after.every((row) => row.length === width));
+          assert.deepEqual(sun(after), sun(before), `${width}: the sun`);
+          const [was, now] = [before, after].map((rows) => words(rows).find((row) => row.includes('task 3/22')));
+          seen.add(now.includes('18 blocked'));
+          if (now.includes('18 blocked')) assert.match(now, /next ▸ 4\. Show a clear err/u, `${width}: ${now}`);
+          else assert.equal(now.split('next')[1].split('…')[0], was.split('next')[1].split('…')[0], `${width}: the title as before`);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), [false, true], 'both the short and the long form were drawn');
+});
+
 test('the card\'s LIT pill runs the Tokyo Night stops, each letter tone-on-tone at 4.5:1 or better', () => {
   for (const [name, state] of Object.entries(STATES)) {
     for (const t of [null, 0.6, 1.2]) {

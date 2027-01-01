@@ -5,6 +5,7 @@
 - While Muse works and no stage is known, the framed status card (`litmuse status --card`, also with `--watch`) now says a fire word such as `KINDLING` or `FANNING THE FLAMES` where it said `LIVE`. Stage names, `YOUR TURN`, `DONE` and errors stay. `litmuse config spinner off` brings `LIVE` back. Muse's own window cannot show these words today.
 - A LitMuse skill you call by its name, such as `/lit-team` or `/litmuse:lit-team`, now lights the LIT banner and the card with that name. Before, only `/lit`, `/start-work`, `/review-plan` and the `lit now` names did. A plain `/rules` stays Muse's own command.
 - With `lit` at the end, a skill you name in the prompt (`/lit-team split the migration lit`) now runs. Before, Muse got the instructions of lit-loop.
+- When a plan has open rows marked `BLOCKED:` or `IMPOSSIBLE:`, the framed status card now says how many beside the plan's count (`3/22 · 18 blocked`). A card with too little room leaves that out first.
 - The hook code changed, so Muse asks you to approve LitMuse's hooks again after the update.
 
 ## 1.1.23 — 2026-12-30

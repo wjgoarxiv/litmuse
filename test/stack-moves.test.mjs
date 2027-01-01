@@ -5,7 +5,7 @@ import './home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,22 @@ test('H02 a saved lit-plan finishes its frame; a ticked start-work row moves the
   const work = top(ws, 'plan');
   assert.equal(work.skill, 'start-work');
   assert.deepEqual([work.stage, work.n, work.total, work.unit], ['work', 1, 2, 'task']);
+});
+
+test('a written plan records its blocked rows beside the count, the number only, and drops it when none is left', () => {
+  const ws = workspace();
+  const plan = join(ws, 'plans', 'p.md');
+  const save = (...rows) => {
+    writeFileSync(plan, `# P\n\nStatus: approved\n\n## Todos\n\n${rows.join('\n')}\n`);
+    after(ws, 'held', 'edit_file', { path: 'plans/p.md', old_string: 'x', new_string: 'y' });
+    const { n, total, blocked } = top(ws, 'held');
+    return [n, total, blocked];
+  };
+  writeFileSync(plan, '# P\n\nStatus: approved\n\n## Todos\n\n- [ ] 1. One\n');
+  prompt(ws, 'held', 'lit start plans/p.md');
+  assert.deepEqual(save('- [x] 1. One', '  BLOCKED: old', '- [ ] 2. Two', '  BLOCKED: the quiet key', '- [ ] 3. Three', '  - IMPOSSIBLE: no such host', '- [ ] F1. Four'), [1, 4, 2]);
+  assert.ok(!readFileSync(join(ws, '.litmuse', 'workflow-stack', 'held.json'), 'utf8').includes('quiet key'), 'the reason stays in the plan');
+  assert.deepEqual(save('- [x] 1. One', '- [ ] 2. Two', '  write `BLOCKED: x` when stuck', '- [ ] 3. Three', '- [ ] F1. Four'), [1, 4, undefined]);
 });
 
 test('H02 a review lane is marked running when its reviewer is spawned', () => {
