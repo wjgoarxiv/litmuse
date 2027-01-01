@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.25 — 2027-01-01
 
 - `lit start order-page` and `/start-work order-page` now start the open plan with that name, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`, as its path does. Before, LitMuse took the word for a task. When two open plans have the name, nothing starts and the reply lists them.
 
